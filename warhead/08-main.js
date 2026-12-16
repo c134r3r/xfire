@@ -184,6 +184,8 @@ function frame(now) {
   if (!lastT) lastT = now;
   let dt = (now - lastT) / 1000;
   lastT = now;
+  // slow device: give up the bloom pass rather than frames
+  if (dt > 1 / 40 && dt < 0.5) { if (++LIGHT.slow > 150) LIGHT.bloomOn = false; } else LIGHT.slow = Math.max(0, LIGHT.slow - 1);
   if (dt > 0.1) dt = 0.1;
   if (!UI.paused) {
     acc += dt;
@@ -201,4 +203,4 @@ layout();
 UI.showMenu();
 requestAnimationFrame(frame);
 // test hook for automated checks
-window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI };
+window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, addScore };

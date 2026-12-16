@@ -52,9 +52,11 @@ resetProgress();
 resetBall();
 
 function after(ticks, fn) { game.timers.push({ t: game.t + ticks, fn }); }
+// game.at: where on the table the current award was earned (set per event)
 function addScore(n) {
   if (game.tilted || game.state !== 'play') return;
   game.score += n;
+  if (n >= BIG_SCORE && game.at) FX.explode(game.at[0], game.at[1], n);
 }
 function callout(title, sub, dur = 90, prio = 2) { DMD.show(Scenes.callout(title, sub), dur, prio); }
 
@@ -71,6 +73,8 @@ function startGame() {
   resetProgress();
   game.state = 'play';
   game.ball = 1;
+  game.at = [XC, 560];
+  FX.clear();
   resetBall();
   DMD.flushCallouts();
   DMD.show(Scenes.boom('WARHEAD', 'PLAYER 1 - BALL 1'), 120, 3);
@@ -309,6 +313,7 @@ const Rules = {
   event(kind, id, b, imp, extra) {
     const play = game.state === 'play' && !game.tilted;
     const x = b ? b.x : TW / 2;
+    if (b) game.at = [b.x, b.y];
     switch (kind) {
       case 'wall': Snd.play('wall', x, clamp(imp / 1500, 0.15, 1), extra); break;
       case 'rubber': Snd.play('rubber', x, clamp(imp / 900, 0.3, 1)); addScore(10); break;
@@ -345,6 +350,7 @@ const Rules = {
         T.cmd[id].flash = 1;
         if (!play) break;
         const c = game.cannon;
+        game.at = [T.cmd[id].ax - 14, (T.cmd[id].ay + T.cmd[id].by) / 2];
         if (c.state === 'fired' && !c.hit && id === c.target) {
           c.hit = true;
           if (game.mb && game.superLit) {
@@ -426,6 +432,8 @@ const Rules = {
         Snd.play('rampMade');
         FX.flash(extra === 'supply' ? '#ff7a2e' : '#5fd4e6', 0.35);
         if (!play) break;
+        // the award goes off at the ramp that was made, not where the ball comes out
+        game.at = [RAILS[extra].pts[0][0], RAILS[extra].pts[0][1] - 14];
         game.stats.ramps++;
         if (game.mb) {
           const v = 500000 + 100000 * game.jackpots;
