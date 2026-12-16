@@ -11,7 +11,7 @@ const ctx = canvas.getContext('2d');
 const view = { W: 0, H: 0, dpr: 1, port: false, dmd: null, left: null, right: null, launch: null, table: null, ballSpr: null };
 const backglass = new Image();
 backglass.src = 'assets/mainmenu-bg.png';
-backglass.onload = () => { view.bg = null; };
+backglass.onload = () => { view.bg = null; if (view.W) layout(); };   // the playfield art uses it too
 
 function layout() {
   const W = window.innerWidth, Hh = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -79,22 +79,94 @@ function glowSprite(color) {
 }
 
 // ---------- effects ----------
+// parts: sparks (streaks, bounce off the playfield)
+// fire: fireball blobs, smoke and embers of explosions
+// booms: one per explosion - drives its light, shock ring and scorch mark
+// pops: score numbers rising out of an explosion
+const BIG_SCORE = 100000;
 const FX = {
-  parts: [], flashes: [],
+  parts: [], flashes: [], fire: [], booms: [], pops: [],
   burst(x, y, color, n, z = 12) {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), v = rand(80, 520);
       this.parts.push({ x, y, z, vz: rand(60, 260), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.7), max: 0.7, color });
     }
-    if (this.parts.length > 400) this.parts.splice(0, this.parts.length - 400);
+    this.trim();
+  },
+  trim() {
+    if (this.parts.length > 500) this.parts.splice(0, this.parts.length - 500);
+    if (this.fire.length > 360) this.fire.splice(0, this.fire.length - 360);
   },
   flash(color, k) { this.flashes.push({ color, a: k }); },
+  // An explosion for a big award, sized by the points: 100,000 is a
+  // grenade, a multi-million super jackpot a small mushroom cloud. Everything
+  // bright is light (additive) and short; the smoke is thin; balls are kept
+  // clear of all of it when it is drawn (07b-scene.js), so play stays readable.
+  explode(x, y, pts) {
+    const last = this.booms[this.booms.length - 1];
+    if (last && last.t < 0.1 && Math.hypot(last.x - x, last.y - y) < 90) {
+      // two awards from one shot (jackpot + combo): one bigger blast, one total
+      last.pts += pts; last.pop.n = last.pts;
+      const k = clamp(Math.log10(last.pts / BIG_SCORE) + 1, 1, 3.4);
+      if (k > last.k + 0.2) { this.blast(last.x, last.y, k - last.k); last.k = k; last.pop.k = k; }
+      return;
+    }
+    const k = clamp(Math.log10(pts / BIG_SCORE) + 1, 1, 3.4);
+    const pop = { x, y, t: 0, n: pts, k };
+    this.booms.push({ x, y, k, t: 0, pts, life: 1.4 + k * 0.5, pop });
+    this.pops.push(pop);
+    this.blast(x, y, k);
+    phys.shake = Math.min(1, Math.max(phys.shake, 0.3 + k * 0.18));
+  },
+  blast(x, y, k) {
+    const kk = Math.sqrt(k);
+    // fireball: hot blobs that rise and cool from white to deep red
+    for (let i = 0, n = Math.round(10 + 9 * k); i < n; i++) {
+      const a = rand(0, TAU), v = rand(30, 190) * kk;
+      this.fire.push({ kind: 'fire', x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 6, z: rand(4, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(30, 150) * kk, r: rand(9, 17) * kk, life: rand(0.35, 0.75) * (0.8 + k * 0.15), max: 0 });
+    }
+    // smoke: dark, thin, after the flash, rising and spreading
+    for (let i = 0, n = Math.round(4 + 3 * k); i < n; i++) {
+      const a = rand(0, TAU), v = rand(10, 60) * kk;
+      this.fire.push({ kind: 'smoke', x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, z: rand(10, 24), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, vz: rand(35, 75), r: rand(14, 24) * kk, life: rand(1.0, 1.6) * (0.8 + k * 0.2), max: 0, delay: rand(0.08, 0.25) });
+    }
+    // embers drift up long after
+    for (let i = 0, n = Math.round(8 + 6 * k); i < n; i++) {
+      const a = rand(0, TAU), v = rand(20, 120) * kk;
+      this.fire.push({ kind: 'ember', x, y, z: rand(8, 30), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(40, 120), r: rand(1.4, 2.6), life: rand(0.9, 1.9), max: 0, seed: rand(0, 9) });
+    }
+    for (const f of this.fire) if (!f.max) f.max = f.life;
+    // sparks bounce off the glass-flat playfield
+    for (let i = 0, n = Math.round(16 + 14 * k); i < n; i++) {
+      const a = rand(0, TAU), v = rand(220, 820) * kk;
+      this.parts.push({ x, y, z: rand(6, 20), vz: rand(120, 520), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.5, 1.1), max: 1.1, color: Math.random() < 0.6 ? '#ffd27a' : '#ff8a3c', bounce: true });
+    }
+    this.trim();
+  },
   update() {
-    for (const p of this.parts) { p.x += p.vx * TICK; p.y += p.vy * TICK; p.vx *= 0.94; p.vy = p.vy * 0.94 + 120 * TICK; p.z = Math.max(0, p.z + p.vz * TICK); p.vz -= 900 * TICK; p.life -= TICK; }
+    for (const p of this.parts) {
+      p.x += p.vx * TICK; p.y += p.vy * TICK; p.vx *= 0.94; p.vy = p.vy * 0.94 + 120 * TICK;
+      p.z += p.vz * TICK; p.vz -= 900 * TICK;
+      if (p.z < 0) { p.z = 0; if (p.bounce && p.vz < -80) { p.vz *= -0.42; p.vx *= 0.7; p.vy *= 0.7; } else p.vz = 0; }
+      p.life -= TICK;
+    }
     this.parts = this.parts.filter(p => p.life > 0);
+    for (const f of this.fire) {
+      if (f.delay > 0) { f.delay -= TICK; continue; }
+      const drag = f.kind === 'fire' ? 0.92 : 0.96;
+      f.x += f.vx * TICK; f.y += f.vy * TICK; f.z += f.vz * TICK;
+      f.vx *= drag; f.vy *= drag; f.vz *= f.kind === 'ember' ? 0.99 : 0.95;
+      f.life -= TICK;
+    }
+    this.fire = this.fire.filter(f => f.life > 0);
+    for (const b of this.booms) b.t += TICK;
+    this.booms = this.booms.filter(b => b.t < b.life);
+    for (const p of this.pops) p.t += TICK;
+    this.pops = this.pops.filter(p => p.t < 1.7);
     for (const f of this.flashes) f.a *= 0.86;
     this.flashes = this.flashes.filter(f => f.a > 0.02);
-  }
+  },
+  clear() { this.parts.length = this.fire.length = this.booms.length = this.pops.length = this.flashes.length = 0; }
 };
 
 // ---------- table pieces ----------

@@ -3,9 +3,10 @@
 // WARHEAD - playfield art
 // The painted playfield (paint, murals, inserts, holes, apron) is drawn
 // once per resize in table units; 07b-scene.js warps it into the 3D
-// view and builds the raised parts on top of it. Vehicle art comes from the baked Ironclad sprite
-// pack (assets/sprites/ironclad.bundle.js); without it the table still
-// works, the murals are just left out.
+// view and builds the raised parts on top of it. The centre art is the XFire
+// key art (assets/mainmenu-bg.png); the cannon's turret comes from the baked
+// Ironclad sprite pack (assets/sprites/ironclad.bundle.js). Without either
+// the table still works, the art is just left out.
 // ============================================================
 const Art = {
   pack: {}, ready: false, sheets: new Map(),
@@ -65,6 +66,7 @@ function stencil(g, text, x, y, size, color, ang = 0, spacing = 0.12) {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   if ('letterSpacing' in g) g.letterSpacing = (size * spacing) + 'px';
   g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(text, 1, 1.5);
+  g.lineJoin = 'round'; g.lineWidth = Math.max(1.2, size * 0.14); g.strokeStyle = 'rgba(12,6,3,0.8)'; g.strokeText(text, 0, 0);
   g.fillStyle = color; g.fillText(text, 0, 0);
   g.restore();
 }
@@ -115,6 +117,7 @@ function insertDraw(g, l, lit) {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = l.id.startsWith('lane') ? 'rgba(0,0,0,0.7)' : 'rgba(243,233,220,0.85)';
     if (l.shape === 'rect' && !l.id.startsWith('cmd')) { g.font = `800 5.2px Arial, sans-serif`; ly = l.y; g.fillStyle = 'rgba(255,255,255,0.75)'; }
+    else if (!l.id.startsWith('lane')) { g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = 'rgba(10,5,2,0.85)'; g.strokeText(l.label, lx, ly + 0.5); g.fillStyle = '#f6ead8'; }
     g.fillText(l.label, lx, ly + 0.5);
     g.restore();
   }
@@ -158,27 +161,48 @@ Art.paintPlayfield = function (scale) {
     g.stroke();
   }
 
-  // ---- murals from the Ironclad pack ----
-  const mural = (n, dir, color, x, y, size, alpha) => {
-    const s = Art.cell(n, dir, color);
-    if (!s) return;
-    g.save();
-    g.globalAlpha = alpha * 0.5;
-    g.filter = 'blur(3px)';
-    g.drawImage(s, x - size / 2 + 6, y - size / 2 + 9, size, size);
-    g.filter = 'none';
-    g.globalAlpha = alpha;
-    g.drawImage(s, x - size / 2, y - size / 2, size, size);
-    g.restore();
+  // ---- centre art: the XFire key art (battle and cable field below its logo) ----
+  // Stretched vertically in table units: the camera's foreshortening takes
+  // most of that back out, so on screen it keeps roughly its proportions.
+  // Kept dark and soft-edged so inserts and the ball stay the brightest things.
+  if (backglass.complete && backglass.naturalWidth) {
+    const iw = backglass.naturalWidth, ih = backglass.naturalHeight;
+    const band = (sy0, sy1, dy, dh, f0, f1, alpha) => {
+      const t = mkCanvas(Math.ceil(TW * scale), Math.ceil(dh * scale)), tg = t.getContext('2d');
+      tg.drawImage(backglass, iw * 0.04, ih * sy0, iw * 0.92, ih * (sy1 - sy0), 0, 0, t.width, t.height);
+      tg.globalCompositeOperation = 'destination-in';
+      const m = tg.createLinearGradient(0, 0, 0, t.height);
+      m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(f0, 'rgba(0,0,0,1)');
+      m.addColorStop(1 - f1, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+      tg.fillStyle = m; tg.fillRect(0, 0, t.width, t.height);
+      g.globalAlpha = alpha; g.drawImage(t, 0, dy, TW, dh); g.globalAlpha = 1;
+    };
+    band(0.40, 0.72, 392, 268, 0.28, 0.12, 0.92);
+    band(0.69, 1.0, 628, 300, 0.12, 0.2, 0.8);
+    // print it into the paint: darker, warmer, lower contrast than the original
+    g.fillStyle = 'rgba(40,16,6,0.28)'; g.fillRect(0, 380, TW, 560);
+  }
+
+  // ---- insert field: the art is shaded where the lamps are, like the
+  // darker print around the inserts on a real playfield ----
+  const field = (x, y, rx, ry, a) => {
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    const f = g.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
+    f.addColorStop(0, `rgba(14,7,4,${a})`); f.addColorStop(0.7, `rgba(14,7,4,${a * 0.6})`); f.addColorStop(1, 'rgba(14,7,4,0)');
+    g.fillStyle = f; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
   };
-  mural('boss', 12, '#7c1f18', 262, 660, 190, 0.34);
-  mural('heli', 9, '#556048', 166, 300, 120, 0.55);
-  mural('heli', 11, '#556048', 410, 380, 86, 0.4);
-  mural('tank', 4, '#3f93a8', 430, 690, 92, 0.42);
-  mural('apc', 13, '#7a5a3a', 110, 470, 86, 0.38);
-  mural('dozer', 12, '#8e2f24', 380, 560, 70, 0.32);
-  // warm wash over the murals so they read as printed art, not toys
-  g.fillStyle = 'rgba(120,50,20,0.16)'; g.fillRect(0, 0, TW, TH);
+  field(XC, 650, 190, 150, 0.55);
+  field(151, 610, 70, 90, 0.5); field(371, 610, 70, 90, 0.5);
+  field(XC, 510, 70, 60, 0.5);
+  // missions and bonus sit on a steel-framed panel
+  g.save();
+  g.beginPath(); g.roundRect ? g.roundRect(184, 612, 152, 136, 10) : g.rect(184, 612, 152, 136);
+  const pg = g.createLinearGradient(0, 612, 0, 748);
+  pg.addColorStop(0, 'rgba(10,6,4,0.78)'); pg.addColorStop(1, 'rgba(24,12,6,0.7)');
+  g.fillStyle = pg; g.fill();
+  g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,122,46,0.55)'; g.stroke();
+  g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,220,180,0.25)'; g.beginPath(); g.moveTo(194, 690); g.lineTo(326, 690); g.stroke();
+  g.restore();
 
   // ---- stencils and markings ----
   stencil(g, 'WARHEAD', XC, 790, 30, 'rgba(255,122,46,0.85)', 0, 0.2);
@@ -259,9 +283,6 @@ Art.paintPlayfield = function (scale) {
   stencil(g, 'WARHEAD', XC, 1022, 14, 'rgba(255,122,46,0.9)', 0, 0.3);
   g.restore();
 
-  // ---- general illumination: warm pools along the sides, vignette ----
-  const vg = g.createRadialGradient(XC, 560, 200, XC, 560, 720);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-  g.fillStyle = vg; g.fillRect(0, 0, TW, TH);
+  // light and shade are added live (07b-scene.js: drawLight)
   return c;
 };

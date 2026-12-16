@@ -76,13 +76,40 @@ function capsulePts(ax, ay, bx, by, r0, r1 = r0, n = 6) {
   return o;
 }
 
+// ---------- colours ----------
+function rgbOf(c) {
+  if (c[0] === '#') { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  const m = c.match(/[\d.]+/g).map(Number);
+  return [m[0], m[1], m[2]];
+}
+// lighten (pct > 0) or darken an opaque colour given as #hex or rgb()
+function adj(c, pct) {
+  const [r, g, b] = rgbOf(c), f = pct / 100;
+  const ch = (v) => Math.round(clamp(f >= 0 ? v + (255 - v) * f : v * (1 + f), 0, 255));
+  return `rgb(${ch(r)},${ch(g)},${ch(b)})`;
+}
+const opaque = (c) => typeof c === 'string' && (c[0] === '#' || c.startsWith('rgb('));
+
 // ---------- solids ----------
-// A shape is a list of layers: { pts: [[sx,sy],...], fill, stroke, lw, alpha }.
+// A shape is a list of layers: { pts: [[sx,sy],...], fill, stroke, lw, alpha, grad }.
+// grad: [xTop, yTop, xBottom, yBottom, stops] - a gradient from top to foot.
 // extrude(): side silhouette (hull of bottom and top outlines) + top face.
+// Opaque sides get a gradient: lit near the top edge, falling into shadow at
+// the foot, which is most of what makes the solids read as 3D.
 function extrude(outline, z0, z1, side, top, edge) {
   const all = [];
   for (const [x, y] of outline) { all.push(proj2(x, y, z0), proj2(x, y, z1)); }
-  const layers = [{ pts: hull(all), fill: side }];
+  const sil = hull(all);
+  const layer = { pts: sil, fill: Array.isArray(side) ? side[1][1] : side };
+  if (Array.isArray(side) || opaque(side)) {
+    // along the solid's own vertical axis, so neighbouring wall chunks match up
+    let cx = 0, cy = 0;
+    for (const [x, y] of outline) { cx += x; cy += y; }
+    cx /= outline.length; cy /= outline.length;
+    const t = proj2(cx, cy, z1), b = proj2(cx, cy, z0);
+    layer.grad = [t[0], t[1], b[0], b[1], Array.isArray(side) ? side : [[0, adj(side, 26)], [0.45, side], [1, adj(side, -42)]]];
+  }
+  const layers = [layer];
   const tp = outline.map(([x, y]) => proj2(x, y, z1));
   layers.push({ pts: tp, fill: top, stroke: edge, lw: 0.8 });
   return layers;
@@ -92,7 +119,11 @@ function drawLayers(g, layers) {
     if (!l.pts.length) continue;
     pathPts(g, l.pts);
     if (l.alpha !== undefined) g.globalAlpha = l.alpha;
-    if (l.fill) { g.fillStyle = l.fill; g.fill(); }
+    if (l.grad && Math.abs(l.grad[3] - l.grad[1]) + Math.abs(l.grad[2] - l.grad[0]) > 0.5) {
+      const gr = g.createLinearGradient(l.grad[0], l.grad[1], l.grad[2], l.grad[3]);
+      for (const [o, c] of l.grad[4]) gr.addColorStop(o, c);
+      g.fillStyle = gr; g.fill();
+    } else if (l.fill) { g.fillStyle = l.fill; g.fill(); }
     if (l.stroke) { g.strokeStyle = l.stroke; g.lineWidth = l.lw || 1; g.stroke(); }
     if (l.alpha !== undefined) g.globalAlpha = 1;
   }
@@ -107,10 +138,12 @@ const MATCOL = {
   rubber: { side: '#151111', top: '#2c2727', edge: 'rgba(255,255,255,0.18)' },
   plastic: { side: 'rgba(255,128,48,0.42)', top: 'rgba(255,190,130,0.62)', edge: 'rgba(255,235,210,0.8)' },
   wood: { side: '#33231a', top: '#58402e', edge: null },
-  chrome: { side: '#7d838a', top: '#e8ecef', edge: '#ffffff' }
+  cabinet: { side: '#3e2a1c', top: '#8f959b', edge: null },   // wood, steel side rails on top
+  chrome: { side: [[0, '#f4f7f9'], [0.28, '#aeb4ba'], [0.5, '#3f4449'], [0.72, '#8c7a6a'], [1, '#2a2522']], top: '#eef1f3', edge: '#ffffff' }
 };
+const CHROME = MATCOL.chrome.side;
 // faces turned toward the light (from the upper left, behind the player) are brighter
-function lit(hex, nx, ny) { return hex[0] === '#' ? shade(hex, clamp(-nx * 22 + ny * 14, -30, 30)) : hex; }
+function lit(c, nx, ny) { return Array.isArray(c) || !opaque(c) ? c : adj(c, clamp(-nx * 22 + ny * 14, -30, 30)); }
 
 // ============================================================
 // Static scene: built once per layout
@@ -119,7 +152,8 @@ const SCENE = { pieces: [], grid: null, cell: 48, rect: null, floor: null, stat:
 
 function addPiece(list, layers, d, shadow) { list.push({ layers, d, bb: layersBox(layers), shadow }); }
 // wall segment, chunked so that depth sorting stays local
-function wallPieces(list, ax, ay, bx, by, r, z0, z1, matName, tall) {
+// dOff: added to the sort key; the outermost walls use it to be drawn first
+function wallPieces(list, ax, ay, bx, by, r, z0, z1, matName, tall, dOff = 0) {
   const m = MATCOL[matName];
   const len = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(len / 24));
   const nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
@@ -128,21 +162,38 @@ function wallPieces(list, ax, ay, bx, by, r, z0, z1, matName, tall) {
     const t0 = i / n, t1 = (i + 1) / n;
     const x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, x1 = ax + (bx - ax) * t1, y1 = ay + (by - ay) * t1;
     const out = capsulePts(x0, y0, x1, y1, r, r, 5);
-    // no outline around each chunk's top (its rounded ends would show as
-    // scallops along the wall); a thin highlight runs along the top instead
-    const layers = extrude(out, z0, z1, lit(m.side, fx, fy), lit(m.top, fx, fy));
+    // Sides with flat ends meet their neighbours exactly at the joints (a
+    // rounded end would poke over the next chunk's top and show as teeth on
+    // curved walls); the tops keep their rounded ends to close the joint
+    // wedges, all in one colour so the joints don't show.
+    const box = [[x0 + nx * r, y0 + ny * r], [x1 + nx * r, y1 + ny * r], [x1 - nx * r, y1 - ny * r], [x0 - nx * r, y0 - ny * r]];
+    const layers = [extrude(box, z0, z1, lit(m.side, fx, fy), null)[0], { pts: out.map(([x, y]) => proj2(x, y, z1)), fill: m.top }];
+    // the shading runs across the wall as seen on screen, so its bands
+    // follow the top and foot edges and continue into the next chunk
+    const gr = layers[0].grad;
+    if (gr) {
+      const a = proj2(x0, y0, z1), c = proj2(x1, y1, z1), dl = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (dl > 0.01) {
+        let qx = -(c[1] - a[1]) / dl, qy = (c[0] - a[0]) / dl;
+        if (qy > 0) { qx = -qx; qy = -qy; }
+        const T = proj2((x0 + x1) / 2, (y0 + y1) / 2, z1), B = proj2((x0 + x1) / 2, (y0 + y1) / 2, z0);
+        const h = (T[0] - B[0]) * qx + (T[1] - B[1]) * qy;
+        gr[0] = B[0] + qx * h; gr[1] = B[1] + qy * h; gr[2] = B[0]; gr[3] = B[1];
+      }
+    }
     // the highlight reaches back over the joint, where the next chunk's rounded end covers it
     const hw = Math.max(0.5, r * 0.22), ux = (x1 - x0) / (len / n), uy = (y1 - y0) / (len / n);
     const hx0 = x0 - ux * r, hy0 = y0 - uy * r, hx1 = x1 + ux * r * 0.2, hy1 = y1 + uy * r * 0.2;
     if (m.edge) layers.push({ pts: [proj2(hx0 + nx * hw, hy0 + ny * hw, z1 + 0.05), proj2(hx1 + nx * hw, hy1 + ny * hw, z1 + 0.05), proj2(hx1 - nx * hw, hy1 - ny * hw, z1 + 0.05), proj2(hx0 - nx * hw, hy0 - ny * hw, z1 + 0.05)], fill: m.edge });
     const sh = (z1 - z0) * (tall ? 0.35 : 0.5);
-    addPiece(list, layers, depthAt((x0 + x1) / 2, (y0 + y1) / 2), { pts: out.map(([x, y]) => [x + sh * 0.45, y + sh * 0.6]) });
+    addPiece(list, layers, depthAt((x0 + x1) / 2, (y0 + y1) / 2) + dOff, { pts: out.map(([x, y]) => [x + sh * 0.45, y + sh * 0.6]) });
+    if (z0 === 0) list[list.length - 1].foot = capsulePts(x0, y0, x1, y1, r + 4, r + 4, 4);
   }
 }
 // rubber-ringed post: metal pole, rubber ring, nylon cap
 function postPiece(list, x, y, r, h = 20) {
   const layers = [
-    ...extrude(circlePts(x, y, Math.max(2, r * 0.38), 10), 0, h, '#7d838a', '#e8ecef'),
+    ...extrude(circlePts(x, y, Math.max(2, r * 0.38), 10), 0, h, CHROME, '#e8ecef'),
     ...extrude(circlePts(x, y, r, 14), 3, 11, '#141111', '#2b2626', 'rgba(255,255,255,0.2)'),
     ...extrude(circlePts(x, y, Math.max(2.6, r * 0.5), 10), h, h + 2.5, '#b8b0a2', '#f4efe6')
   ];
@@ -155,7 +206,9 @@ function buildScene(rect) {
   const wood = [];
   const arc = arcPts(282, 272, 278, Math.PI, TAU, 40);
   wood.push([4, 1040], [4, 272], ...arc, [560, 272], [560, 1040]);
-  for (let i = 0; i < wood.length - 1; i++) wallPieces(L, wood[i][0], wood[i][1], wood[i + 1][0], wood[i + 1][1], 9, 0, 48, 'wood', true);
+  // the cabinet and the chrome outer rail can never be in front of anything
+  // on the table, so they are drawn before everything else
+  for (let i = 0; i < wood.length - 1; i++) wallPieces(L, wood[i][0], wood[i][1], wood[i + 1][0], wood[i + 1][1], 9, 0, 48, 'cabinet', true, 2e9);
   // ---- every collider that is a wall ----
   for (const c of COLL) {
     if (!c.draw || c.kind === 'drop' || c.kind === 'cmd' || c.kind === 'bumper' || c.kind === 'plunger' || c.kind === 'sling') continue;
@@ -175,7 +228,7 @@ function buildScene(rect) {
     const isShell = T.shell.includes(c);
     const mat = c.mat === 'plastic' ? 'plastic' : c.mat === 'rubber' ? 'rubber' : isShell ? 'chrome' : 'metal';
     const z0 = c.mat === 'rubber' ? 3 : 0, z1 = c.mat === 'rubber' ? 11 : isShell ? 20 : c.mat === 'plastic' ? 16 : 14;
-    wallPieces(L, c.ax, c.ay, c.bx, c.by, c.r, z0, z1, mat);
+    wallPieces(L, c.ax, c.ay, c.bx, c.by, c.r, z0, z1, mat, false, isShell ? 1e9 : 0);
   }
   // ---- slingshots: posts and a plastic cover; the kicking rubber moves (drawn live) ----
   for (const sl of T.slings) {
@@ -187,13 +240,13 @@ function buildScene(rect) {
     addPiece(L, layers, depthAt(cx, cy) + 0.5, { pts: grow.map(([x, y]) => [x + 10, y + 13]) });
   }
   // ---- spinner posts ----
-  for (const x of [T.spinner.x0 - 1, T.spinner.x1 + 1]) addPiece(L, extrude(circlePts(x, T.spinner.y, 1.6, 8), 0, 22, '#7d838a', '#e8ecef'), depthAt(x, T.spinner.y));
+  for (const x of [T.spinner.x0 - 1, T.spinner.x1 + 1]) addPiece(L, extrude(circlePts(x, T.spinner.y, 1.6, 8), 0, 22, CHROME, '#e8ecef'), depthAt(x, T.spinner.y));
   // ---- ramps and wire rails ----
   for (const key of ['bunker', 'supply', 'ridge']) rampPieces(L, RAILS[key]);
   // ---- apron lip and the front rail of the cabinet ----
   const apronEdge = [[16, 960], [154, 960], [176, 1000], [344, 1000], [366, 960], [502, 960]];
   for (let i = 0; i < apronEdge.length - 1; i++) wallPieces(L, apronEdge[i][0], apronEdge[i][1], apronEdge[i + 1][0], apronEdge[i + 1][1], 1.5, 0, 6, 'chrome');
-  wallPieces(L, 0, 1048, TW, 1048, 6, 0, 10, 'wood', true);
+  wallPieces(L, 0, 1048, TW, 1048, 6, 0, 10, 'cabinet', true);
 
   L.sort((a, b) => b.d - a.d);
   SCENE.pieces = L;
@@ -212,8 +265,11 @@ function buildScene(rect) {
   SCENE.grid = grid;
   SCENE.rect = rect;
   SCENE.outline = [[20, 1040], [20, 272], ...arcPts(282, 272, 262, Math.PI, TAU, 24), [544, 272], [544, 1040]].map(([x, y]) => proj2(x, y, 0));
+  // silhouette of the whole cabinet: effects stay inside it
+  SCENE.cab = hull([[-6, 1054], [-6, 272], ...arcPts(282, 272, 288, Math.PI, TAU, 24), [570, 272], [570, 1054]].flatMap(([x, y]) => [proj2(x, y, 0), proj2(x, y, 50)]));
   paintFloor(rect);
   paintStatic(rect);
+  buildLight(rect);
 }
 
 // a ramp is a chain of short plastic troughs (or two wires) at the rail's height
@@ -244,7 +300,7 @@ function rampPieces(L, r) {
     const lift = (a.z + b.z) / 2;
     addPiece(L, layers, depthAt((a.x + b.x) / 2, (a.y + b.y) / 2), lift > 3 ? { pts: [[a.x + nx * w + lift * 0.45, a.y + ny * w + lift * 0.6], [b.x + mx * w + lift * 0.45, b.y + my * w + lift * 0.6], [b.x - mx * w + lift * 0.45, b.y - my * w + lift * 0.6], [a.x - nx * w + lift * 0.45, a.y - ny * w + lift * 0.6]], a: r.wire ? 0.12 : 0.2 } : null);
     // support posts every so often
-    if (i % 11 === 5 && a.z > 14) addPiece(L, extrude(circlePts(a.x, a.y, 1.8, 8), 0, a.z, '#6b7076', '#c9ced3'), depthAt(a.x, a.y) + 0.3);
+    if (i % 11 === 5 && a.z > 14) addPiece(L, extrude(circlePts(a.x, a.y, 1.8, 8), 0, a.z, CHROME, '#c9ced3'), depthAt(a.x, a.y) + 0.3);
   }
   if (!r.wire) {
     // name plate on the entrance flap
@@ -286,12 +342,29 @@ function paintStatic(rect) {
   const dpr = view.dpr;
   const c = mkCanvas(rect.w * dpr, rect.h * dpr), g = c.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, -rect.x * dpr, -rect.y * dpr);
-  // soft shadows of the raised parts on the playfield
+  // soft shadows of the raised parts on the playfield, and contact shadows
+  // where walls meet it (the sky-occlusion look of the XFire sprite pack):
+  // drawn into their own layer, blurred where the browser can, else feathered
+  const sh = mkCanvas(c.width, c.height), sg = sh.getContext('2d');
+  sg.setTransform(dpr, 0, 0, dpr, -rect.x * dpr, -rect.y * dpr);
+  sg.fillStyle = '#000';
   for (const p of SCENE.pieces) {
     if (!p.shadow) continue;
-    g.fillStyle = `rgba(0,0,0,${p.shadow.a || 0.22})`;
-    pathPts(g, p.shadow.pts.map(([x, y]) => proj2(x, y, 0)));
-    g.fill();
+    sg.globalAlpha = p.shadow.a ? p.shadow.a * 1.6 : 0.34;
+    pathPts(sg, p.shadow.pts.map(([x, y]) => proj2(x, y, 0)));
+    sg.fill();
+  }
+  sg.globalAlpha = 0.5;
+  for (const p of SCENE.pieces) if (p.foot) { pathPts(sg, p.foot.map(([x, y]) => proj2(x, y, 0))); sg.fill(); }
+  if (typeof g.filter === 'string') {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.filter = `blur(${Math.max(1.5, 3 * dpr * CAM.F / 2000)}px)`;
+    g.globalAlpha = 0.75; g.drawImage(sh, 0, 0);
+    g.restore();
+  } else {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [ox, oy, a] of [[0, 0, 0.35], [1.5, 1.5, 0.2], [-1.5, 1.5, 0.2], [1.5, -1.5, 0.15], [-1.5, -1.5, 0.15]]) { g.globalAlpha = a; g.drawImage(sh, ox * dpr, oy * dpr); }
+    g.restore();
   }
   for (const p of SCENE.pieces) drawPiece(g, p);
   SCENE.stat = c;
@@ -315,7 +388,7 @@ function ballObj(b) {
   const dkey = depthAt(b.x, b.y) - 0.5;   // just in front of its own ramp trough
   const hole = b.hold === 'bunker' ? T.bunker : b.hold === 'saucer' ? T.saucer : null;
   return {
-    d: dkey, bb: [p.x - r, p.y - r, p.x + r, p.y + r],
+    d: dkey, bb: [p.x - r, p.y - r, p.x + r, p.y + r], disc: { x: p.x, y: p.y, r, z, b },
     draw(g) {
       if (hole) { g.save(); pathPts(g, circlePts(hole.x, hole.y, 15, 16).map(([x, y]) => proj2(x, y, 0))); g.clip(); }
       g.drawImage(view.ballSpr, p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
@@ -328,9 +401,12 @@ function ballShadow(g, b) {
   let z = b.mode === 'rail' ? b.z : (b.zv || 0);
   if (b.hold) return;
   const h = z + BALL_R;
-  const pts = circlePts(b.x + h * 0.45, b.y + h * 0.6, BALL_R * (1 + z / 300), 14).map(([x, y]) => proj2(x, y, 0));
-  g.fillStyle = `rgba(0,0,0,${0.42 - Math.min(0.25, z * 0.004)})`;
-  pathPts(g, pts); g.fill();
+  const a = 0.42 - Math.min(0.25, z * 0.004);
+  // penumbra, then the core: a soft-edged shadow without a blur filter
+  g.fillStyle = `rgba(0,0,0,${a * 0.45})`;
+  pathPts(g, circlePts(b.x + h * 0.45, b.y + h * 0.6, BALL_R * (1.3 + z / 200), 14).map(([x, y]) => proj2(x, y, 0))); g.fill();
+  g.fillStyle = `rgba(0,0,0,${a})`;
+  pathPts(g, circlePts(b.x + h * 0.4, b.y + h * 0.55, BALL_R * (0.85 + z / 300), 14).map(([x, y]) => proj2(x, y, 0))); g.fill();
 }
 function flipperObj(f) {
   const tx = f.x + Math.cos(f.ang) * f.len, ty = f.y + Math.sin(f.ang) * f.len;
@@ -496,6 +572,7 @@ function drawLamps3D(g) {
     g.globalCompositeOperation = 'lighter';
     const r = (l.shape === 'arrow' ? l.h : l.shape === 'rect' ? l.w : l.w * 2.6) * 1.4;
     g.drawImage(glowSprite(l.color), -r, -r, r * 2, r * 2);
+    g.globalAlpha = 0.22; g.drawImage(glowSprite(l.color), -r * 2.2, -r * 2.2, r * 4.4, r * 4.4);
     g.restore();
   }
 }
@@ -536,22 +613,227 @@ function redrawFront(g, obj) {
   g.restore();
 }
 
+// ============================================================
+// Light, after Underworks: the table sits in shade and every lamp cuts a
+// soft hole into it (the general illumination under the plastics), with a
+// warm grade and a vignette - all baked into the prerendered layers. Lit
+// inserts, reactors, explosions and a pool around each ball add light live,
+// and a bloom pass makes whatever is bright glow.
+// ============================================================
+const LIGHT = { k: 0.5, bloom: null, bg: null, bloomOk: false, bloomOn: true, slow: 0 };
+const GI = [   // x, y, radius, strength, colour
+  [260, 905, 200, 0.95, '#ffcf9a'],                                   // flippers: always well lit
+  [104, 846, 130, 0.85, '#ffb070'], [416, 846, 130, 0.85, '#ffb070'], // slingshots
+  [260, 650, 210, 0.6, '#ffc08a'],                                    // centre inserts
+  [324, 250, 150, 0.75, '#9dffd0'],                                   // reactors
+  [300, 130, 120, 0.6, '#ffe0a0'],                                    // W-A-R lanes
+  [122, 610, 110, 0.6, '#ff9a6a'],                                    // ammo hole, cannon
+  [466, 422, 110, 0.55, '#ff8a70'],                                   // command targets
+  [260, 420, 120, 0.55, '#ffd890'],                                   // barricade, bunker
+  [70, 420, 110, 0.45, '#ffc08a'], [160, 290, 110, 0.4, '#ffc08a'], [440, 300, 100, 0.4, '#ffc08a'],
+  [524, 760, 90, 0.35, '#ffb070']                                     // shooter lane
+];
+const sprites = {};
+function radialSprite(key, stops) {
+  if (sprites[key]) return sprites[key];
+  const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return sprites[key] = c;
+}
+const holeSprite = () => radialSprite('hole', [[0, 'rgba(0,0,0,1)'], [0.4, 'rgba(0,0,0,0.72)'], [0.75, 'rgba(0,0,0,0.22)'], [1, 'rgba(0,0,0,0)']]);
+const smokeSprite = () => radialSprite('smoke', [[0, 'rgba(38,30,26,0.85)'], [0.5, 'rgba(32,26,22,0.45)'], [1, 'rgba(30,24,20,0)']]);
+const scorchSprite = () => radialSprite('scorch', [[0, 'rgba(10,6,4,0.85)'], [0.55, 'rgba(14,8,5,0.5)'], [1, 'rgba(14,8,5,0)']]);
+// a soft disc lying on the plane z, drawn into a light-space canvas
+function lightDisc(g, spr, x, y, z, r, a) {
+  const p = P(x, y, z), R = SCENE.rect, k = LIGHT.k;
+  const rx = r * p.s, ry = Math.abs(P(x, y + r, z).y - P(x, y - r, z).y) / 2;
+  g.globalAlpha = Math.min(1, a);
+  g.drawImage(spr, (p.x - R.x - rx) * k, (p.y - R.y - ry) * k, rx * 2 * k, ry * 2 * k);
+}
+function buildLight(rect) {
+  const L = LIGHT;
+  L.k = Math.min(0.5, 420 / Math.max(rect.w, rect.h));
+  const w = Math.ceil(rect.w * L.k), h = Math.ceil(rect.h * L.k);
+  // the shade, with the general illumination cut out of it, and a vignette
+  const base = mkCanvas(w, h), bg = base.getContext('2d');
+  bg.fillStyle = 'rgba(8,4,12,0.6)'; bg.fillRect(0, 0, w, h);
+  bg.globalCompositeOperation = 'destination-out';
+  for (const [x, y, r, a] of GI) lightDisc(bg, holeSprite(), x, y, 0, r, a);
+  bg.globalCompositeOperation = 'source-over'; bg.globalAlpha = 1;
+  const gr = bg.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.78);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)');
+  bg.fillStyle = gr; bg.fillRect(0, 0, w, h);
+  // the warm colour of those lamps
+  const tint = mkCanvas(w, h), tg = tint.getContext('2d');
+  tg.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, a, col] of GI) lightDisc(tg, glowSprite(col), x, y, 0, r * 0.85, a * 0.45);
+  // The fixed light never changes, so it is baked into the prerendered
+  // playfield and fixed parts: shade, lamp colour, a warm grade. Moving parts
+  // are left out of it, which keeps balls and flippers the crispest things.
+  for (const c of [SCENE.floor, SCENE.stat]) {
+    const g = c.getContext('2d'), mask = mkCanvas(c.width, c.height);
+    mask.getContext('2d').drawImage(c, 0, 0);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(base, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(tint, 0, 0, c.width, c.height);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'soft-light';
+    g.fillStyle = 'rgba(255,150,80,0.3)'; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0);
+    g.restore();
+  }
+  // bloom works on a third of the device resolution
+  L.bloom = mkCanvas(Math.ceil(rect.w * view.dpr / 3), Math.ceil(rect.h * view.dpr / 3));
+  L.bg = L.bloom.getContext('2d');
+  L.bloomOk = typeof L.bg.filter === 'string';
+}
+const boomLight = (bm) => bm.t < 0.06 ? 1 : Math.exp(-(bm.t - 0.06) * 3.2);
+
+// light that moves: a pool around each ball (so it is never lost in a dark
+// corner) and the glare of explosions
+function drawBallLight(g, discs) {
+  g.globalCompositeOperation = 'lighter';
+  for (const d of discs) {
+    const p = P(d.b.x, d.b.y, d.z), rx = 64 * p.s, ry = Math.abs(P(d.b.x, d.b.y + 64, d.z).y - P(d.b.x, d.b.y - 64, d.z).y) / 2;
+    g.globalAlpha = 0.3;
+    g.drawImage(glowSprite('#ffe6c4'), p.x - rx, p.y - ry, rx * 2, ry * 2);
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+function drawBoomLight(g) {
+  g.globalCompositeOperation = 'lighter';
+  for (const bm of FX.booms) {
+    const I = boomLight(bm);
+    if (I < 0.02) continue;
+    const q = P(bm.x, bm.y, 10), r = (150 + 90 * bm.k) * q.s;
+    g.globalAlpha = I * 0.8;
+    g.drawImage(glowSprite('#ff8a3c'), q.x - r, q.y - r * 0.75, r * 2, r * 1.5);
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
+// scorch marks of explosions, burnt into the playfield under everything
+function drawScorch(g) {
+  for (const bm of FX.booms) {
+    const q = P(bm.x, bm.y, 0), r = (34 + 16 * bm.k);
+    g.save(); planeAt(g, bm.x, bm.y, 0.3);
+    g.globalAlpha = 0.7 * Math.min(1, bm.t * 8) * (1 - bm.t / bm.life);
+    g.drawImage(scorchSprite(), -r, -r, r * 2, r * 2);
+    g.restore();
+    void q;
+  }
+}
+
+// explosions, sparks, flashes and score numbers: drawn over everything but
+// kept clear of the balls (a ring around each ball is cut out), so a blast
+// never hides where a ball is
+function drawEffects(g, R, discs) {
+  if (!FX.fire.length && !FX.booms.length && !FX.pops.length && !FX.parts.length && !FX.flashes.length) return;
+  g.save();
+  pathPts(g, SCENE.cab);   // never past the cabinet
+  for (const d of discs) { const r = d.r * 1.35 + 2; g.moveTo(d.x + r, d.y); g.arc(d.x, d.y, r, 0, TAU, true); }
+  g.clip('evenodd');
+  // smoke first, thin and dark
+  for (const f of FX.fire) {
+    if (f.kind !== 'smoke' || f.delay > 0) continue;
+    const q = P(f.x, f.y, f.z), age = 1 - f.life / f.max, r = f.r * (1 + age * 1.8) * q.s;
+    g.globalAlpha = 0.34 * Math.sin(Math.PI * Math.min(1, age * 1.05));
+    g.drawImage(smokeSprite(), q.x - r, q.y - r, r * 2, r * 2);
+  }
+  g.globalCompositeOperation = 'lighter';
+  for (const bm of FX.booms) {
+    // white-hot core, then a shock ring running over the playfield
+    if (bm.t < 0.14) {
+      const q = P(bm.x, bm.y, 14), r = (40 + 20 * bm.k) * q.s * (0.7 + bm.t * 3);
+      g.globalAlpha = 0.85 * (1 - bm.t / 0.14);
+      g.drawImage(glowSprite('#fff2c8'), q.x - r, q.y - r, r * 2, r * 2);
+    }
+    if (bm.t < 0.5) {
+      const u = bm.t / 0.5, e = 1 - (1 - u) * (1 - u);
+      g.save(); planeAt(g, bm.x, bm.y, 1);
+      g.globalAlpha = (1 - u) * 0.9;
+      g.strokeStyle = '#ffcf8a'; g.lineWidth = 2 + 7 * (1 - u);
+      g.beginPath(); g.arc(0, 0, 14 + (60 + 34 * bm.k) * e, 0, TAU); g.stroke();
+      g.restore();
+    }
+  }
+  for (const f of FX.fire) {
+    if (f.kind === 'smoke' || f.delay > 0) continue;
+    const q = P(f.x, f.y, f.z), age = 1 - f.life / f.max;
+    if (f.kind === 'ember') {
+      const r = f.r * 3.2 * q.s;
+      g.globalAlpha = (1 - age) * (0.55 + 0.45 * Math.sin(game.t * 0.6 + f.seed * 7));
+      g.drawImage(glowSprite('#ffb35c'), q.x - r, q.y - r, r * 2, r * 2);
+      continue;
+    }
+    // many blobs add up, so each one is fairly faint: fire, not a white-out
+    const col = age < 0.08 ? '#fff0c8' : age < 0.3 ? '#ffb347' : age < 0.6 ? '#ff5a14' : '#8a2008';
+    const r = f.r * (0.8 + age * 1.3) * q.s * 1.25;
+    g.globalAlpha = 0.6 * Math.pow(1 - age, 1.2);
+    g.drawImage(glowSprite(col), q.x - r, q.y - r, r * 2, r * 2);
+  }
+  // sparks as short streaks along their motion
+  g.lineCap = 'round';
+  for (const p of FX.parts) {
+    const q = P(p.x, p.y, p.z), o = P(p.x - p.vx * 0.016, p.y - p.vy * 0.016, Math.max(0, p.z - p.vz * 0.016));
+    g.globalAlpha = Math.min(1, p.life / p.max * 1.5);
+    g.strokeStyle = p.color; g.lineWidth = Math.max(1, 1.7 * q.s);
+    g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(q.x + 0.01, q.y); g.stroke();
+  }
+  // table flashes: a tint, capped so the playfield never washes out
+  for (const f of FX.flashes) { g.globalAlpha = 1; g.fillStyle = rgba(f.color, Math.min(0.22, f.a * 0.24)); pathPts(g, SCENE.outline); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+  // score numbers rising out of the blast
+  for (const p of FX.pops) {
+    const t = p.t, q = P(p.x, p.y, 46 + t * 46);
+    const sc = t < 0.14 ? 0.5 + 0.65 * (t / 0.14) : t < 0.24 ? 1.15 - 0.15 * ((t - 0.14) / 0.1) : 1;
+    const fs = (13 + 5 * p.k) * q.s * sc;
+    const txt = '+' + fmt(p.n);
+    g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(txt).width;
+    const x = clamp(q.x, R.x + tw / 2 + 6, R.x + R.w - tw / 2 - 6);
+    g.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.5) : 1;
+    g.lineJoin = 'round'; g.lineWidth = Math.max(2, fs * 0.18); g.strokeStyle = 'rgba(28,8,2,0.92)';
+    g.strokeText(txt, x, q.y);
+    const gr = g.createLinearGradient(0, q.y - fs / 2, 0, q.y + fs / 2);
+    gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, p.k > 2.2 ? '#ffd84a' : '#ffc23a'); gr.addColorStop(1, '#ff8a2e');
+    g.fillStyle = gr; g.fillText(txt, x, q.y);
+  }
+  g.globalAlpha = 1;
+  g.restore();
+}
+
+function drawBloom(g, R) {
+  const L = LIGHT;
+  if (!L.bloomOk || !L.bloomOn) return;
+  const dpr = view.dpr, b = L.bloom, bg = L.bg;
+  bg.globalCompositeOperation = 'copy';
+  bg.filter = 'brightness(0.62) contrast(3.4) blur(2px)';   // only what is really bright
+  bg.drawImage(canvas, (R.x + phys.shakeX) * dpr, (R.y + phys.shakeY) * dpr, R.w * dpr, R.h * dpr, 0, 0, b.width, b.height);
+  bg.filter = 'none';
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6;
+  g.drawImage(b, R.x, R.y, R.w, R.h);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+
 function drawTable() {
   const g = ctx, R = SCENE.rect;
   const shx = phys.shakeX, shy = phys.shakeY;
   g.setTransform(view.dpr, 0, 0, view.dpr, shx * view.dpr, shy * view.dpr);
   g.drawImage(SCENE.floor, R.x, R.y, R.w, R.h);
+  drawScorch(g);
   drawLamps3D(g);
   drawLaser(g);
   // moving parts and their shadows
-  const objs = [];
+  const objs = [], discs = [];
   for (const f of FL) objs.push(flipperObj(f));
   for (const b of T.bumpers) objs.push(bumperObj(b));
   for (const d of T.drops) { const o = dropObj(d); if (o) objs.push(o); }
   for (const c of T.cmd) objs.push(cmdObj(c));
   T.slings.forEach((sl, i) => objs.push(slingBandObj(sl, i)));
   objs.push(spinnerObj(), plungerObj(), cannonObj());
-  for (const b of balls) { const o = ballObj(b); if (o) objs.push(o); }
+  for (const b of balls) { const o = ballObj(b); if (o) { objs.push(o); discs.push(o.disc); } }
+  drawBallLight(g, discs);
   g.fillStyle = 'rgba(0,0,0,0.3)';
   for (const o of objs) if (o.shadow) { pathPts(g, o.shadow.map(([x, y]) => proj2(x, y, 0))); g.fill(); }
   for (const b of balls) if (b.mode === 'play' || b.mode === 'rail') ballShadow(g, b);
@@ -562,15 +844,8 @@ function drawTable() {
     if (o.draw) o.draw(g); else drawLayers(g, o.layers);
     redrawFront(g, o);
   }
-  // sparks and flashes
-  g.globalCompositeOperation = 'lighter';
-  for (const p of FX.parts) {
-    const q = P(p.x, p.y, p.z || 8);
-    g.fillStyle = rgba(p.color, p.life / p.max);
-    const s = 2.4 * q.s;
-    g.fillRect(q.x - s / 2, q.y - s / 2, s, s);
-  }
-  for (const f of FX.flashes) { g.fillStyle = rgba(f.color, f.a * 0.35); pathPts(g, SCENE.outline); g.fill(); }
-  g.globalCompositeOperation = 'source-over';
+  drawBoomLight(g);
+  drawEffects(g, R, discs);
+  drawBloom(g, R);
   if (game.tilted) { g.fillStyle = 'rgba(0,0,0,0.35)'; pathPts(g, SCENE.outline); g.fill(); }
 }

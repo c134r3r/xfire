@@ -488,15 +488,30 @@ scripts in `warhead/`, no build step, works from `file://`.
 - **Look (3D):** the physics stays in the table plane; only the view is
   3D (`warhead/07b-scene.js`). A camera looks at the table from the front
   and above with mild perspective (steeper on tall screens so a phone held
-  upright is filled). The painted playfield (sunset wasteland, murals from
-  the baked Ironclad sprite pack, lamp inserts, apron with rule cards) is
-  warped into that view row by row; walls, posts, slingshots, the cabinet,
-  ramps and wire rails are extruded solids with soft shadows, pre-rendered
-  far to near; flippers, pop bumpers, targets, spinner, plunger and the
-  raised cannon (the Ironclad long-barrel turret on an arm) are drawn live
-  in the same order, and the fixed parts in front of each are drawn again
-  over it, so balls disappear behind walls and under ramps. Amber 128x32
-  dot-matrix display with its own font; backglass from the XFire key art.
+  upright is filled). The painted playfield (sunset sky, the XFire key art
+  as centre art, lamp inserts on shaded insert panels, apron with rule
+  cards) is warped into that view row by row; walls, posts, slingshots,
+  the cabinet, ramps and wire rails are extruded solids with shaded
+  materials (chrome reflection bands, lit tops, dark feet) and blurred
+  shadows plus contact shadows, pre-rendered far to near; flippers, pop
+  bumpers, targets, spinner, plunger and the raised cannon (the Ironclad
+  long-barrel turret on an arm) are drawn live in the same order, and the
+  fixed parts in front of each are drawn again over it, so balls disappear
+  behind walls and under ramps.
+- **Light** (after Underworks): the table sits in shade with soft pools of
+  general illumination cut into it, a warm grade and a vignette, all baked
+  into the pre-rendered layers. Lit inserts, reactors, explosions and a
+  pool around each ball add light live; a bloom pass (where the browser
+  has canvas filters) makes bright parts glow, and switches itself off on
+  devices that can't hold the frame rate.
+- **Explosions:** every award of 100,000 or more goes off where it was
+  earned (the ramp that was made, the target that was hit): flash, shock
+  ring, fireball, bouncing sparks, embers, thin smoke, a scorch mark and
+  the points rising out of it, sized by the award (a super jackpot is far
+  bigger than a skill shot). Fire and light are additive and short, smoke
+  is thin, and a clear ring is kept around every ball, so play stays
+  readable. Amber 128x32 dot-matrix display with its own font; backglass
+  from the XFire key art.
 - **Sound:** synthesized solenoids, bumpers, ball roll that follows the
   ball's speed, and a step-sequenced soundtrack that adds layers for
   missions and multiball.
