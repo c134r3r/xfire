@@ -118,7 +118,10 @@ T.drops = [[236, 252], [252, 268], [268, 284]].map(([a, b], i) => {
 function rampBox(x0, x1) {
   // x0..x1 is the mouth; walls flare out below it and close the box behind it
   // pitched back: a ball landing on top of a ramp rolls off instead of parking there
-  poly([[x0 - 8, 562], [x0 - 4, 505], [x0, 440], [(x0 + x1) / 2, 418], [x1, 440], [x1 + 4, 505], [x1 + 8, 562]], { r: 4, mat: 'plastic' });
+  // straight legs where balls glance off them; rounded over the top, above
+  // the mouth (smoothRail is the curve the rails use)
+  const top = smoothRail([[x0 - 4, 505, 0], [x0, 440, 0], [(x0 + x1) / 2, 418, 0], [x1, 440, 0], [x1 + 4, 505, 0]], 12);
+  poly([[x0 - 8, 562], ...top.map(([x, y]) => [x, y]), [x1 + 8, 562]], { r: 4, mat: 'plastic' });
   circ(x0 - 8, 562, 5, { mat: 'rubber' });
   circ(x1 + 8, 562, 5, { mat: 'rubber' });
 }
@@ -188,9 +191,34 @@ const RAILS = {
     pts: [[260, 368, 22], [252, 336, 38], [222, 284, 48], [170, 232, 53], [118, 200, 54], ...RIDGE_TAIL]
   }
 };
+// the rails are laid out as a few control points; the ball runs on (and
+// the view draws) a smooth curve through them: centripetal Catmull-Rom,
+// cut into short straight pieces, height smoothed the same way
+function smoothRail(pts, step = 6) {
+  const n = pts.length, out = [pts[0].slice()];
+  const at = (i) => i < 0 ? pts[0].map((v, k) => 2 * v - pts[1][k]) : i >= n ? pts[n - 1].map((v, k) => 2 * v - pts[n - 2][k]) : pts[i];
+  for (let i = 0; i < n - 1; i++) {
+    const P = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const t = [0]; for (let j = 1; j < 4; j++) t.push(t[j - 1] + Math.max(1e-3, Math.sqrt(Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]))));
+    const m = Math.max(1, Math.ceil(Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]) / step));
+    for (let q = 1; q <= m; q++) {
+      const u = t[1] + (t[2] - t[1]) * q / m, v = [];
+      for (let k = 0; k < 3; k++) {
+        const L = (a, b, ta, tb) => (tb - u) / (tb - ta) * a + (u - ta) / (tb - ta) * b;
+        const A1 = L(P[0][k], P[1][k], t[0], t[1]), A2 = L(P[1][k], P[2][k], t[1], t[2]), A3 = L(P[2][k], P[3][k], t[2], t[3]);
+        const B1 = L(A1, A2, t[0], t[2]), B2 = L(A2, A3, t[1], t[3]);
+        v.push(L(B1, B2, t[1], t[2]));
+      }
+      v[2] = Math.max(0, v[2]);
+      out.push(v);
+    }
+  }
+  return out;
+}
 for (const k in RAILS) {
   const r = RAILS[k];
   r.key = k;
+  r.pts = smoothRail(r.pts);
   r.seg = [];
   let s = 0;
   for (let i = 0; i < r.pts.length - 1; i++) {
@@ -208,8 +236,9 @@ const MOUTHS = [
 ];
 function railAt(r, s) {
   s = clamp(s, 0, r.len);
-  let g = r.seg[r.seg.length - 1];
-  for (const q of r.seg) if (s <= q.s0 + q.len) { g = q; break; }
+  let lo = 0, hi = r.seg.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (s <= r.seg[m].s0 + r.seg[m].len) hi = m; else lo = m + 1; }
+  const g = r.seg[lo];
   const u = s - g.s0;
   return { x: g.ax + g.tx * u, y: g.ay + g.ty * u, z: g.az + g.dz * u, tx: g.tx, ty: g.ty, dz: g.dz };
 }

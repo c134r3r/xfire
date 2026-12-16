@@ -272,33 +272,55 @@ function buildScene(rect) {
   buildLight(rect);
 }
 
-// a ramp is a chain of short plastic troughs (or two wires) at the rail's height
+// a ramp is a chain of short plastic troughs (or two wires) at the rail's height.
+// They cross the busy playfield art, so each gets a dark outline at floor
+// level, a smoked tinted floor with a glossy streak, bright lips with a
+// specular line, and a clear shadow underneath - see-through, but legible.
 function rampPieces(L, r) {
   const step = 12, w = r.wire ? 6 : 13;
   const pts = [];
   for (let s = 0; s <= r.len; s += step) pts.push(railAt(r, s));
   pts.push(railAt(r, r.len));
+  // a strip along the rail: from offset o0 to o1 across it, at height dz above the rail
+  const strip = (a, b, o0, o1, dz0, dz1, fill) => {
+    const nx = -a.ty, ny = a.tx, mx = -b.ty, my = b.tx, za = a.z + 1, zb = b.z + 1;
+    return { pts: [proj2(a.x + nx * o0, a.y + ny * o0, za + dz0), proj2(b.x + mx * o0, b.y + my * o0, zb + dz0),
+      proj2(b.x + mx * o1, b.y + my * o1, zb + dz1), proj2(a.x + nx * o1, a.y + ny * o1, za + dz1)], fill };
+  };
+  const lip = r.wire ? null : adj(r.color, 50);
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
     const nx = -a.ty, ny = a.tx, mx = -b.ty, my = b.tx;
-    const za = a.z + 1, zb = b.z + 1;
     const layers = [];
     if (r.wire) {
       for (const o of [-w, w]) {
-        for (const dz of [2, 7]) layers.push({ pts: [proj2(a.x + nx * o, a.y + ny * o, za + dz), proj2(b.x + mx * o, b.y + my * o, zb + dz), proj2(b.x + mx * o, b.y + my * o, zb + dz + 1.3), proj2(a.x + nx * o, a.y + ny * o, za + dz + 1.3)], fill: '#dfe4e8' });
+        for (const dz of [2, 7]) {
+          // dark core under the wire so it reads against bright art, then the chrome
+          layers.push(strip(a, b, o - 1.3, o + 1.3, dz + 0.6, dz + 0.6, 'rgba(10,8,6,0.5)'));
+          layers.push(strip(a, b, o, o, dz, dz + 1.9, '#e8edf1'));
+          layers.push(strip(a, b, o, o, dz + 1.3, dz + 1.9, '#ffffff'));
+        }
       }
+      // cross ties hold the wires together
+      if (i % 3 === 1) layers.push({ pts: [proj2(a.x + nx * w, a.y + ny * w, a.z + 2.6), proj2(a.x - nx * w, a.y - ny * w, a.z + 2.6),
+          proj2(a.x - nx * w + a.tx * 1.6, a.y - ny * w + a.ty * 1.6, a.z + 2.6), proj2(a.x + nx * w + a.tx * 1.6, a.y + ny * w + a.ty * 1.6, a.z + 2.6)], fill: '#b9c0c6' });
     } else {
       const col = r.color;
-      // floor of the trough
-      layers.push({ pts: [proj2(a.x + nx * w, a.y + ny * w, za), proj2(b.x + mx * w, b.y + my * w, zb), proj2(b.x - mx * w, b.y - my * w, zb), proj2(a.x - nx * w, a.y - ny * w, za)], fill: rgba(col, 0.26) });
-      // side walls
+      // dark outline at floor level, just outside the trough
+      for (const [o0, o1] of [[w, w + 2.4], [-w, -w - 2.4]]) layers.push(strip(a, b, o0, o1, 0, 0, 'rgba(10,6,4,0.72)'));
+      // smoked, tinted floor and a glossy streak along it
+      layers.push(strip(a, b, w, -w, 0, 0, 'rgba(20,12,8,0.36)'));
+      layers.push(strip(a, b, w, -w, 0, 0, rgba(col, 0.42)));
+      layers.push(strip(a, b, w * 0.6, w * 0.15, 0.1, 0.1, 'rgba(255,255,255,0.17)'));
+      // side walls, the lip on top and a specular line along it
       for (const o of [-w, w]) {
-        layers.push({ pts: [proj2(a.x + nx * o, a.y + ny * o, za), proj2(b.x + mx * o, b.y + my * o, zb), proj2(b.x + mx * o, b.y + my * o, zb + 9), proj2(a.x + nx * o, a.y + ny * o, za + 9)], fill: rgba(col, 0.2) });
-        layers.push({ pts: [proj2(a.x + nx * o, a.y + ny * o, za + 9), proj2(b.x + mx * o, b.y + my * o, zb + 9), proj2(b.x + mx * o, b.y + my * o, zb + 10.4), proj2(a.x + nx * o, a.y + ny * o, za + 10.4)], fill: rgba(col, 0.95) });
+        layers.push(strip(a, b, o, o, 0, 9, rgba(col, 0.36)));
+        layers.push(strip(a, b, o, o, 9, 11.8, lip));
+        layers.push(strip(a, b, o, o, 10.9, 11.8, 'rgba(255,255,255,0.9)'));
       }
     }
     const lift = (a.z + b.z) / 2;
-    addPiece(L, layers, depthAt((a.x + b.x) / 2, (a.y + b.y) / 2), lift > 3 ? { pts: [[a.x + nx * w + lift * 0.45, a.y + ny * w + lift * 0.6], [b.x + mx * w + lift * 0.45, b.y + my * w + lift * 0.6], [b.x - mx * w + lift * 0.45, b.y - my * w + lift * 0.6], [a.x - nx * w + lift * 0.45, a.y - ny * w + lift * 0.6]], a: r.wire ? 0.12 : 0.2 } : null);
+    addPiece(L, layers, depthAt((a.x + b.x) / 2, (a.y + b.y) / 2), lift > 3 ? { pts: [[a.x + nx * w + lift * 0.45, a.y + ny * w + lift * 0.6], [b.x + mx * w + lift * 0.45, b.y + my * w + lift * 0.6], [b.x - mx * w + lift * 0.45, b.y - my * w + lift * 0.6], [a.x - nx * w + lift * 0.45, a.y - ny * w + lift * 0.6]], a: r.wire ? 0.24 : 0.34 } : null);
     // support posts every so often
     if (i % 11 === 5 && a.z > 14) addPiece(L, extrude(circlePts(a.x, a.y, 1.8, 8), 0, a.z, CHROME, '#c9ced3'), depthAt(a.x, a.y) + 0.3);
   }
@@ -374,7 +396,7 @@ function paintStatic(rect) {
 // Moving parts: each returns { d, layers | draw, sil (screen polygon) }
 // ============================================================
 function ballObj(b) {
-  let z = b.mode === 'rail' ? b.z : (b.zv || 0);
+  let z = b.mode === 'rail' ? b.z : Math.max(b.zv || 0, b.hz || 0);
   if (b.hold === 'bunker') z = -9;
   if (b.hold === 'saucer') z = -5;
   if (b.hold === 'cannon') {
@@ -398,7 +420,7 @@ function ballObj(b) {
   };
 }
 function ballShadow(g, b) {
-  let z = b.mode === 'rail' ? b.z : (b.zv || 0);
+  const z = b.mode === 'rail' ? b.z : Math.max(b.zv || 0, b.hz || 0);
   if (b.hold) return;
   const h = z + BALL_R;
   const a = 0.42 - Math.min(0.25, z * 0.004);
@@ -562,6 +584,82 @@ function cannonObj() {
   };
 }
 
+// ---------- specials (05b-specials.js) ----------
+const SENTRY_COL = '#b8322a';
+// the sentry gun: slides out of the right cabinet wall on an arm
+function sentryObj() {
+  const s = T.sentry;
+  if (s.state === 'off' || s.out < 0.02) return null;
+  const k = s.out * s.out * (3 - 2 * s.out);
+  const x = lerp(574, s.x, k), y = s.y, zt = s.z;
+  const arm = boxObj(Math.min(x, 556), y - 4, 562, y + 4, zt - 6, zt - 1, '#2a2c2f', '#55595e', 'rgba(255,255,255,0.3)');
+  const base = extrude(circlePts(x, y, 19, 18), zt - 7, zt, '#2a2d30', '#5d6268', s.state === 'dead' ? '#3a3330' : '#ff4b3e');
+  const layers = arm.concat(base);
+  const p = P(x, y, zt), r = 62 * p.s, bb = layersBox(layers);
+  const dirs = 16, step = TAU / dirs;
+  const di = ((Math.round(s.ang / step) % dirs) + dirs) % dirs, rest = s.ang - Math.round(s.ang / step) * step;
+  const spr = Art.cell('turret135', di, s.state === 'dead' ? '#3a3330' : SENTRY_COL);
+  return {
+    d: depthAt(x, y + 18), layers,
+    bb: [Math.min(bb[0], p.x - r), Math.min(bb[1], p.y - r), Math.max(bb[2], p.x + r), Math.max(bb[3], p.y + r)],
+    draw(g) {
+      drawLayers(g, layers);
+      g.save(); planeAt(g, x, y, zt + 0.5);
+      if (spr) { const size = 108; g.rotate(rest); g.drawImage(spr, -size / 2, -size / 2, size, size); }
+      else { g.rotate(s.ang); g.fillStyle = '#3a2c28'; g.fillRect(4, -3, 26, 6); g.fillStyle = SENTRY_COL; g.beginPath(); g.arc(0, 0, 11, 0, TAU); g.fill(); }
+      g.restore();
+      if (s.flash > 0.05) {
+        const q = P(x + Math.cos(s.ang) * 44, y + Math.sin(s.ang) * 44, zt + 2), rr = 34 * q.s;
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, s.flash * 1.3);
+        g.drawImage(glowSprite('#ffe08a'), q.x - rr, q.y - rr, rr * 2, rr * 2);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      }
+    },
+    sil(g) { g.beginPath(); g.rect(this.bb[0], this.bb[1], this.bb[2] - this.bb[0], this.bb[3] - this.bb[1]); },
+    shadow: circlePts(x + 16, y + 22, 18, 12)
+  };
+}
+// a mine: a low steel disc with a red lamp that blinks faster once armed
+function mineObj(m) {
+  if (!m.live || m.t < 0) return null;
+  const pop = Math.min(1, m.t / 10);
+  const layers = [{ pts: circlePts(m.x, m.y, 17 * pop, 18).map(([x, y]) => proj2(x, y, 0.3)), fill: 'rgba(255,60,40,0.16)', stroke: 'rgba(255,200,60,0.7)', lw: 1.2 }];
+  layers.push(...extrude(circlePts(m.x, m.y, 11 * pop, 16), 0, 4, '#2a2c2f', '#555a60', 'rgba(255,255,255,0.35)'));
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4; layers.push(...extrude(circlePts(m.x + Math.cos(a) * 7 * pop, m.y + Math.sin(a) * 7 * pop, 1.4, 6), 4, 5.5, '#888', '#c9ced3')); }
+  layers.push(...extrude(circlePts(m.x, m.y, 3.4 * pop, 10), 4, 6, '#5a1410', '#8a2418'));
+  const armed = m.t >= 36, on = armed ? (game.t >> 2) % 2 === 0 : (game.t >> 4) % 2 === 0;
+  const q = P(m.x, m.y, 6);
+  return {
+    d: depthAt(m.x, m.y), layers, bb: layersBox(layers),
+    draw(g) {
+      drawLayers(g, layers);
+      if (!on) return;
+      const r = (armed ? 26 : 16) * q.s;
+      g.fillStyle = '#ff4b3e'; g.beginPath(); g.arc(q.x, q.y, 2.4 * q.s, 0, TAU); g.fill();
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = armed ? 0.9 : 0.5;
+      g.drawImage(glowSprite('#ff3b30'), q.x - r, q.y - r, r * 2, r * 2);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    },
+    sil(g) { pathPts(g, layers[1].pts); },
+    shadow: circlePts(m.x + 3, m.y + 4, 11, 10)
+  };
+}
+// where a shell is about to land: a target marker that closes in
+function drawShellMarkers(g) {
+  for (const sh of T.shells) {
+    const u = sh.t / sh.fall;
+    g.save(); planeAt(g, sh.x, sh.y, 0.4);
+    const blink = (sh.t >> 2) % 2 === 0 || u > 0.7;
+    g.strokeStyle = `rgba(255,70,50,${blink ? 0.95 : 0.5})`; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.stroke();
+    g.beginPath(); g.arc(0, 0, 26 * (1 - u) + 4, 0, TAU); g.stroke();
+    g.beginPath(); for (const [a, b] of [[-34, -18], [18, 34]]) { g.moveTo(a, 0); g.lineTo(b, 0); g.moveTo(0, a); g.lineTo(0, b); } g.stroke();
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25 + u * 0.4;
+    g.drawImage(glowSprite('#ff3b30'), -40, -40, 80, 80);
+    g.restore();
+  }
+}
+
 // lit lamps on the playfield (unlit ones are part of the painted floor)
 function drawLamps3D(g) {
   for (const l of INSERTS) {
@@ -683,7 +781,7 @@ function buildLight(rect) {
     g.restore();
   }
   // bloom works on a third of the device resolution
-  L.bloom = mkCanvas(Math.ceil(rect.w * view.dpr / 3), Math.ceil(rect.h * view.dpr / 3));
+  L.bloom = mkCanvas(Math.ceil(rect.w / 2), Math.ceil(rect.h / 2));
   L.bg = L.bloom.getContext('2d');
   L.bloomOk = typeof L.bg.filter === 'string';
 }
@@ -728,7 +826,8 @@ function drawScorch(g) {
 // kept clear of the balls (a ring around each ball is cut out), so a blast
 // never hides where a ball is
 function drawEffects(g, R, discs) {
-  if (!FX.fire.length && !FX.booms.length && !FX.pops.length && !FX.parts.length && !FX.flashes.length) return;
+  const s = T.sentry, aiming = s.state === 'track' && s.lock > 0 && s.target;
+  if (!FX.fire.length && !FX.booms.length && !FX.pops.length && !FX.parts.length && !FX.flashes.length && !FX.tracers.length && !T.shells.length && !aiming) return;
   g.save();
   pathPts(g, SCENE.cab);   // never past the cabinet
   for (const d of discs) { const r = d.r * 1.35 + 2; g.moveTo(d.x + r, d.y); g.arc(d.x, d.y, r, 0, TAU, true); }
@@ -772,8 +871,31 @@ function drawEffects(g, R, discs) {
     g.globalAlpha = 0.6 * Math.pow(1 - age, 1.2);
     g.drawImage(glowSprite(col), q.x - r, q.y - r, r * 2, r * 2);
   }
-  // sparks as short streaks along their motion
+  // bullets: bright traces from the sentry's muzzle
   g.lineCap = 'round';
+  for (const t of FX.tracers) {
+    const a = P(t.x0, t.y0, t.z0), b = P(t.x1, t.y1, t.z1), k = t.life / 0.09;
+    g.globalAlpha = k; g.strokeStyle = '#ffe9a8'; g.lineWidth = Math.max(1.2, 2.2 * b.s);
+    g.beginPath(); g.moveTo(lerp(a.x, b.x, 1 - k), lerp(a.y, b.y, 1 - k)); g.lineTo(b.x, b.y); g.stroke();
+  }
+  // the sentry's laser sight on the ball it is about to shoot
+  if (aiming) {
+    const [mx, my] = sentryMuzzle(), a = P(mx, my, s.z), b = P(s.target.x, s.target.y, BALL_R);
+    g.globalAlpha = Math.min(1, s.lock / 25) * (0.55 + 0.45 * Math.sin(game.t * 0.9));
+    g.strokeStyle = '#ff3b30'; g.lineWidth = Math.max(1, 1.3 * b.s);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  // shells falling onto their markers
+  for (const sh of T.shells) {
+    const u = sh.t / sh.fall;
+    if (u < 0.72) continue;
+    const v = (u - 0.72) / 0.28, h = 520 * (1 - v);
+    const a = P(sh.x - h * 0.25, sh.y - h * 0.5, h + 60), b = P(sh.x - h * 0.2, sh.y - h * 0.4, h);
+    g.globalAlpha = 1; g.strokeStyle = '#ffd27a'; g.lineWidth = Math.max(1.5, 3 * b.s);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    const r = 14 * b.s; g.drawImage(glowSprite('#ffb347'), b.x - r, b.y - r, r * 2, r * 2);
+  }
+  // sparks as short streaks along their motion
   for (const p of FX.parts) {
     const q = P(p.x, p.y, p.z), o = P(p.x - p.vx * 0.016, p.y - p.vy * 0.016, Math.max(0, p.z - p.vz * 0.016));
     g.globalAlpha = Math.min(1, p.life / p.max * 1.5);
@@ -824,6 +946,7 @@ function drawTable() {
   drawScorch(g);
   drawLamps3D(g);
   drawLaser(g);
+  drawShellMarkers(g);
   // moving parts and their shadows
   const objs = [], discs = [];
   for (const f of FL) objs.push(flipperObj(f));
@@ -832,6 +955,8 @@ function drawTable() {
   for (const c of T.cmd) objs.push(cmdObj(c));
   T.slings.forEach((sl, i) => objs.push(slingBandObj(sl, i)));
   objs.push(spinnerObj(), plungerObj(), cannonObj());
+  const so = sentryObj(); if (so) objs.push(so);
+  for (const m of T.mines) { const o = mineObj(m); if (o) objs.push(o); }
   for (const b of balls) { const o = ballObj(b); if (o) { objs.push(o); discs.push(o.disc); } }
   drawBallLight(g, discs);
   g.fillStyle = 'rgba(0,0,0,0.3)';

@@ -166,7 +166,23 @@ const SFX = {
   tick() { Snd.tone(1200, 0.03, { type: 'square', vol: 0.03 }); },
   nudge() { Snd.tone(70, 0.12, { vol: 0.3, to: 45 }); Snd.hiss(0.05, { vol: 0.08, type: 'lowpass', f: 400 }); },
   gate() { if (!Snd.gate('gt', 0.1)) return; Snd.tone(1400, 0.03, { type: 'triangle', vol: 0.03, pan: 0.6 }); },
-  start() { [330, 392, 494, 659].forEach((f, i) => Snd.tone(f, 0.16, { type: 'square', vol: 0.05, when: i * 0.1 })); }
+  start() { [330, 392, 494, 659].forEach((f, i) => Snd.tone(f, 0.16, { type: 'square', vol: 0.05, when: i * 0.1 })); },
+  // explosions and specials
+  blast(k = 1, pan) {
+    if (!Snd.gate('blast', 0.06)) return;
+    Snd.tone(70 - k * 6, 0.5 + k * 0.25, { vol: 0.35 + k * 0.1, to: 28, pan });
+    Snd.hiss(0.6 + k * 0.3, { vol: 0.22 + k * 0.06, type: 'lowpass', f: 1600, to: 90, pan });
+    Snd.hiss(0.05, { vol: 0.2, type: 'highpass', f: 3000, pan });
+  },
+  alarm() { for (let i = 0; i < 4; i++) { Snd.tone(660, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 }); Snd.tone(880, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 + 0.12 }); } },
+  lock(v, pan) { Snd.tone(1900, 0.04, { type: 'square', vol: 0.025, pan }); },
+  mg(v, pan) {
+    Snd.hiss(0.05, { vol: 0.28, type: 'bandpass', f: 1300, q: 0.7, pan });
+    Snd.tone(150, 0.06, { vol: 0.28, to: 55, pan });
+  },
+  ricochet(v, pan) { if (!Snd.gate('rico', 0.03)) return; Snd.tone(2600 + Math.random() * 900, 0.14, { type: 'triangle', vol: 0.05, to: 1200, pan }); },
+  mineArm(v, pan) { Snd.tone(1250, 0.05, { type: 'square', vol: 0.03, pan }); Snd.tone(940, 0.05, { type: 'square', vol: 0.03, when: 0.07, pan }); },
+  whistle(v, pan) { Snd.tone(2100, 1.15, { vol: 0.045, to: 420, pan, attack: 0.25 }); }
 };
 
 // ============================================================

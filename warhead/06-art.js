@@ -15,7 +15,7 @@ const Art = {
     if (!A) { this.ready = true; done(); return; }
     let left = 0;
     const fin = () => { if (--left === 0) { this.ready = true; done(); } };
-    for (const n of ['tank', 'boss', 'heli', 'apc', 'truck', 'buggy', 'turret190', 'crate', 'barrel', 'dozer']) {
+    for (const n of ['turret190', 'turret135']) {
       const e = A[n];
       if (!e) continue;
       const p = { cell: e.cell, dirs: e.dirs, color: new Image(), mask: new Image() };
@@ -279,7 +279,7 @@ Art.paintPlayfield = function (scale) {
     lines.forEach((ln, i) => g.fillText(ln, x + 6, 981 + i * 8.2));
   };
   card(26, ['BARRICADE OPENS BUNKER', '3 LOCKS = MULTIBALL', 'RAMPS ARM THE CANNON', 'AMMO HOLE LOADS IT', 'LAUNCH BUTTON FIRES']);
-  card(376, ['2 ORBITS LIGHT MISSION', 'MISSIONS LIGHT EXTRA BALL', 'W-A-R RAISES BONUS X', 'W-A-R RELIGHTS KICKBACK', '3 BALLS PER GAME']);
+  card(376, ['2 ORBITS LIGHT MISSION', 'MISSIONS LIGHT EXTRA BALL', 'W-A-R: BONUS X, KICKBACK', 'W-A-R STARTS A SPECIAL', 'COMMAND x3 KILLS SENTRY']);
   stencil(g, 'WARHEAD', XC, 1022, 14, 'rgba(255,122,46,0.9)', 0, 0.3);
   g.restore();
 

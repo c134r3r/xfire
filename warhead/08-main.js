@@ -90,8 +90,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 // ---------- touch ----------
 const touches = new Map();   // id -> { role, x0, y0, t0 }
 function touchRole(x, y) {
-  const L = view.launch;
-  if (game.state === 'play' && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) return 'launch';
+  const L = view.launch, pb = view.pauseBtn, P2 = view.pads;
+  if (UI.touch && game.state === 'play' && Math.hypot(x - pb.x, y - pb.y) < pb.r * 1.5) return 'pause';
+  if (P2) {
+    const r = P2.launch;
+    if (game.state === 'play' && x >= r.x && x <= r.x + r.w && y >= r.y - 10) return 'launch';
+  } else if (game.state === 'play' && (plungerBall() || game.cannon.state === 'aim') && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) {
+    // the round button sits where the right thumb rests: it only takes the
+    // touch while there is something to launch, otherwise that's a flip
+    return 'launch';
+  }
   return x < view.W / 2 ? 'left' : 'right';
 }
 canvas.addEventListener('touchstart', (e) => {
@@ -100,6 +108,7 @@ canvas.addEventListener('touchstart', (e) => {
   for (const t of e.changedTouches) {
     const role = touchRole(t.clientX, t.clientY);
     touches.set(t.identifier, { role, x0: t.clientX, y0: t.clientY, t0: performance.now() });
+    if (role === 'pause') { UI.setPaused(true); continue; }
     if (role === 'launch') { UI.launchHeld = true; actionDown(); }
     else flipper(role === 'left' ? 0 : 1, true);
   }
@@ -121,6 +130,7 @@ const touchEnd = (e) => {
     const s = touches.get(t.identifier);
     touches.delete(t.identifier);
     if (!s) continue;
+    if (s.role === 'pause') continue;
     if (s.role === 'launch') { UI.launchHeld = false; actionUp(); }
     else {
       const side = s.role === 'left' ? 0 : 1;
@@ -136,6 +146,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (UI.touch) return;
   Snd.init();
   const role = touchRole(e.clientX, e.clientY);
+  if (role === 'pause') return;
   if (role === 'launch') { actionDown(); UI.mouseRole = role; return; }
   flipper(role === 'left' ? 0 : 1, true); UI.mouseRole = role;
 });
@@ -150,6 +161,9 @@ function beginGame() {
   if (UI.menu.classList.contains('hidden')) return;   // Space on a focused button would start twice
   UI.hideMenu();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  // phones: full screen hides the browser bars (where the browser allows it)
+  const de = document.documentElement;
+  if (UI.touch && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   startGame();
 }
 document.getElementById('startBtn').addEventListener('click', beginGame);
@@ -184,8 +198,11 @@ function frame(now) {
   if (!lastT) lastT = now;
   let dt = (now - lastT) / 1000;
   lastT = now;
-  // slow device: give up the bloom pass rather than frames
-  if (dt > 1 / 40 && dt < 0.5) { if (++LIGHT.slow > 150) LIGHT.bloomOn = false; } else LIGHT.slow = Math.max(0, LIGHT.slow - 1);
+  // can't hold the frame rate: step the quality down (07-render.js)
+  if (dt < 0.5) QUAL.ema += (dt - QUAL.ema) * 0.05;
+  if (QUAL.settle > 0 || QUAL.locked) { if (QUAL.settle > 0) QUAL.settle--; }
+  else if (dt > 1 / 45 && dt < 0.5) { if (++QUAL.slow > 120) qualityDown(); }
+  else QUAL.slow = Math.max(0, QUAL.slow - 1);
   if (dt > 0.1) dt = 0.1;
   if (!UI.paused) {
     acc += dt;
@@ -203,4 +220,4 @@ layout();
 UI.showMenu();
 requestAnimationFrame(frame);
 // test hook for automated checks
-window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, addScore };
+window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, QUAL, addScore };

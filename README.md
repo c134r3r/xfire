@@ -480,6 +480,18 @@ scripts in `warhead/`, no build step, works from `file://`.
   (CONVOY, MELTDOWN, BREACH, BLACKOUT); won missions light extra ball.
   Combos, bonus multiplier, ball save, tilt with warnings, bonus count,
   high scores with initials.
+- **Specials** (`warhead/05b-specials.js`): completing W-A-R starts the
+  next of three timed attacks on the table (held back while a multiball
+  or mission runs). SENTRY GUN: a turret swings out of the right wall,
+  tracks the ball with a red laser sight, warns while it locks on and
+  fires short bursts; each hit knocks the ball off course a little (small
+  enough that the flippers can still save it, never below the
+  slingshots). Three COMMAND hits destroy it. MINEFIELD: five mines arm on
+  the playfield, rolling over one blows it, throws the ball sideways and
+  scores; clear all five. BARRAGE: shells are called in near the ball,
+  each target is marked a second before impact and the blast pushes every
+  ball nearby; survive it.
+
 - **Physics** (`warhead/03-physics.js`): 720 Hz substeps, capsule and
   circle colliders, flippers as moving surfaces (the contact point's
   speed goes into the bounce, so cradling, post passes and timed shots
@@ -493,7 +505,9 @@ scripts in `warhead/`, no build step, works from `file://`.
   cards) is warped into that view row by row; walls, posts, slingshots,
   the cabinet, ramps and wire rails are extruded solids with shaded
   materials (chrome reflection bands, lit tops, dark feet) and blurred
-  shadows plus contact shadows, pre-rendered far to near; flippers, pop
+  shadows plus contact shadows, pre-rendered far to near. The ramps over
+  the table are smoked, tinted plastic with dark edges, bright lips and a
+  shadow, so they read against the art without hiding the ball. Flippers, pop
   bumpers, targets, spinner, plunger and the raised cannon (the Ironclad
   long-barrel turret on an arm) are drawn live in the same order, and the
   fixed parts in front of each are drawn again over it, so balls disappear
@@ -504,6 +518,12 @@ scripts in `warhead/`, no build step, works from `file://`.
   pool around each ball add light live; a bloom pass (where the browser
   has canvas filters) makes bright parts glow, and switches itself off on
   devices that can't hold the frame rate.
+- **Resolution:** the canvas renders at the screen's pixel density (at
+  least 1.5x for supersampling, up to 3x on phones). If the frame rate
+  drops, quality steps down - bloom first, then resolution - and the step
+  is remembered for the next visit; if a step doesn't make frames faster
+  (a phone in power-saving mode caps them at 30) it is undone and the
+  ladder stops.
 - **Explosions:** every award of 100,000 or more goes off where it was
   earned (the ramp that was made, the target that was hit): flash, shock
   ring, fireball, bouncing sparks, embers, thin smoke, a scorch mark and
@@ -518,8 +538,14 @@ scripts in `warhead/`, no build step, works from `file://`.
 - **Controls:** `Shift`/`Z`/`←` and `Shift`/`/`/`→` flippers, `Space`
   plunge (hold and release) / fire the cannon / nudge, `↑`/`W` nudge,
   `P` pause, `M` mute. Touch: left and right half of the screen are the
-  flippers, the LAUNCH button sits over the plunger, a two-finger swipe
-  up nudges.
+  flippers, the LAUNCH button sits over the plunger (it only takes the
+  touch while there's something to launch, otherwise that's the right
+  flipper), a two-finger swipe up nudges, a pause button sits top right.
+  A phone held upright with room under the table (full-screen or
+  home-screen app) gets FLIP / LAUNCH / FLIP pads there, so thumbs don't
+  cover the flippers. On its side, the display moves into the strip
+  beside the table; the layout respects notches (safe areas) and the game
+  asks for full screen where the browser allows it.
 - Table layout, rails and lamps: `warhead/01-table.js`; rules:
   `warhead/05-rules.js`. `window.__warhead` exposes the state for
   headless tests.
@@ -585,7 +611,7 @@ shows the error on the loading screen.
 - `assets/sprites/` — baked 3D sprite pack (WebP sheets + bundles)
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
-- `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, display, art, 3D view)
+- `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, specials, display, art, 3D view)
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic

@@ -73,6 +73,8 @@ html, body {
 .btn:active { transform: translateY(0) scale(0.98); }
 .btn.secondary { background: linear-gradient(180deg, #33261f, #1e1612); border-color: #4d3a2e; color: var(--muted); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
 .btn.secondary:hover { color: var(--text); border-color: var(--accent); }
+.rotate { display: none; margin-top: 10px; color: var(--accent-hi); font-size: 12px; letter-spacing: 1px; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .rotate { display: block; } }
 @media (max-width: 760px), (max-height: 560px) {
   .panel { padding: 16px; }
   .title { font-size: 34px; letter-spacing: 6px; }
@@ -98,7 +100,8 @@ html, body {
       <div id="touchControls" class="hidden">
         <div><span class="key">LEFT HALF</span> left flipper &nbsp;·&nbsp; <span class="key">RIGHT HALF</span> right flipper</div>
         <div><span class="key">LAUNCH</span> button: hold &amp; release to plunge, tap to fire the cannon</div>
-        <div><span class="key">TWO FINGERS</span> swipe up to nudge</div>
+        <div><span class="key">TWO FINGERS</span> swipe up to nudge &nbsp;·&nbsp; <span class="key">II</span> top right: pause</div>
+        <div class="rotate">↻ Turn the phone upright: the table gets the whole screen and flipper pads below it</div>
       </div>
       <div class="hint">◈ Knock down the BARRICADE to open the BUNKER — lock 3 to launch WARHEAD MULTIBALL.<br>
       ◈ Ramps arm the ARTILLERY: sink the AMMO hole, then fire the cannon at the lit COMMAND target.<br>
@@ -125,15 +128,16 @@ html, body {
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="warhead/00-core.js?v=20261216b"></script>
-<script src="warhead/01-table.js?v=20261216b"></script>
-<script src="warhead/02-audio.js?v=20261216b"></script>
-<script src="warhead/03-physics.js?v=20261216b"></script>
-<script src="warhead/04-dmd.js?v=20261216b"></script>
-<script src="warhead/05-rules.js?v=20261216b"></script>
-<script src="warhead/06-art.js?v=20261216b"></script>
-<script src="warhead/07-render.js?v=20261216b"></script>
-<script src="warhead/07b-scene.js?v=20261216b"></script>
-<script src="warhead/08-main.js?v=20261216b"></script>
+<script src="warhead/00-core.js?v=20261216c"></script>
+<script src="warhead/01-table.js?v=20261216c"></script>
+<script src="warhead/02-audio.js?v=20261216c"></script>
+<script src="warhead/03-physics.js?v=20261216c"></script>
+<script src="warhead/04-dmd.js?v=20261216c"></script>
+<script src="warhead/05-rules.js?v=20261216c"></script>
+<script src="warhead/05b-specials.js?v=20261216c"></script>
+<script src="warhead/06-art.js?v=20261216c"></script>
+<script src="warhead/07-render.js?v=20261216c"></script>
+<script src="warhead/07b-scene.js?v=20261216c"></script>
+<script src="warhead/08-main.js?v=20261216c"></script>
 </body>
 </html>
