@@ -461,6 +461,48 @@ Solo play is unchanged.
   footsteps by surface.
 - Touch: floating stick plus slide-able JUMP / FIRE / SMASH / DASH.
 
+## WARHEAD - Wasteland Pinball (`warhead.html`)
+
+An original pinball table in the XFire wasteland, linked from the main
+menu: the Survivors hold a ridge against the Series 9 machines. Plain
+scripts in `warhead/`, no build step, works from `file://`.
+
+- **Table:** two flippers, slingshots, three pop bumpers ("reactor
+  cores"), W-A-R top lanes with lane change, a left orbit with spinner,
+  two plastic ramps (SUPPLY RUN, RIDGE RUN), a wire habitrail, the BUNKER
+  scoop behind a three-target BARRICADE, three COMMAND targets, the AMMO
+  hole, a kickback, a shooter lane with a plunge stop for the skill shot.
+- **Rules:** clear the barricade to light the lock, lock 3 balls for
+  WARHEAD MULTIBALL (jackpots on both ramps, 3 jackpots light the super
+  jackpot on the cannon). Ramps charge the ARTILLERY; the AMMO hole then
+  loads the cannon, which sweeps the table: press LAUNCH to fire the ball
+  at the lit COMMAND target. Two orbits light a mission at the bunker
+  (CONVOY, MELTDOWN, BREACH, BLACKOUT); won missions light extra ball.
+  Combos, bonus multiplier, ball save, tilt with warnings, bonus count,
+  high scores with initials.
+- **Physics** (`warhead/03-physics.js`): 720 Hz substeps, capsule and
+  circle colliders, flippers as moving surfaces (the contact point's
+  speed goes into the bounce, so cradling, post passes and timed shots
+  work), ramps as 1-D rails with a height profile (too slow and the ball
+  rolls back out), ball-to-ball collisions, nudging.
+- **Look:** the playfield is painted once per resize (sunset wasteland,
+  murals from the baked Ironclad sprite pack, lamp inserts, chrome rails,
+  apron with rule cards); the cannon is the Ironclad long-barrel turret.
+  Amber 128x32 dot-matrix display with its own font and animations;
+  backglass from the XFire key art. Portrait screens put the display on
+  top of the table.
+- **Sound:** synthesized solenoids, bumpers, ball roll that follows the
+  ball's speed, and a step-sequenced soundtrack that adds layers for
+  missions and multiball.
+- **Controls:** `Shift`/`Z`/`←` and `Shift`/`/`/`→` flippers, `Space`
+  plunge (hold and release) / fire the cannon / nudge, `↑`/`W` nudge,
+  `P` pause, `M` mute. Touch: left and right half of the screen are the
+  flippers, the LAUNCH button sits over the plunger, a two-finger swipe
+  up nudges.
+- Table layout, rails and lamps: `warhead/01-table.js`; rules:
+  `warhead/05-rules.js`. `window.__warhead` exposes the state for
+  headless tests.
+
 ## NEON REGENT (`neonregent.html`) — in development
 
 Top-down open-world game (working title) in the rainy neon city of HALOGEN, built on the look and tech of IRONCLAD.
@@ -522,6 +564,7 @@ shows the error on the loading screen.
 - `assets/sprites/` — baked 3D sprite pack (WebP sheets + bundles)
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
+- `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, display, art)
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic

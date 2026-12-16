@@ -1,0 +1,204 @@
+'use strict';
+// ============================================================
+// WARHEAD - input, menus and the main loop
+// ============================================================
+const UI = {
+  touch: window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
+  paused: false, launchHeld: false, actionHeld: false,
+  menu: document.getElementById('menuScreen'),
+  pause: document.getElementById('pauseScreen'),
+  showMenu() {
+    this.menu.classList.remove('hidden');
+    document.getElementById('hiScores').innerHTML = game.hiscores
+      .map(([n, s], i) => `<div><b>${i + 1}.</b>${n.replace(/[<>&]/g, '')} &nbsp; ${fmt(s)}</div>`).join('');
+  },
+  hideMenu() { this.menu.classList.add('hidden'); },
+  setPaused(p) {
+    if (game.state !== 'play' && game.state !== 'bonus') p = false;
+    this.paused = p;
+    this.pause.classList.toggle('hidden', !p);
+    if (Snd.ac) { if (p) Snd.ac.suspend(); else Snd.ac.resume(); }
+  }
+};
+if (UI.touch) {
+  document.getElementById('kbControls').classList.add('hidden');
+  document.getElementById('touchControls').classList.remove('hidden');
+}
+Snd.muted = store.get('muted', false);
+
+// ---------- flipper and action controls (shared by keys and touch) ----------
+function flipper(side, down) {
+  const f = FL[side];
+  if (game.state === 'over' && game.entry) { if (down) entryInput(side === 0 ? -1 : 1); return; }
+  if (f.held === down) return;
+  f.held = down;
+  if (f.dead) return;
+  if (down) { Snd.play('flip', f.x); laneChange(side === 0 ? -1 : 1); }
+  else Snd.play('flipDown', f.x);
+}
+function actionDown() {
+  Snd.init();
+  if (game.state === 'over' && game.entry) { entryInput(0); return; }
+  if (game.state !== 'play') return;
+  if (game.cannon.state === 'aim') { fireCannon(); return; }
+  if (plungerBall()) { UI.actionHeld = true; return; }
+  doNudge(0, -1);
+}
+function actionUp() {
+  if (!UI.actionHeld) return;
+  UI.actionHeld = false;
+  const p = T.plunger;
+  if (firePlunger(p.pull)) Snd.play('plunge', 524, 0.4 + p.pull * 0.6);
+  p.pull = 0;
+}
+function doNudge(dx, dy) {
+  if (game.state !== 'play') return;
+  nudge(dx * 220 + rand(-60, 60), dy * 260);
+  Snd.play('nudge');
+  onNudge();
+}
+
+// ---------- keyboard ----------
+const LEFT_KEYS = ['ShiftLeft', 'KeyZ', 'ArrowLeft', 'KeyA'];
+const RIGHT_KEYS = ['ShiftRight', 'Slash', 'ArrowRight', 'KeyL'];
+const ACTION_KEYS = ['Space', 'Enter', 'ArrowDown', 'NumpadEnter'];
+window.addEventListener('keydown', (e) => {
+  const k = e.code;
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Slash'].includes(k)) e.preventDefault();
+  if (k === 'KeyM' && !e.repeat) { Snd.init(); Snd.toggleMute(); return; }
+  if ((k === 'KeyP' || k === 'Escape') && !e.repeat) { UI.setPaused(!UI.paused); return; }
+  if (UI.paused) return;
+  if (!UI.menu.classList.contains('hidden')) {
+    if ((k === 'Space' || k === 'Enter') && !e.repeat) beginGame();
+    return;
+  }
+  if (e.repeat) return;
+  if (LEFT_KEYS.includes(k)) flipper(0, true);
+  else if (RIGHT_KEYS.includes(k)) flipper(1, true);
+  else if (ACTION_KEYS.includes(k)) actionDown();
+  else if (k === 'ArrowUp' || k === 'KeyW') doNudge(0, -1);
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.code;
+  if (LEFT_KEYS.includes(k)) flipper(0, false);
+  else if (RIGHT_KEYS.includes(k)) flipper(1, false);
+  else if (ACTION_KEYS.includes(k)) actionUp();
+});
+window.addEventListener('blur', () => { flipper(0, false); flipper(1, false); if (game.state === 'play') UI.setPaused(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'play') UI.setPaused(true); });
+
+// ---------- touch ----------
+const touches = new Map();   // id -> { role, x0, y0, t0 }
+function touchRole(x, y) {
+  const L = view.launch;
+  if (game.state === 'play' && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) return 'launch';
+  return x < view.W / 2 ? 'left' : 'right';
+}
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  Snd.init();
+  for (const t of e.changedTouches) {
+    const role = touchRole(t.clientX, t.clientY);
+    touches.set(t.identifier, { role, x0: t.clientX, y0: t.clientY, t0: performance.now() });
+    if (role === 'launch') { UI.launchHeld = true; actionDown(); }
+    else flipper(role === 'left' ? 0 : 1, true);
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length < 2) return;
+  // two fingers sliding up together: nudge
+  let dy = 0;
+  for (const t of e.touches) { const s = touches.get(t.identifier); if (s) dy += t.clientY - s.y0; }
+  if (dy / e.touches.length < -50) {
+    for (const t of e.touches) { const s = touches.get(t.identifier); if (s) s.y0 = t.clientY; }
+    doNudge(0, -1);
+  }
+}, { passive: false });
+const touchEnd = (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const s = touches.get(t.identifier);
+    touches.delete(t.identifier);
+    if (!s) continue;
+    if (s.role === 'launch') { UI.launchHeld = false; actionUp(); }
+    else {
+      const side = s.role === 'left' ? 0 : 1;
+      const still = [...touches.values()].some(o => o.role === s.role);
+      if (!still) flipper(side, false);
+    }
+  }
+};
+canvas.addEventListener('touchend', touchEnd, { passive: false });
+canvas.addEventListener('touchcancel', touchEnd, { passive: false });
+// mouse: click the table halves (handy for testing without a keyboard focus)
+canvas.addEventListener('mousedown', (e) => {
+  if (UI.touch) return;
+  Snd.init();
+  const role = touchRole(e.clientX, e.clientY);
+  if (role === 'launch') { actionDown(); UI.mouseRole = role; return; }
+  flipper(role === 'left' ? 0 : 1, true); UI.mouseRole = role;
+});
+window.addEventListener('mouseup', () => {
+  if (!UI.mouseRole) return;
+  if (UI.mouseRole === 'launch') actionUp(); else flipper(UI.mouseRole === 'left' ? 0 : 1, false);
+  UI.mouseRole = null;
+});
+
+// ---------- menus ----------
+function beginGame() {
+  if (UI.menu.classList.contains('hidden')) return;   // Space on a focused button would start twice
+  UI.hideMenu();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  startGame();
+}
+document.getElementById('startBtn').addEventListener('click', beginGame);
+document.getElementById('resumeBtn').addEventListener('click', () => UI.setPaused(false));
+document.getElementById('quitBtn').addEventListener('click', () => {
+  UI.setPaused(false);
+  game.state = 'attract'; game.timers = []; balls.length = 0;
+  Music.setMood('attract');
+  DMD.flushCallouts();
+  UI.showMenu();
+});
+
+// ---------- loop ----------
+let lastT = 0, acc = 0;
+function tick() {
+  const p = T.plunger;
+  if (UI.actionHeld && plungerBall()) { p.pull = Math.min(1, p.pull + TICK / 0.9); if (game.t % 6 === 0) Snd.play('plungerPull'); }
+  physicsStep();
+  rulesStep();
+  FX.update();
+  DMD.update();
+  // table shake from nudges and big hits
+  phys.shake *= 0.86;
+  phys.shakeX = (Math.random() - 0.5) * phys.shake * 9;
+  phys.shakeY = (Math.random() - 0.5) * phys.shake * 9;
+  let roll = 0;
+  for (const b of balls) if (b.mode === 'play' || b.mode === 'rail') roll = Math.max(roll, Math.hypot(b.vx, b.vy) * (b.mode === 'rail' ? 1.3 : 1));
+  Snd.setRoll(roll);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!lastT) lastT = now;
+  let dt = (now - lastT) / 1000;
+  lastT = now;
+  if (dt > 0.1) dt = 0.1;
+  if (!UI.paused) {
+    acc += dt;
+    let n = 0;
+    while (acc >= TICK && n < 5) { tick(); acc -= TICK; n++; }
+    if (n >= 5) acc = 0;
+  }
+  render();
+}
+
+DMD.init();
+window.addEventListener('resize', () => layout());
+Art.load(() => layout());
+layout();
+UI.showMenu();
+requestAnimationFrame(frame);
+// test hook for automated checks
+window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI };
