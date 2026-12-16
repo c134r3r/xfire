@@ -149,6 +149,41 @@ function collideBalls() {
   }
 }
 
+// Balls on ramps meet each other too: a ball rolling back down a ramp it
+// didn't make runs into the next one coming up, and the bunker rail and the
+// ridge ramp end in the same return lane. Along a rail it's a 1-D bump.
+const railEnd = (r) => r.pts[r.pts.length - 1];
+function collideRailBalls() {
+  for (let i = 0; i < balls.length; i++) {
+    const a = balls[i];
+    if (a.mode !== 'rail') continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const b = balls[j];
+      if (b.mode !== 'rail') continue;
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, rr = BALL_R * 2;
+      if (dx * dx + dy * dy + dz * dz >= rr * rr) continue;
+      // position along a common direction: the same rail, or two rails
+      // that merge into one tail (measured back from the shared end)
+      let pa, pb;
+      if (a.rail === b.rail) { pa = a.s; pb = b.s; }
+      else {
+        const ea = railEnd(a.rail), eb = railEnd(b.rail);
+        if (Math.abs(ea[0] - eb[0]) > 0.5 || Math.abs(ea[1] - eb[1]) > 0.5) continue;
+        pa = a.s - a.rail.len; pb = b.s - b.rail.len;
+      }
+      const lo = pa <= pb ? a : b, hi = lo === a ? b : a;
+      const gap = rr - Math.abs(pb - pa);
+      if (gap > 0) { lo.s = Math.max(0, lo.s - gap / 2); hi.s = Math.min(hi.rail.len, hi.s + gap / 2); }
+      const vn = hi.v - lo.v;
+      if (vn < 0) {
+        const jimp = -(1 + 0.85) * vn / 2;
+        lo.v -= jimp; hi.v += jimp;
+        if (-vn > 200) Rules.event('clack', 0, a, -vn);
+      }
+    }
+  }
+}
+
 // ---------- sensors ----------
 function crossLine(s, b) {
   const ex = s.bx - s.ax, ey = s.by - s.ay;
@@ -267,6 +302,7 @@ function physicsStep() {
       if (b.lane && b.y < 320) { b.lane = false; Rules.event('plunged', 0, b, 0); }
     }
     collideBalls();
+    collideRailBalls();
   }
   phys.nudgeX = phys.nudgeY = 0;
   // spinner keeps turning on its own momentum

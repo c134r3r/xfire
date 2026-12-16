@@ -86,8 +86,17 @@ function insertDraw(g, l, lit) {
   g.rotate(l.shape === 'arrow' ? l.ang : 0);
   insertPath(g, l);
   if (lit) {
-    g.fillStyle = shade(l.color, 35); g.fill();
-    g.strokeStyle = shade(l.color, 70); g.lineWidth = 1; g.stroke();
+    // the bulb underneath makes a hot spot; the plastic saturates toward the
+    // edge, which sits a little sunk in the clear coat (dark rim, bright bevel)
+    const R = l.shape === 'round' ? l.w : Math.max(l.w, l.h) * 0.62;
+    const gr = g.createRadialGradient(-R * 0.08, -R * 0.08, 0, 0, 0, R);
+    gr.addColorStop(0, '#fffaf2'); gr.addColorStop(0.22, shade(l.color, 62)); gr.addColorStop(0.65, shade(l.color, 28)); gr.addColorStop(1, shade(l.color, 5));
+    g.fillStyle = gr; g.fill();
+    g.strokeStyle = shade(l.color, -45); g.lineWidth = 1.3; g.stroke();
+    g.save(); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 0.8;
+    g.translate(-0.5, -0.6); insertPath(g, l); g.stroke();
+    g.restore();
     // labels printed inside the insert stay readable when it lights up
     if (l.label && (l.id.startsWith('lane') || (l.shape === 'rect' && !l.id.startsWith('cmd')))) {
       g.font = l.id.startsWith('lane') ? '800 8px Arial, sans-serif' : '800 5.2px Arial, sans-serif';
@@ -102,6 +111,11 @@ function insertDraw(g, l, lit) {
     const gr = g.createLinearGradient(0, -l.h / 2 - l.w, 0, l.h / 2 + l.w);
     gr.addColorStop(0, rgba(l.color, 0.32)); gr.addColorStop(0.5, rgba(l.color, 0.08)); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(-40, -40, 80, 80);
+    // the clear coat catches the room light in a small glint
+    const R = l.shape === 'round' ? l.w : Math.min(l.w, l.h) * 0.5;
+    const gl = g.createRadialGradient(-R * 0.35, -R * 0.4, 0, -R * 0.35, -R * 0.4, R * 0.55);
+    gl.addColorStop(0, 'rgba(255,255,255,0.22)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gl; g.fillRect(-40, -40, 80, 80);
     g.restore();
   }
   g.restore();

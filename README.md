@@ -496,7 +496,9 @@ scripts in `warhead/`, no build step, works from `file://`.
   circle colliders, flippers as moving surfaces (the contact point's
   speed goes into the bounce, so cradling, post passes and timed shots
   work), ramps as 1-D rails with a height profile (too slow and the ball
-  rolls back out), ball-to-ball collisions, nudging.
+  rolls back out), ball-to-ball collisions on the playfield and along the
+  ramps (a ball rolling back down meets the next one coming up; the
+  bunker rail and the ridge ramp share their return lane), nudging.
 - **Look (3D):** the physics stays in the table plane; only the view is
   3D (`warhead/07b-scene.js`). A camera looks at the table from the front
   and above with mild perspective (steeper on tall screens so a phone held
@@ -518,6 +520,20 @@ scripts in `warhead/`, no build step, works from `file://`.
   pool around each ball add light live; a bloom pass (where the browser
   has canvas filters) makes bright parts glow, and switches itself off on
   devices that can't hold the frame rate.
+- **Photographic look** (`warhead/07c-photo.js`): each ball is a real
+  mirror - every pixel is traced as a ray off a sphere into the scene: the
+  lit playfield around it with the inserts that are on, reactors, flippers
+  and other balls nearby, the backbox (backglass and the amber display), a
+  softbox and ceiling tubes overhead, the room and the player; polished
+  steel reflects more at grazing angles, explosions light it, a sharp key
+  highlight, a little motion blur when it flies. A still ball isn't traced
+  again. The playfield is clear-coated: walls, posts, ramps, flippers,
+  reactors and balls show faint blurred mirror images in it, the lit caps
+  glow in it. Balls throw a soft shadow away from each lamp nearby, lit
+  inserts have a hot spot from the bulb and a bevel, unlit ones a glint;
+  a glass sheet catches the room light, and fine grain at the top quality
+  level. Where pixels can't be read (pages opened from `file://`) the
+  balls keep the painted look.
 - **Resolution:** the canvas renders at the screen's pixel density (at
   least 1.5x for supersampling, up to 3x on phones). If the frame rate
   drops, quality steps down - bloom first, then resolution - and the step
