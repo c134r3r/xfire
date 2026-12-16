@@ -485,12 +485,18 @@ scripts in `warhead/`, no build step, works from `file://`.
   speed goes into the bounce, so cradling, post passes and timed shots
   work), ramps as 1-D rails with a height profile (too slow and the ball
   rolls back out), ball-to-ball collisions, nudging.
-- **Look:** the playfield is painted once per resize (sunset wasteland,
-  murals from the baked Ironclad sprite pack, lamp inserts, chrome rails,
-  apron with rule cards); the cannon is the Ironclad long-barrel turret.
-  Amber 128x32 dot-matrix display with its own font and animations;
-  backglass from the XFire key art. Portrait screens put the display on
-  top of the table.
+- **Look (3D):** the physics stays in the table plane; only the view is
+  3D (`warhead/07b-scene.js`). A camera looks at the table from the front
+  and above with mild perspective (steeper on tall screens so a phone held
+  upright is filled). The painted playfield (sunset wasteland, murals from
+  the baked Ironclad sprite pack, lamp inserts, apron with rule cards) is
+  warped into that view row by row; walls, posts, slingshots, the cabinet,
+  ramps and wire rails are extruded solids with soft shadows, pre-rendered
+  far to near; flippers, pop bumpers, targets, spinner, plunger and the
+  raised cannon (the Ironclad long-barrel turret on an arm) are drawn live
+  in the same order, and the fixed parts in front of each are drawn again
+  over it, so balls disappear behind walls and under ramps. Amber 128x32
+  dot-matrix display with its own font; backglass from the XFire key art.
 - **Sound:** synthesized solenoids, bumpers, ball roll that follows the
   ball's speed, and a step-sequenced soundtrack that adds layers for
   missions and multiball.
@@ -564,7 +570,7 @@ shows the error on the loading screen.
 - `assets/sprites/` — baked 3D sprite pack (WebP sheets + bundles)
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
-- `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, display, art)
+- `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, display, art, 3D view)
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic

@@ -1,9 +1,9 @@
 'use strict';
 // ============================================================
 // WARHEAD - playfield art
-// The static playfield (paint, inserts, rails, rubbers, apron) and the
-// plastic ramps are painted once into canvases at screen resolution and
-// repainted on resize. Vehicle art comes from the baked Ironclad sprite
+// The painted playfield (paint, murals, inserts, holes, apron) is drawn
+// once per resize in table units; 07b-scene.js warps it into the 3D
+// view and builds the raised parts on top of it. Vehicle art comes from the baked Ironclad sprite
 // pack (assets/sprites/ironclad.bundle.js); without it the table still
 // works, the murals are just left out.
 // ============================================================
@@ -58,24 +58,6 @@ const Art = {
 // a deterministic random for paint, so the table looks the same every load
 function seeded(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-function railStroke(g, ax, ay, bx, by, r, mat) {
-  g.lineCap = 'round';
-  g.beginPath(); g.moveTo(ax + 1.5, ay + 2.5); g.lineTo(bx + 1.5, by + 2.5);
-  g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = r * 2 + 1.5; g.stroke();
-  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by);
-  if (mat === 'plastic') { g.strokeStyle = 'rgba(255,170,90,0.55)'; g.lineWidth = r * 2; g.stroke(); g.strokeStyle = 'rgba(255,235,210,0.7)'; g.lineWidth = 1; g.stroke(); return; }
-  if (mat === 'rubber') { g.strokeStyle = '#121010'; g.lineWidth = r * 2; g.stroke(); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1; g.stroke(); return; }
-  g.strokeStyle = '#5d6166'; g.lineWidth = r * 2; g.stroke();
-  g.beginPath(); g.moveTo(ax - 0.6, ay - 0.6); g.lineTo(bx - 0.6, by - 0.6);
-  g.strokeStyle = '#d8dde2'; g.lineWidth = Math.max(1, r * 0.8); g.stroke();
-}
-function postDraw(g, x, y, r) {
-  g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x + 1.5, y + 2.5, r + 1, 0, TAU); g.fill();
-  g.fillStyle = '#141111'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 0.9; g.beginPath(); g.arc(x, y, r - 0.8, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
-  g.fillStyle = '#b9bec4'; g.beginPath(); g.arc(x, y, r * 0.42, 0, TAU); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.12, y - r * 0.14, r * 0.14, 0, TAU); g.fill();
-}
 function stencil(g, text, x, y, size, color, ang = 0, spacing = 0.12) {
   g.save();
   g.translate(x, y); g.rotate(ang);
@@ -241,25 +223,7 @@ Art.paintPlayfield = function (scale) {
   // ---- inserts (unlit) ----
   for (const l of INSERTS) if (l.id !== 'ammo') insertDraw(g, l, false);
 
-  // ---- slingshot plastics ----
-  for (const sl of T.slings) {
-    const { A, B, C } = sl;
-    g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.closePath();
-    const gr = g.createLinearGradient(A[0], A[1], C[0], C[1]);
-    gr.addColorStop(0, 'rgba(255,140,60,0.75)'); gr.addColorStop(1, 'rgba(160,50,20,0.85)');
-    g.fillStyle = gr; g.fill();
-    g.strokeStyle = 'rgba(255,220,180,0.6)'; g.lineWidth = 1; g.stroke();
-    stencil(g, '!', (A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3 + 2, 14, 'rgba(30,14,6,0.75)', 0, 0);
-  }
-
-  // ---- rails, guides, posts ----
-  for (const col of COLL) {
-    if (!col.draw || col.kind === 'gate' || col.kind === 'drop' || col.kind === 'cmd' || col.kind === 'bumper' || col.kind === 'plunger') continue;
-    if (col.kind === 'sling') continue;
-    if (col.t === 's') railStroke(g, col.ax, col.ay, col.bx, col.by, col.r, col.mat);
-  }
-  for (const col of COLL) if (col.t === 'c' && col.draw && col.kind === 'post') postDraw(g, col.x, col.y, col.r);
-  for (const sl of T.slings) for (const p of [sl.A, sl.B, sl.C]) postDraw(g, p[0], p[1], 6);
+  // slingshots, rails, posts and ramps are 3D solids now (07b-scene.js)
 
   // ---- outer shell: chrome edge of the cabinet ----
   g.save();
@@ -273,12 +237,6 @@ Art.paintPlayfield = function (scale) {
   const wood = g.createLinearGradient(0, 0, TW, 0);
   wood.addColorStop(0, '#2a1d16'); wood.addColorStop(0.5, '#3a2a20'); wood.addColorStop(1, '#2a1d16');
   g.fillStyle = wood; g.fill();
-  g.restore();
-  g.save();
-  g.beginPath(); g.moveTo(20, TH); g.lineTo(20, 272); g.arc(282, 272, 262, Math.PI, TAU); g.lineTo(544, TH);
-  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 9; g.stroke();
-  g.strokeStyle = '#9aa0a6'; g.lineWidth = 4; g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.2; g.stroke();
   g.restore();
 
   // ---- apron ----
@@ -305,43 +263,5 @@ Art.paintPlayfield = function (scale) {
   const vg = g.createRadialGradient(XC, 560, 200, XC, 560, 720);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
   g.fillStyle = vg; g.fillRect(0, 0, TW, TH);
-  return c;
-};
-
-// clear plastic ramps and wire rails, drawn over the balls on the playfield
-Art.paintRamps = function (scale) {
-  const c = mkCanvas(TW * scale, TH * scale), g = c.getContext('2d');
-  g.scale(scale, scale);
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  const path = (r, off = 0) => {
-    g.beginPath();
-    r.pts.forEach((p, i) => { const x = p[0] + p[2] * 0.12 + off, y = p[1] - p[2] * 0.18 + off; i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  };
-  for (const key of ['bunker', 'supply', 'ridge']) {
-    const r = RAILS[key];
-    // shadow on the playfield
-    g.save(); g.translate(5, 8); path(r); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = r.wire ? 6 : 30; g.stroke(); g.restore();
-    if (r.wire) {
-      for (const o of [-4, 4]) {
-        g.save(); g.translate(o * 0.7, o * 0.7);
-        path(r); g.strokeStyle = '#3a3d40'; g.lineWidth = 2.4; g.stroke();
-        path(r); g.strokeStyle = '#dfe4e8'; g.lineWidth = 1.1; g.stroke();
-        g.restore();
-      }
-      continue;
-    }
-    // plastic channel: tinted body, bright edges
-    path(r); g.strokeStyle = rgba(r.color, 0.22); g.lineWidth = 28; g.stroke();
-    path(r); g.strokeStyle = rgba('#ffffff', 0.08); g.lineWidth = 18; g.stroke();
-    for (const side of [-1, 1]) {
-      g.save(); g.translate(side * 9.5, side * -4);
-      path(r); g.strokeStyle = rgba(r.color, 0.85); g.lineWidth = 2.2; g.stroke();
-      path(r); g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 0.8; g.stroke();
-      g.restore();
-    }
-    // name plate at the ramp mouth
-    const p0 = r.pts[0];
-    stencil(g, r.name, p0[0], p0[1] + 14, 6, '#fff', 0, 0.2);
-  }
   return c;
 };
