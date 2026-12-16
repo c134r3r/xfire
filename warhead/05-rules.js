@@ -245,6 +245,7 @@ function fireCannon() {
   b.y = T.cannon.y + Math.sin(a) * (T.cannon.len + 4);
   b.px = b.x; b.py = b.y;
   b.vx = Math.cos(a) * 3300; b.vy = Math.sin(a) * 3300;
+  b.zv = 28;   // seen leaving the raised barrel, drops to the playfield
   c.state = 'fired'; c.t = 0; c.ball = null;
   Snd.play('boom', T.cannon.x, 1);
   phys.shake = 1;
@@ -278,8 +279,9 @@ function updateCannon() {
 }
 function cannonScene(t, d) {
   const c = game.cannon;
-  d.text('FIRE AT TARGET ' + (c.target + 1), 64, 1, 1, 3);
   const left = Math.max(0, 6 - t / 60);
+  d.text('FIRE AT TARGET ' + (c.target + 1), 2, 1, 1, 3, 'l');
+  d.text(Math.ceil(left) + 'S', 126, 1, 1, 2, 'r');
   d.text('PRESS LAUNCH', 64, 24, 1, (t >> 3) % 2 ? 3 : 1);
   // crosshair sweeping with the turret
   const k = (T.cannon.ang - T.cannon.a0) / (T.cannon.a1 - T.cannon.a0);
@@ -288,7 +290,6 @@ function cannonScene(t, d) {
   d.fill(x - 1, 12, 3, 8, 3);
   const tx = 8 + [0.62, 0.48, 0.34][c.target] * 112;   // rough angle of each target
   d.frame(tx - 3, 12, 7, 8, 2);
-  d.text(String(Math.ceil(left)), 120, 1, 1, 2, 'r');
 }
 
 // ---------- combos ----------

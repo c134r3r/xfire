@@ -11,7 +11,7 @@ const FLIP_W_DN = 22;     // rad/s falling back
 const RAIL_G = 24000;     // pull of gravity along a rail per unit of slope
 const RAIL_DRAG = 0.55;   // rolling losses on a rail (1/s)
 const RAIL_FRIC = 90;     // constant rolling friction on a rail
-const PLUNGE_MIN = 900, PLUNGE_MAX = 3700;
+const PLUNGE_MIN = 1650, PLUNGE_MAX = 3700;   // even a quick tap gets the ball out of the lane
 
 const balls = [];
 let ballSeq = 0;
@@ -209,7 +209,10 @@ function railStep(b, h) {
 }
 
 // ---------- plunger ----------
-const plungerColl = seg(505, T.plunger.rest, 544, T.plunger.rest, { r: 3, kind: 'plunger', draw: false });
+// one-way (only stops balls moving down): on release the plunger snaps back to
+// rest in one step and may end up above a ball that sat on it while pulled;
+// the ball has to pass through it upward instead of bouncing off its underside
+const plungerColl = seg(505, T.plunger.rest, 544, T.plunger.rest, { r: 3, kind: 'plunger', draw: false, oneWay: [0, -1] });
 function plungerBall() {
   return balls.find(b => b.mode === 'play' && b.x > 503 && b.y > 900);
 }
@@ -282,6 +285,7 @@ function physicsStep() {
     const slow = Math.hypot(b.vx, b.vy) < 25;
     b.still = slow && b.y < 860 && !(b.x > 503) ? b.still + 1 : 0;
     if (b.still > 240) { b.vx += Math.sign(XC - b.x) * rand(200, 420); b.vy -= rand(300, 500); b.still = 0; }
+    if (b.zv) b.zv = b.zv > 0.4 ? b.zv * 0.8 : 0;
     b.trail.push(b.x, b.y);
     if (b.trail.length > 12) b.trail.splice(0, 2);
   }
