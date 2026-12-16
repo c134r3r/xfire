@@ -1,10 +1,9 @@
 {
-  "name": "XFIRE - Krossfire Skirmish",
+  "name": "THE XFIRE COLLECTION",
   "short_name": "XFIRE",
-  "description": "KKnD-inspired isometric RTS in the browser",
+  "description": "XFire and its sister games: RTS, tank combat, run-and-gun, pinball, open world",
   "start_url": "index.html",
   "display": "fullscreen",
-  "orientation": "landscape",
   "background_color": "#0d0d1a",
   "theme_color": "#0d0d1a",
   "icons": [
