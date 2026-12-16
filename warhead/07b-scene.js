@@ -67,7 +67,10 @@ function hull(pts) {
   return lo.concat(up);
 }
 function pathPts(g, pts) { g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); }
-const proj2 = (x, y, z) => { const p = P(x, y, z); return [p.x, p.y]; };
+// ZS = -1 while the fixed parts are built a second time upside down: their
+// mirror images in the clear-coated playfield
+let ZS = 1;
+const proj2 = (x, y, z) => { const p = P(x, y, z * ZS); return [p.x, p.y]; };
 function circlePts(x, y, r, n = 14) { const o = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; o.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return o; }
 function capsulePts(ax, ay, bx, by, r0, r1 = r0, n = 6) {
   const t = Math.atan2(by - ay, bx - ax), o = [];
@@ -200,7 +203,7 @@ function postPiece(list, x, y, r, h = 20) {
   addPiece(list, layers, depthAt(x, y), { pts: circlePts(x + 6, y + 9, r) });
 }
 
-function buildScene(rect) {
+function scenePieces() {
   const L = [];
   // ---- cabinet: wooden walls outside the chrome inner rail ----
   const wood = [];
@@ -247,7 +250,11 @@ function buildScene(rect) {
   const apronEdge = [[16, 960], [154, 960], [176, 1000], [344, 1000], [366, 960], [502, 960]];
   for (let i = 0; i < apronEdge.length - 1; i++) wallPieces(L, apronEdge[i][0], apronEdge[i][1], apronEdge[i + 1][0], apronEdge[i + 1][1], 1.5, 0, 6, 'chrome');
   wallPieces(L, 0, 1048, TW, 1048, 6, 0, 10, 'cabinet', true);
+  return L;
+}
 
+function buildScene(rect) {
+  const L = scenePieces();
   L.sort((a, b) => b.d - a.d);
   SCENE.pieces = L;
   // spatial grid of the pieces' screen boxes for the redraw-in-front pass
@@ -268,8 +275,31 @@ function buildScene(rect) {
   // silhouette of the whole cabinet: effects stay inside it
   SCENE.cab = hull([[-6, 1054], [-6, 272], ...arcPts(282, 272, 288, Math.PI, TAU, 24), [570, 272], [570, 1054]].flatMap(([x, y]) => [proj2(x, y, 0), proj2(x, y, 50)]));
   paintFloor(rect);
+  ZS = -1;
+  const M = scenePieces();
+  ZS = 1;
+  M.sort((a, b) => b.d - a.d);
+  paintGloss(rect, M);
   paintStatic(rect);
   buildLight(rect);
+  buildEnv(rect);
+}
+
+// The playfield is clear-coated: everything standing on it shows a faint,
+// slightly blurred mirror image in it (drawn under the parts themselves)
+function paintGloss(rect, M) {
+  const dpr = view.dpr, c = SCENE.floor, g = c.getContext('2d');
+  const m = mkCanvas(c.width, c.height), mg = m.getContext('2d');
+  mg.setTransform(dpr, 0, 0, dpr, -rect.x * dpr, -rect.y * dpr);
+  for (const p of M) if (p.layers) drawLayers(mg, p.layers);
+  g.save();
+  g.setTransform(dpr, 0, 0, dpr, -rect.x * dpr, -rect.y * dpr);
+  pathPts(g, SCENE.outline); g.clip();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (typeof g.filter === 'string') g.filter = `blur(${(1.2 * dpr).toFixed(1)}px)`;
+  g.globalAlpha = 0.16;
+  g.drawImage(m, 0, 0);
+  g.restore();
 }
 
 // a ramp is a chain of short plastic troughs (or two wires) at the rail's height.
@@ -413,7 +443,7 @@ function ballObj(b) {
     d: dkey, bb: [p.x - r, p.y - r, p.x + r, p.y + r], disc: { x: p.x, y: p.y, r, z, b },
     draw(g) {
       if (hole) { g.save(); pathPts(g, circlePts(hole.x, hole.y, 15, 16).map(([x, y]) => proj2(x, y, 0))); g.clip(); }
-      g.drawImage(view.ballSpr, p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
+      drawBallPhoto(g, b, p, r, z);
       if (hole) g.restore();
     },
     sil(g) { g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); }
@@ -429,6 +459,7 @@ function ballShadow(g, b) {
   pathPts(g, circlePts(b.x + h * 0.45, b.y + h * 0.6, BALL_R * (1.3 + z / 200), 14).map(([x, y]) => proj2(x, y, 0))); g.fill();
   g.fillStyle = `rgba(0,0,0,${a})`;
   pathPts(g, circlePts(b.x + h * 0.4, b.y + h * 0.55, BALL_R * (0.85 + z / 300), 14).map(([x, y]) => proj2(x, y, 0))); g.fill();
+  if (b.mode === 'play') ballLampShadows(g, b, h);
 }
 function flipperObj(f) {
   const tx = f.x + Math.cos(f.ang) * f.len, ty = f.y + Math.sin(f.ang) * f.len;
@@ -962,6 +993,8 @@ function drawTable() {
   g.fillStyle = 'rgba(0,0,0,0.3)';
   for (const o of objs) if (o.shadow) { pathPts(g, o.shadow.map(([x, y]) => proj2(x, y, 0))); g.fill(); }
   for (const b of balls) if (b.mode === 'play' || b.mode === 'rail') ballShadow(g, b);
+  drawLiveReflections(g);
+  drawBallReflections(g);
   // fixed parts, then moving parts far to near
   g.drawImage(SCENE.stat, R.x, R.y, R.w, R.h);
   objs.sort((a, b) => b.d - a.d);
@@ -972,5 +1005,6 @@ function drawTable() {
   drawBoomLight(g);
   drawEffects(g, R, discs);
   drawBloom(g, R);
+  drawGlass(g, R);
   if (game.tilted) { g.fillStyle = 'rgba(0,0,0,0.35)'; pathPts(g, SCENE.outline); g.fill(); }
 }
