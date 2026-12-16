@@ -13,28 +13,89 @@ const backglass = new Image();
 backglass.src = 'assets/mainmenu-bg.png';
 backglass.onload = () => { view.bg = null; if (view.W) layout(); };   // the playfield art uses it too
 
+// Render resolution: the device's pixel density, at least 1.5x (ordinary
+// screens get a little supersampling, which smooths edges and the warped
+// playfield), at most 3x. If the frame rate can't be held, the quality
+// steps down - bloom off first, then the resolution - and the step is
+// remembered for the next visit (minus one, so it gets re-tested).
+const QUAL = { level: Math.max(0, store.get('quality', 0) - 1), slow: 0, settle: 120, ema: 1 / 60, before: 0, locked: false, caps: [3, 3, 2, 1.5, 1] };
+function renderScale(level = QUAL.level) {
+  const dev = window.devicePixelRatio || 1;
+  return Math.min(Math.max(dev, 1.5), QUAL.caps[level], 3);
+}
+function setQuality(level) {
+  QUAL.level = level;
+  store.set('quality', level);
+  QUAL.slow = 0; QUAL.settle = 120;
+  LIGHT.bloomOn = level === 0;
+  if (renderScale() !== view.dpr) layout();
+}
+function qualityDown() {
+  // the last step didn't make frames faster: the limit is elsewhere
+  // (a phone in power-saving mode caps the frame rate at 30) - step back
+  // up and stop trying, rather than blurring the picture for nothing
+  if (QUAL.before && QUAL.ema > QUAL.before * 0.9) { QUAL.locked = true; setQuality(QUAL.level - 1); return; }
+  if (QUAL.level >= QUAL.caps.length - 1) { QUAL.locked = true; return; }
+  // skip steps that wouldn't change anything on this screen (a 1x monitor
+  // renders at 1.5x on the first three), so every step is a real one
+  let next = QUAL.level + 1;
+  while (next > 1 && next < QUAL.caps.length - 1 && renderScale(next) === renderScale(QUAL.level)) next++;
+  QUAL.before = QUAL.ema;
+  setQuality(next);
+}
+// notches and home indicators (viewport-fit=cover)
+function safeInsets() {
+  let el = document.getElementById('safeProbe');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'safeProbe';
+    el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+      'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(el);
+  }
+  const cs = getComputedStyle(el);
+  return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+}
+
 function layout() {
-  const W = window.innerWidth, Hh = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = window.innerWidth, Hh = window.innerHeight, dpr = renderScale();
   view.W = W; view.H = Hh; view.dpr = dpr;
+  LIGHT.bloomOn = QUAL.level === 0;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hh * dpr);
   view.port = W / Hh < 0.95;
-  view.left = view.right = null;
+  view.left = view.right = view.pads = null;
+  const sa = view.safe = safeInsets();
   camInit(view.port ? clamp(41 + (1 / (W / Hh) - 1) * 22, 41, 60) : 41);
   if (view.port) {
-    const dmdW = Math.min(W - 16, 560), dmdH = Math.round(dmdW / 4.2);
-    view.dmd = { x: (W - dmdW) / 2, y: 8, w: dmdW, h: dmdH };
-    const top = dmdH + 16;
-    view.table = camFit(4, top, W - 8, Hh - top - 6, true);
+    const dmdW = Math.min(W - 16 - sa.l - sa.r, 560), dmdH = Math.round(dmdW / 4.2);
+    view.dmd = { x: (W - dmdW) / 2, y: 8 + sa.t, w: dmdW, h: dmdH };
+    const top = view.dmd.y + dmdH + 8;
+    view.table = camFit(4 + sa.l, top, W - 8 - sa.l - sa.r, Hh - top - 6 - sa.b, true);
+    // a phone held upright has room under the table: flipper pads for the thumbs
+    const t = view.table, band = Hh - sa.b - (t.y + t.h) - 10;
+    if (UI.touch && band >= 64) {
+      const y = t.y + t.h + 8, h = Math.min(band, 130), gap = 8, lw = Math.min(110, W * 0.26);
+      view.pads = {
+        left: { x: 8 + sa.l, y, w: (W - lw) / 2 - 8 - gap - sa.l, h },
+        launch: { x: (W - lw) / 2, y, w: lw, h },
+        right: { x: (W + lw) / 2 + gap, y, w: (W - lw) / 2 - 8 - gap - sa.r, h }
+      };
+    }
   } else {
-    view.table = camFit(W * 0.2, 6, W * 0.6, Hh - 12);
-    const t = view.table, side = Math.min(t.x, W - t.x - t.w) - 20;
+    view.table = camFit(W * 0.2, 6 + sa.t, W * 0.6, Hh - 12 - sa.t - sa.b);
+    const t = view.table, side = Math.min(t.x - sa.l, W - t.x - t.w - sa.r) - 20;
     if (side > 140) {
-      view.left = { x: 10, y: 10, w: t.x - 20, h: Hh - 20 };
-      view.right = { x: t.x + t.w + 10, y: 10, w: W - t.x - t.w - 20, h: Hh - 20 };
+      view.left = { x: 10 + sa.l, y: 10, w: t.x - 20 - sa.l, h: Hh - 20 };
+      view.right = { x: t.x + t.w + 10, y: 10, w: W - t.x - t.w - 20 - sa.r, h: Hh - 20 };
       const dmdW = Math.min(view.right.w, 520), dmdH = Math.round(dmdW / 4.2);
       view.dmd = { x: view.right.x + (view.right.w - dmdW) / 2, y: view.right.y + 10, w: dmdW, h: dmdH };
+    } else if (Math.max(t.x - sa.l, W - t.x - t.w - sa.r) >= 110) {
+      // phone on its side: the display goes in a strip beside the table
+      // (the one the notch leaves wider), clear of the W-A-R lanes
+      const fl = t.x - sa.l, fr = W - t.x - t.w - sa.r, onLeft = fl >= fr;
+      const dmdW = Math.min((onLeft ? fl : fr) - 16, 360), dmdH = Math.round(dmdW / 4.2);
+      view.dmd = { x: onLeft ? 8 + sa.l : W - sa.r - 8 - dmdW, y: 10 + sa.t, w: dmdW, h: dmdH, side: onLeft ? 'left' : 'right' };
     } else {
-      // narrow landscape: the display sits over the back of the table
+      // no room beside it: the display sits over the back of the table
       const dmdW = Math.min(t.w * 0.7, 360), dmdH = Math.round(dmdW / 4.2);
       view.dmd = { x: (W - dmdW) / 2, y: 4, w: dmdW, h: dmdH, overlay: true };
     }
@@ -42,10 +103,13 @@ function layout() {
   // touch launch button over the plunger
   const lp = P(524, 950, 0);
   view.launch = { x: lp.x, y: lp.y, r: Math.max(26, 34 * lp.s) };
+  // pause for touch screens: top right, over the empty corner beside the arch
+  view.pauseBtn = { x: view.dmd.side === 'right' ? sa.l + 26 : W - sa.r - 26, y: view.port ? view.dmd.y + view.dmd.h + 26 : 26 + sa.t, r: 17 };
+  QUAL.settle = 90;
   const front = P(XC, TH, BALL_R).s * dpr;
   view.ballSpr = ballSprite(Math.round(BALL_R * 2 * front * 1.15 + 4));
   // tinting a turret view reads pixels back, which stalls a frame: do all 16 now
-  for (let d = 0; d < 16; d++) Art.cell('turret190', d, '#c8a23c');
+  for (let d = 0; d < 16; d++) { Art.cell('turret190', d, '#c8a23c'); Art.cell('turret135', d, SENTRY_COL); Art.cell('turret135', d, '#3a3330'); }
   const t = view.table;
   buildScene({ x: Math.floor(t.x - 6), y: Math.floor(t.y - 6), w: Math.ceil(t.w + 12), h: Math.ceil(t.h + 12) });
   view.bg = null;
@@ -85,7 +149,7 @@ function glowSprite(color) {
 // pops: score numbers rising out of an explosion
 const BIG_SCORE = 100000;
 const FX = {
-  parts: [], flashes: [], fire: [], booms: [], pops: [],
+  parts: [], flashes: [], fire: [], booms: [], pops: [], tracers: [],
   burst(x, y, color, n, z = 12) {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), v = rand(80, 520);
@@ -98,6 +162,13 @@ const FX = {
     if (this.fire.length > 360) this.fire.splice(0, this.fire.length - 360);
   },
   flash(color, k) { this.flashes.push({ color, a: k }); },
+  // a bullet's glowing trace, from muzzle to where it hit
+  tracer(x0, y0, z0, x1, y1, z1) { this.tracers.push({ x0, y0, z0, x1, y1, z1, life: 0.09 }); },
+  smoke(x, y, z, k = 1) {
+    this.fire.push({ kind: 'smoke', x, y, z, vx: rand(-15, 15), vy: rand(-30, -10), vz: rand(30, 60), r: rand(6, 10) * k, life: rand(0.7, 1.1), max: 0, delay: 0 });
+    this.fire[this.fire.length - 1].max = this.fire[this.fire.length - 1].life;
+    this.trim();
+  },
   // An explosion for a big award, sized by the points: 100,000 is a
   // grenade, a multi-million super jackpot a small mushroom cloud. Everything
   // bright is light (additive) and short; the smoke is thin; balls are kept
@@ -116,6 +187,8 @@ const FX = {
     this.booms.push({ x, y, k, t: 0, pts, life: 1.4 + k * 0.5, pop });
     this.pops.push(pop);
     this.blast(x, y, k);
+    Snd.play('blast', x, k);
+    if (UI.touch && navigator.vibrate) try { navigator.vibrate(Math.round(25 + k * 25)); } catch (e) { /* not allowed */ }
     phys.shake = Math.min(1, Math.max(phys.shake, 0.3 + k * 0.18));
   },
   blast(x, y, k) {
@@ -162,11 +235,13 @@ const FX = {
     for (const b of this.booms) b.t += TICK;
     this.booms = this.booms.filter(b => b.t < b.life);
     for (const p of this.pops) p.t += TICK;
+    for (const t of this.tracers) t.life -= TICK;
+    this.tracers = this.tracers.filter(t => t.life > 0);
     this.pops = this.pops.filter(p => p.t < 1.7);
     for (const f of this.flashes) f.a *= 0.86;
     this.flashes = this.flashes.filter(f => f.a > 0.02);
   },
-  clear() { this.parts.length = this.fire.length = this.booms.length = this.pops.length = this.flashes.length = 0; }
+  clear() { this.parts.length = this.fire.length = this.booms.length = this.pops.length = this.flashes.length = this.tracers.length = 0; }
 };
 
 // ---------- table pieces ----------
@@ -229,7 +304,8 @@ function drawBackglass(r) {
     'SUPPLY RUN / RIDGE RUN  ramps: arm the cannon, jackpots in multiball',
     'BUNKER  behind the barricade: locks and missions',
     'AMMO  loads the cannon, LAUNCH fires at the lit target',
-    'ORBIT  lights missions and extra ball'
+    'ORBIT  lights missions and extra ball',
+    'W-A-R lanes start a special: SENTRY GUN, MINEFIELD, BARRAGE'
   ];
   const lh = Math.max(14, Math.min(19, r.w / 20));
   let y = r.y + r.h - lines.length * lh - 14;
@@ -263,6 +339,8 @@ function drawRightPanel(r) {
     row('LOCKS', gm.mb ? 'MULTIBALL' : gm.locks + ' / 3' + (gm.lockLit ? '  LIT' : ''));
     row('ARTILLERY', gm.mb ? (gm.superLit ? 'SUPER LIT' : '-') : (gm.arm >= 3 ? 'ARMED' : gm.arm + ' / 3'));
     row('MISSIONS', gm.missionsWon.filter(Boolean).length + ' / 4' + (gm.mission ? '  ' + gm.mission.def.name : gm.missionLit ? '  LIT' : ''));
+    row('SPECIAL', gm.special ? gm.special.def.name + '  ' + Math.ceil(gm.special.left / 60) : gm.specialPending ? 'READY' : 'W-A-R ' + gm.lanes.filter(Boolean).length + ' / 3',
+      gm.special ? '#ff4b3e' : '#ffb35c');
     if (gm.tiltWarn) row('TILT', 'WARNING ' + gm.tiltWarn, '#ff4b3e');
   } else {
     row('HIGH SCORE', fmt(gm.hiscores[0][1]), '#ffd84a');
@@ -288,16 +366,48 @@ function drawDMD() {
 }
 
 function drawLaunchButton() {
-  if (!UI.touch || game.state !== 'play') return;
-  const L = view.launch, g = ctx;
+  if (!UI.touch) return;
+  const g = ctx;
+  // pause
+  const pb = view.pauseBtn;
+  if (game.state === 'play') {
+    g.save(); g.globalAlpha = 0.75;
+    g.fillStyle = 'rgba(18,12,10,0.7)'; g.beginPath(); g.arc(pb.x, pb.y, pb.r, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,122,46,0.6)'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#f3e9dc'; g.fillRect(pb.x - 5, pb.y - 6, 3.5, 12); g.fillRect(pb.x + 1.5, pb.y - 6, 3.5, 12);
+    g.restore();
+  }
+  if (game.state !== 'play') return;
   const ready = plungerBall() || game.cannon.state === 'aim';
+  const label = game.cannon.state === 'aim' ? 'FIRE' : 'LAUNCH';
+  if (view.pads) {
+    const P2 = view.pads;
+    const pad = (r, on, text, hot) => {
+      g.save();
+      g.beginPath(); g.roundRect ? g.roundRect(r.x, r.y, r.w, r.h, 14) : g.rect(r.x, r.y, r.w, r.h);
+      const gr = g.createLinearGradient(0, r.y, 0, r.y + r.h);
+      gr.addColorStop(0, on ? 'rgba(255,138,60,0.5)' : hot ? 'rgba(217,80,26,0.42)' : 'rgba(255,122,46,0.12)');
+      gr.addColorStop(1, on ? 'rgba(255,90,30,0.35)' : 'rgba(40,20,12,0.5)');
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = on ? '#ffb07a' : 'rgba(255,122,46,0.45)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = on ? '#fff' : 'rgba(243,233,220,0.75)';
+      g.font = `900 ${Math.min(16, r.w * 0.14)}px Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, r.x + r.w / 2, r.y + r.h / 2);
+      g.restore();
+    };
+    pad(P2.left, FL[0].held, '◀ FLIP', false);
+    pad(P2.right, FL[1].held, 'FLIP ▶', false);
+    pad(P2.launch, UI.launchHeld, label, ready);
+    return;
+  }
+  const L = view.launch;
   g.save();
   g.globalAlpha = ready ? 0.9 : 0.4;
   g.fillStyle = UI.launchHeld ? '#ff8a3c' : 'rgba(217,80,26,0.85)';
   g.beginPath(); g.arc(L.x, L.y, L.r, 0, TAU); g.fill();
   g.strokeStyle = '#ffb07a'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#fff'; g.font = `900 ${L.r * 0.34}px Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(game.cannon.state === 'aim' ? 'FIRE' : 'LAUNCH', L.x, L.y);
+  g.fillText(label, L.x, L.y);
   g.restore();
 }
 

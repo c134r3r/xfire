@@ -12,7 +12,8 @@
 //              MELTDOWN, BREACH, BLACKOUT); each won mission lights
 //              EXTRA BALL at the orbit.
 //   W-A-R      top lanes (lane change with the flippers) raise the
-//              bonus multiplier and relight the kickback.
+//              bonus multiplier, relight the kickback and start the next
+//              special (05b-specials.js).
 // ============================================================
 const MISSIONS = [
   { name: 'CONVOY', sub: 'SHOOT 4 RAMPS', on: 'ramp', goal: 4, secs: 45, each: 150000, done: 1000000 },
@@ -75,6 +76,7 @@ function startGame() {
   game.ball = 1;
   game.at = [XC, 560];
   FX.clear();
+  specialReset(); game.nextSpecial = 0;
   resetBall();
   DMD.flushCallouts();
   DMD.show(Scenes.boom('WARHEAD', 'PLAYER 1 - BALL 1'), 120, 3);
@@ -350,6 +352,7 @@ const Rules = {
         T.cmd[id].flash = 1;
         if (!play) break;
         const c = game.cannon;
+        if (game.special && game.special.def.key === 'sentry') sentryHit();
         game.at = [T.cmd[id].ax - 14, (T.cmd[id].ay + T.cmd[id].by) / 2];
         if (c.state === 'fired' && !c.hit && id === c.target) {
           c.hit = true;
@@ -412,6 +415,7 @@ const Rules = {
           game.kickback = true;
           callout('W A R', game.bonusX + 'X BONUS', 80, 2);
           Snd.play('laneDone');
+          queueSpecial();
         }
         break;
       }
@@ -507,6 +511,7 @@ const Rules = {
         if (balls.length === 0) {
           Snd.play('drain');
           if (game.mission) endMission(true);
+          endSpecial(false, true);
           if (game.cannon.state !== 'idle') game.cannon.state = 'idle';
           after(40, endOfBall);
         }
@@ -546,6 +551,7 @@ function rulesStep() {
     game.tiltMeter = Math.max(0, game.tiltMeter - 1 / 60 * 0.8);
   }
   updateCannon();
+  specialsStep();
   for (const d of T.drops) d.anim *= 0.85;
   for (const c of T.cmd) c.flash *= 0.9;
 }
@@ -559,6 +565,7 @@ function onNudge() {
     game.tiltWarn++;
     if (game.tiltWarn >= 3) {
       game.tilted = true;
+      endSpecial(false, true);
       for (const f of FL) { f.dead = true; f.held = false; }
       game.ballSave = 0;
       if (game.mission) endMission(true);
@@ -624,6 +631,7 @@ function scoreScene(t, d) {
     d.text('BALL ' + g.ball, 2, 24, 1, 2, 'l');
     let st = '';
     if (g.mission) st = g.mission.def.name + ' ' + Math.ceil(g.mission.left / 60);
+    else if (g.special) st = g.special.def.name + ' ' + Math.ceil(g.special.left / 60);
     else if (g.mb) st = g.superLit ? 'SUPER LIT' : 'JACKPOTS ' + g.jackpots;
     else if (g.lockLit) st = 'LOCK LIT';
     else if (g.arm >= 3) st = 'CANNON ARMED';
