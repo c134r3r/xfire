@@ -12,7 +12,19 @@ Open `index.html` in a browser, or serve the folder:
 npx http-server .
 ```
 
-Designed for laptop/desktop play with mouse and keyboard.
+`index.html` is **THE XFIRE COLLECTION**, the launcher for all games;
+XFire itself is `xfire.html` ("XFIRE - THE ORIGIN"). XFire is designed for
+laptop/desktop play with mouse and keyboard.
+
+## THE XFIRE COLLECTION (`index.html`)
+
+The start page: a tile per game over the blurred, drifting key art, with
+embers and far-off artillery flashes. XFIRE - THE ORIGIN is the large tile,
+IRONCLAD, UNDERWORKS, WARHEAD and NEON REGENT sit beside it (2x2 on desktop,
+stacked on phones). Mouse, touch, arrow keys + Enter, or a gamepad (D-pad /
+stick, A or Start); the last game played stays selected. Every game links
+back here with a single **ZURÜCK ZUR XFIRE COLLECTION** button and no longer
+links to the others directly. Tile images live in `assets/collection/`.
 
 ## Factions
 
@@ -332,7 +344,7 @@ weaknesses, live HP and production status.
 
 ## IRONCLAD - Desert Assault (`ironclad.html`)
 
-A standalone top-down tank shooter, linked from the main menu.
+A standalone top-down tank shooter, started from the collection launcher.
 
 - **Fast**: 60 Hz fixed timestep, ~260 px/s tank with inertia, boost to
   ram and crush light vehicles, camera leads toward the aim.
@@ -362,8 +374,8 @@ A standalone top-down tank shooter, linked from the main menu.
 
 ## IRONCLAD - Underworks (`underworks.html`)
 
-A dark SNES-style run-and-gun platformer set in the same world, linked
-from the Ironclad menu. Three levels, each harder than the last (tougher
+A dark SNES-style run-and-gun platformer set in the same world, started
+from the collection launcher. Three levels, each harder than the last (tougher
 troops, faster fire, faster shots); finishing a level unlocks the next
 in the menu, and NEXT LEVEL carries the score on.
 
@@ -463,8 +475,8 @@ Solo play is unchanged.
 
 ## WARHEAD - Wasteland Pinball (`warhead.html`)
 
-An original pinball table in the XFire wasteland, linked from the main
-menu: the Survivors hold a ridge against the Series 9 machines. Plain
+An original pinball table in the XFire wasteland, started from the
+collection launcher: the Survivors hold a ridge against the Series 9 machines. Plain
 scripts in `warhead/`, no build step, works from `file://`.
 
 - **Table:** two flippers, slingshots, three pop bumpers ("reactor
@@ -610,15 +622,16 @@ Tests (all headless): `smoke.mjs` (scenes, errors, timing), `walk.mjs` (zone pla
 ## Releasing
 
 GitHub Pages lets browsers cache files for 10 minutes, so right after a
-deploy a browser can combine the new `index.html` with old scripts. Every
-local script and stylesheet in `index.html` therefore carries a `?v=`
+deploy a browser can combine the new `xfire.html` with old scripts. Every
+local script and stylesheet in `xfire.html` therefore carries a `?v=`
 version: **bump `XFIRE_VERSION` and all `?v=` values together on every
 release.** If startup still fails, a boot guard reloads once and then
 shows the error on the loading screen.
 
 ## Files
 
-- `index.html` / `styles.css` — UI shell, menus, HUD, sidebar
+- `index.html` + `assets/collection/` — THE XFIRE COLLECTION launcher
+- `xfire.html` / `styles.css` — XFire UI shell, menus, HUD, sidebar
 - `constants.js` — factions, unit/building stats, weapon tables, tech tree
 - `spriteGenerator.js` — procedural isometric sprite factory (16-direction
   units with team colors, animated buildings, sidebar icons)

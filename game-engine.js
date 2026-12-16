@@ -5220,7 +5220,7 @@ try {
         initializeEventHandlers();
         setupMenuHandlers();
         restoreSavedSettings();
-        // startup succeeded: disarm the boot guard in index.html
+        // startup succeeded: disarm the boot guard in xfire.html
         window.__xfireBooted = true;
         try { sessionStorage.removeItem('xfire_boot_retry'); } catch (e) { /* private mode */ }
 
