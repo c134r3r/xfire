@@ -21,7 +21,7 @@ const Intro = {
     mus.gain.cancelScheduledValues(t0); mus.gain.setValueAtTime(0, t0);
     const out = ac.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 1.2); out.gain.setValueAtTime(1, t0 + T - 1.6); out.gain.exponentialRampToValueAtTime(0.0001, t0 + T + 0.4);
     const dl = ac.createDelay(1); dl.delayTime.value = 0.43; const fb = ac.createGain(); fb.gain.value = 0.45; const wet = ac.createGain(); wet.gain.value = 0.4; const lpd = ac.createBiquadFilter(); lpd.type = 'lowpass'; lpd.frequency.value = 1800;
-    out.connect(dl); dl.connect(lpd); lpd.connect(fb); fb.connect(dl); lpd.connect(wet); const master = ac.createGain(); master.gain.value = 0.85 * (Settings.d.vol.musik === undefined ? 0.7 : Settings.d.vol.musik); out.connect(master); wet.connect(master); master.connect(ac.destination);
+    out.connect(dl); dl.connect(lpd); lpd.connect(fb); fb.connect(dl); lpd.connect(wet); const master = ac.createGain(); master.gain.value = (Settings.d.musicOff ? 0 : 0.85) * (Settings.d.vol.musik === undefined ? 0.7 : Settings.d.vol.musik); out.connect(master); wet.connect(master); master.connect(ac.destination);
     nodes.push(out, master);
     const env = (g, pts) => { g.gain.setValueAtTime(0.0001, t0); for (const [t, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t0 + t); };
     const osc = (type, f, a, b, pts, lp, q = 1, detune = 0) => {                  // Oszillator mit Filter und Hüllkurve; f kann (von,bis) sein
@@ -53,7 +53,7 @@ const Intro = {
     const S = this._sc; this._sc = null; if (!S || !Aud.ac) { if (Aud.ac && Aud.bus.musik) Aud.setVol('musik', Settings.d.vol.musik); return; }
     const t = Aud.ac.currentTime; try { S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(Math.max(0.0001, S.out.gain.value), t); S.out.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); } catch (e) {}
     setTimeout(() => { for (const n of S.nodes) { try { n.stop && n.stop(); } catch (e) {} try { n.disconnect(); } catch (e) {} } }, 600);
-    if (Aud.bus.musik) { Aud.bus.musik.gain.cancelScheduledValues(t); Aud.bus.musik.gain.setValueAtTime(0, t); Aud.bus.musik.gain.setTargetAtTime(Settings.d.vol.musik, t + 0.5, 1.2); }   // Spielmusik blendet danach langsam ein
+    if (Aud.bus.musik) { Aud.bus.musik.gain.cancelScheduledValues(t); Aud.bus.musik.gain.setValueAtTime(0, t); Aud.bus.musik.gain.setTargetAtTime(Settings.d.musicOff ? 0 : Settings.d.vol.musik, t + 0.5, 1.2); }   // Spielmusik blendet danach langsam ein
   },
   loop() {
     if (!this.on) return; const n = performance.now(); this.t += Math.min(0.1, (n - this.last) / 1000); this.last = n; this.draw();

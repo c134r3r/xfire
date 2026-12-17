@@ -62,7 +62,7 @@ const Aud = {
     this.inF = ac.createBiquadFilter(); this.inF.type = 'lowpass'; this.inF.frequency.value = 22000; this.inF.Q.value = 0.5;
     this.inG = ac.createGain(); this.inG.gain.value = 1; this.inF.connect(this.inG).connect(this.master);
     for (const b in this.BUSES) {
-      const g = ac.createGain(); g.gain.value = Settings.d.vol[b] === undefined ? 0.8 : Settings.d.vol[b];
+      const g = ac.createGain(); g.gain.value = (b === 'musik' && Settings.d.musicOff) ? 0 : (Settings.d.vol[b] === undefined ? 0.8 : Settings.d.vol[b]);
       g.connect(this.BUSES[b] === 'in' ? this.inF : this.master); this.bus[b] = g;
     }
     this.setInside(this.inside, true);
@@ -75,7 +75,13 @@ const Aud = {
   },
   setVol(bus, v) {
     Settings.d.vol[bus] = v; Settings.save();
-    if (this.bus[bus]) this.bus[bus].gain.setTargetAtTime(v, this.ac.currentTime, 0.03);
+    if (this.bus[bus]) this.bus[bus].gain.setTargetAtTime(bus === 'musik' && Settings.d.musicOff ? 0 : v, this.ac.currentTime, 0.03);
+  },
+  // Musik an/aus (Pausemenü), unabhängig vom Lautstärkeregler
+  toggleMusic() {
+    Settings.d.musicOff = !Settings.d.musicOff; Settings.save();
+    if (this.ac && this.bus.musik) { const g = this.bus.musik.gain; g.cancelScheduledValues(this.ac.currentTime); g.setTargetAtTime(Settings.d.musicOff ? 0 : Settings.d.vol.musik, this.ac.currentTime, 0.05); }
+    return !Settings.d.musicOff;
   },
   // Drinnen: sfx/stimmen/ambience von draußen durch Tiefpass 900 Hz und -8 dB (PLAN §4.10)
   setInside(inside, force) {
@@ -88,7 +94,7 @@ const Aud = {
   // Ducking: Musik -6 dB für 1 s (tödlicher Treffer, Explosion >= 1.6, MANDAT)
   beep(f, dur = 0.1, g = 0.3) { if (!this.ac || !this.bus.ui) return; const ac = this.ac, o = ac.createOscillator(), e = ac.createGain(), t = ac.currentTime; o.type = 'square'; o.frequency.value = f; e.gain.setValueAtTime(g * 0.4, t); e.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(e); e.connect(this.bus.ui); o.start(t); o.stop(t + dur + 0.02); },
   duck(db = C.DUCK_DB, secs = C.DUCK_S) {
-    if (!this.ac || !this.bus.musik) return;
+    if (!this.ac || !this.bus.musik || Settings.d.musicOff) return;
     const g = this.bus.musik.gain, t = this.ac.currentTime, base = Settings.d.vol.musik;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(base * Math.pow(10, db / 20), t + 0.05);
     g.setValueAtTime(base * Math.pow(10, db / 20), t + 0.05 + secs * 0.5); g.linearRampToValueAtTime(base, t + 0.05 + secs * 1.5);
