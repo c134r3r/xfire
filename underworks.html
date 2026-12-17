@@ -332,6 +332,7 @@ body.touch.ingame #touch { display: block; }
     <div class="title" style="font-size:36px">PAUSED</div>
     <div class="actions">
       <button class="btn" id="resumeBtn">RESUME</button>
+      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
       <button class="btn secondary" id="restartBtn">RESTART SECTION</button>
       <button class="btn secondary" id="fsBtn2">FULLSCREEN</button>
       <button class="btn secondary" id="quitBtn">QUIT</button>
@@ -469,7 +470,7 @@ const Snd = {
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(comp).connect(ac.destination);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-    this.music = ac.createGain(); this.music.gain.value = 0.3; this.music.connect(this.master);
+    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.3 : 0; this.music.connect(this.master);
     this.ambBus = ac.createGain(); this.ambBus.gain.value = 1; this.ambBus.connect(this.master);
     // 2 s of white noise, shared by every noisy sound
     const len = ac.sampleRate * 2;
@@ -6214,6 +6215,16 @@ document.getElementById('menuBtn').addEventListener('click', () => {
   document.getElementById('winScreen').classList.add('hidden');
   document.getElementById('menuScreen').classList.remove('hidden');
 });
+
+// Music on/off from the pause menu (remembered between sessions)
+const MusicToggle = {
+  on: (() => { try { return localStorage.getItem('underworks_music') !== '0'; } catch (e) { return true; } })(),
+  apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.3 : 0, Snd.ac.currentTime, 0.05); this.label(); },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  toggle() { this.on = !this.on; try { localStorage.setItem('underworks_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+};
+document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
+MusicToggle.label();
 document.getElementById('resumeBtn').addEventListener('click', togglePause);
 document.getElementById('retryBtn').addEventListener('click', () => startGame(G.level, false, G.coop));
 document.getElementById('overMenuBtn').addEventListener('click', () => {

@@ -471,6 +471,7 @@ body.touch .tbtn { display: block; }
     <div class="subtitle">Standby</div>
     <div class="actions">
       <button class="btn" id="resumeBtn">RESUME</button>
+      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
       <button class="btn secondary" id="quitBtn">QUIT</button>
     </div>
   </div>
@@ -595,7 +596,7 @@ const Snd = {
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(comp).connect(ac.destination);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-    this.music = ac.createGain(); this.music.gain.value = 0.38; this.music.connect(this.master);
+    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.38 : 0; this.music.connect(this.master);
     // 2 s of white noise, shared by every noisy sound
     const len = ac.sampleRate * 2;
     this.noise = ac.createBuffer(1, len, ac.sampleRate);
@@ -4199,6 +4200,16 @@ function togglePause(forcePause) {
 
 $('startBtn').addEventListener('click', startGame);
 $('retryBtn').addEventListener('click', startGame);
+
+// Music on/off from the pause menu (remembered between sessions)
+const MusicToggle = {
+  on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch (e) { return true; } })(),
+  apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.38 : 0, Snd.ac.currentTime, 0.05); this.label(); },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+};
+document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
+MusicToggle.label();
 $('resumeBtn').addEventListener('click', () => togglePause());
 $('quitBtn').addEventListener('click', () => {
   Music.stop();

@@ -229,6 +229,8 @@ window.NR_TEST = {
   if (isTouch && !Settings.d.driveSet) { Settings.d.drive = 'direct'; }
   const driveLabel = () => { $('driveBtn').textContent = 'STEUERUNG: ' + (Settings.d.drive === 'direct' ? 'DIREKT' : 'KLASSISCH'); };
   $('driveBtn').addEventListener('click', () => { Settings.d.drive = Settings.d.drive === 'direct' ? 'classic' : 'direct'; Settings.d.driveSet = true; Settings.save(); driveLabel(); }); driveLabel();
+  const musLbl = () => { $('musicToggleBtn').textContent = Settings.d.musicOff ? 'MUSIK: AUS' : 'MUSIK: AN'; };
+  $('musicToggleBtn').addEventListener('click', () => { Aud.toggleMusic(); musLbl(); }); musLbl();
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('quitBtn').addEventListener('click', toMenu);
   $('touchPause').addEventListener('click', () => setPaused(G.state === 'play'));

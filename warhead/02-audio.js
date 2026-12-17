@@ -18,7 +18,7 @@ const Snd = {
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(comp).connect(ac.destination);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
-    this.music = ac.createGain(); this.music.gain.value = 0.34; this.music.connect(this.master);
+    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.34 : 0; this.music.connect(this.master);
     const len = ac.sampleRate * 2;
     this.noise = ac.createBuffer(1, len, ac.sampleRate);
     const d = this.noise.getChannelData(0);

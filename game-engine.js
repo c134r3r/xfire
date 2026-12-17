@@ -4954,7 +4954,7 @@ function setupMenuHandlers() {
 
     // Audio mixer sliders (persisted between sessions)
     const mixer = [
-        ['musicVolume', v => typeof MusicEngine !== 'undefined' && MusicEngine.setVolume(v)],
+        ['musicVolume', v => typeof MusicEngine !== 'undefined' && MusicEngine.setVolume(savedMix.musicOff ? 0 : v)],
         ['sfxVolume', v => SoundManager.setSfxVolume(v)],
         ['voiceVolume', v => typeof VoiceManager !== 'undefined' && VoiceManager.setVolume(v)]
     ];
@@ -4969,6 +4969,18 @@ function setupMenuHandlers() {
             apply(el.value / 100);
             savedMix[id] = el.value;
             try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+        });
+    }
+
+    // Music on/off switch; keeps the slider position for when it comes back on
+    const musicToggle = document.getElementById('musicToggle');
+    if (musicToggle) {
+        musicToggle.checked = !savedMix.musicOff;
+        musicToggle.addEventListener('change', () => {
+            savedMix.musicOff = !musicToggle.checked;
+            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+            const slider = document.getElementById('musicVolume');
+            if (typeof MusicEngine !== 'undefined') MusicEngine.setVolume(savedMix.musicOff ? 0 : (slider ? slider.value / 100 : 0.5));
         });
     }
 
