@@ -56,7 +56,7 @@ Bisher wurden 1440 x 900 und 1280 x 720 angesehen, immer als Survivors.
 - [x] Je 10 Kampagnen für beide Seiten und beide Schwierigkeitsgrade mit dem
   Zufallsspieler aus `campaign-fuzz.js` laufen lassen (in Blöcken unter einer
   Minute).
-- [ ] Tabelle in `docs/dustline-balance.md`: Siege, Niederlagen, Runden bis zum
+- [x] Tabelle in `docs/dustline-balance.md`: Siege, Niederlagen, Runden bis zum
   Ende (Median, kleinster, größter Wert), Regelverstöße.
 - Nur messen, keine Werte ändern. Dazuschreiben, dass ein Zufallsspieler kein
   Maß für einen Menschen ist.
