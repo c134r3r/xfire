@@ -87,7 +87,7 @@ const armyPower = (a) => a.inf * 1 + a.veh * 2.3 + a.art * 3.1;
 // mask is tinted per side. Screen-angle -> sheet column: the pack is baked
 // for the isometric XFire camera, where column 14 faces screen-right.
 const Sprites = {
-  entries: new Map(), cache: new Map(), loaded: false, OUT: 2,
+  entries: new Map(), cache: new Map(), cacheBytes: 0, CACHE_MAX: 160e6, loaded: false, OUT: 2,
   async load() {
     // 4 px per logical px where DUSTLINE's own HQ bake exists, else the shared 2x pack
     const std = window.XFIRE_ASSETS || {}, hq = window.XFIRE_ASSETS_HQ || {};
@@ -115,13 +115,28 @@ const Sprites = {
     this.loaded = true;
   },
   dirFromAngle(a) { return ((Math.round(14 + a / TAU * 16) % 16) + 16) % 16; },
+  // LRU cache capped by pixel memory: the 4x sheets hold ~230 KB per cell
+  // (and a third more for the mips), so a long campaign must not keep them all
+  lru(key) {
+    const c = this.cache.get(key);
+    if (c) { this.cache.delete(key); this.cache.set(key, c); }
+    return c;
+  },
+  put(key, c) {
+    const size = (cv) => cv.width * cv.height * 4;
+    this.cache.set(key, c); this.cacheBytes += size(c) * (4 / 3);
+    for (const [k, v] of this.cache) {
+      if (this.cacheBytes <= this.CACHE_MAX || k === key) break;
+      this.cache.delete(k); this.cacheBytes -= size(v) * (4 / 3); v.mips = null;
+    }
+  },
   // one tinted cell, cached; returns canvas with anchor info or null
   cell(kind, role, fac, dir, frame) {
     const e = this.entries.get(`${kind}|${role}|${fac}`);
     if (!e) return null;
     frame = Math.min(frame, e.frames - 1); dir = dir % e.dirs;
     const key = `${kind}|${role}|${fac}|${dir}|${frame}`;
-    let c = this.cache.get(key);
+    let c = this.lru(key);
     if (c) return c;
     const O = e.O, cw = e.w * O, ch = e.h * O, sx = dir * cw, sy = frame * ch;
     c = mkCanvas(cw, ch);
@@ -137,7 +152,7 @@ const Sprites = {
       cc.globalCompositeOperation = 'source-over';
     }
     c.w = e.w; c.h = e.h; c.ax = e.ax; c.ay = e.ay; c.frames = e.frames;
-    this.cache.set(key, c);
+    this.put(key, c);
     return c;
   },
   frames(kind, role, fac) { const e = this.entries.get(`${kind}|${role}|${fac}`); return e ? e.frames : 1; },
@@ -171,7 +186,7 @@ const Sprites = {
   // burnt wreck: darkened silhouette of the unit
   wreck(role, fac, dir) {
     const key = `wreck|${role}|${fac}|${dir}`;
-    let c = this.cache.get(key);
+    let c = this.lru(key);
     if (c) return c;
     const base = this.cell('unit', role, fac, dir, 0);
     if (!base) return null;
@@ -180,7 +195,7 @@ const Sprites = {
     cc.filter = 'brightness(0.32) saturate(0.2) sepia(0.4)';
     cc.drawImage(base, 0, 0);
     c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay;
-    this.cache.set(key, c);
+    this.put(key, c);
     return c;
   }
 };

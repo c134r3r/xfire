@@ -44,6 +44,11 @@ hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
 - **Bunker assault** (minigame): moving into an empty enemy town or capital
   means storming it - one life per infantry (max 5), clear MG nests, hold E
   at the blast door. Each death costs one infantry; auto-resolve available.
+- **Sprites**: DUSTLINE ships its own 4x bake (`assets/sprites-hq/`, only the
+  roles it draws); everything else in the Collection stays at 2x. Rebake:
+  `BAKE_OUT=4 BAKE_DIR=assets/sprites-hq node tools/asset-baker/bake.mjs --only <role>`
+  per role (about 15 min for all), then `python3 tools/asset-baker/pack-hq.py`.
+  Cells are cached up to 160 MB and shrunk through pre-filtered mips.
 - **Field battle**: three squads - infantry (volley on SPACE), raiders that
   run down infantry and guns, artillery aimed with the mouse. Some regions
   are fought across an oil channel with a single bridge that artillery can
