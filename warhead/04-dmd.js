@@ -121,7 +121,7 @@ const DMD = {
   },
   // ---- rendering ----
   render(ctx, x, y, w, h) {
-    const p = Math.max(2, Math.round(Math.min(w / 128, h / 32) * 4) / 4);
+    const p = Math.max(GLT.on ? 1 : 2, Math.floor(Math.min(w / 128, h / 32) * 4) / 4);
     if (p !== this.pitch) {
       this.pitch = p;
       this.big = mkCanvas(Math.round(128 * p), Math.round(32 * p));

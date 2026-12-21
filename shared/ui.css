@@ -1,0 +1,47 @@
+/* XFIRE Collection: one look for every game - fonts, colours, buttons, keys, panels.
+   Each page adds only what is its own. The accent can be changed per game (--accent). */
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("../assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("../assets/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("../assets/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("../assets/fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../assets/fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("../assets/fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("../assets/fonts/barlow-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  --accent: #ff7a2e; --accent-2: #ff9a55; --ink: #100b09; --plate: #17110e; --plate-2: #211915; --plate-3: #2c221c;
+  --line: rgba(255, 236, 214, 0.12); --line-2: rgba(255, 236, 214, 0.26);
+  --text: #f6ede2; --muted: #b9aa9b; --dim: #8f8175;
+  --good: #a8d95f; --bad: #ff7a5c; --warn: #ffcf6a;
+  --hd: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --ui: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* opt in with class="ui" on the element that holds the menu */
+.ui { font: 400 15px/1.5 var(--ui); color: var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.ui .title { font: 700 46px/0.96 var(--hd); color: var(--text); text-transform: uppercase; letter-spacing: 0.005em; text-shadow: none; }
+.ui .title em { font-style: normal; color: var(--accent); }
+.ui .subtitle { color: #d9cbbb; font: 400 17px/1.5 var(--ui); letter-spacing: 0; text-transform: none; margin: 12px 0 0; max-width: 46ch; }
+.ui .key { display: inline-block; min-width: 22px; padding: 1px 7px 0; margin: 0 2px 0 0; border: 0; border-bottom: 2px solid var(--line-2); border-radius: 0; font: 600 14px/19px var(--hd); color: var(--text); background: var(--plate-3); text-align: center; }
+.ui .actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 26px; }
+.ui .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 26px 1px; cursor: pointer; text-decoration: none; border: 0; border-radius: 0; box-shadow: none; clip-path: var(--cut); font: 700 20px var(--hd); letter-spacing: 0.01em; text-transform: none; color: #1c0e05; background: var(--accent); transition: background 0.15s; transform: none; filter: none; white-space: nowrap; }
+.ui .btn:hover { background: #ff9450; transform: none; filter: none; }
+.ui .btn:active { background: #e8661b; }
+.ui .btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
+.ui .btn.secondary { background: var(--plate-3); color: var(--text); font-weight: 600; }
+.ui .btn.secondary:hover { background: #40322a; }
+.ui .plate { position: relative; background: var(--plate); border: 0; border-top: 3px solid var(--accent); border-radius: 0; box-shadow: none; backdrop-filter: none; text-align: left; padding: 30px 34px 34px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); }
+.ui .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; font-size: 14.5px; line-height: 1.42; color: var(--muted); }
+.ui .cols b { display: block; font: 600 17px var(--hd); color: var(--text); }
+/* a menu that stands on the left with the game itself running beside it */
+.ui.lead { justify-content: flex-start; align-items: center; padding: 0; background: linear-gradient(90deg, rgba(14, 9, 7, 0.97) 0%, rgba(14, 9, 7, 0.9) 27%, rgba(14, 9, 7, 0.45) 43%, rgba(14, 9, 7, 0) 60%); }
+.ui.lead > .panel { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; clip-path: none; text-align: left; box-sizing: border-box; width: min(46vw, 640px); max-width: none; max-height: 100vh; overflow-y: auto; padding: 28px 0 28px 6vw; }
+.ui.lead .title { font-size: clamp(64px, 13vh, 128px); line-height: 0.84; letter-spacing: -0.012em; margin-left: -4px; }
+@media (max-width: 860px), (orientation: portrait) {
+  .ui.lead { align-items: flex-end; background: linear-gradient(0deg, rgba(14, 9, 7, 0.98) 0%, rgba(14, 9, 7, 0.92) 52%, rgba(14, 9, 7, 0) 88%); }
+  .ui.lead > .panel { width: 100%; padding: 20px 22px 26px; }
+  .ui.lead .title { font-size: clamp(54px, 17vw, 96px); }
+}
+@media (prefers-reduced-motion: reduce) { .ui * { animation-duration: 0.01s !important; transition-duration: 0.01s !important; } }

@@ -9,8 +9,8 @@ const UI = {
   pause: document.getElementById('pauseScreen'),
   showMenu() {
     this.menu.classList.remove('hidden');
-    document.getElementById('hiScores').innerHTML = game.hiscores
-      .map(([n, s], i) => `<div><b>${i + 1}.</b>${n.replace(/[<>&]/g, '')} &nbsp; ${fmt(s)}</div>`).join('');
+    document.getElementById('hiScores').innerHTML = '<b>High scores</b>' + game.hiscores
+      .map(([n, s], i) => `<div><i>${i + 1}</i>${n.replace(/[<>&]/g, '')}<span>${fmt(s)}</span></div>`).join('');
   },
   hideMenu() { this.menu.classList.add('hidden'); },
   setPaused(p) {
@@ -160,6 +160,7 @@ window.addEventListener('mouseup', () => {
 function beginGame() {
   if (UI.menu.classList.contains('hidden')) return;   // Space on a focused button would start twice
   UI.hideMenu();
+  if (GLT.on) { view.fly = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; canvas.style.opacity = view.fly ? 0 : ''; layout(); }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   // phones: full screen hides the browser bars (where the browser allows it)
   const de = document.documentElement;
@@ -172,7 +173,7 @@ document.getElementById('startBtn').addEventListener('click', beginGame);
 const MusicToggle = {
   on: (() => { try { return localStorage.getItem('warhead_music') !== '0'; } catch (e) { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.34 : 0, Snd.ac.currentTime, 0.05); this.label(); },
-  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('warhead_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
@@ -184,6 +185,7 @@ document.getElementById('quitBtn').addEventListener('click', () => {
   Music.setMood('attract');
   DMD.flushCallouts();
   UI.showMenu();
+  if (GLT.on) { canvas.style.opacity = ''; view.fly = 0; layout(); }
 });
 
 // ---------- loop ----------
@@ -203,31 +205,39 @@ function tick() {
   for (const b of balls) if (b.mode === 'play' || b.mode === 'rail') roll = Math.max(roll, Math.hypot(b.vx, b.vy) * (b.mode === 'rail' ? 1.3 : 1));
   Snd.setRoll(roll);
 }
+const clock = window.Forge && Forge.ticker ? Forge.ticker(60, 5) : null;
+let still = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!lastT) lastT = now;
-  let dt = (now - lastT) / 1000;
+  const ms = lastT ? now - lastT : 1000 / 60;
   lastT = now;
-  // can't hold the frame rate: step the quality down (07-render.js)
-  if (dt < 0.5) QUAL.ema += (dt - QUAL.ema) * 0.05;
-  if (QUAL.settle > 0 || QUAL.locked) { if (QUAL.settle > 0) QUAL.settle--; }
-  else if (dt > 1 / 45 && dt < 0.5) { if (++QUAL.slow > 120) qualityDown(); }
-  else QUAL.slow = Math.max(0, QUAL.slow - 1);
-  if (dt > 0.1) dt = 0.1;
-  if (!UI.paused) {
-    acc += dt;
-    let n = 0;
-    while (acc >= TICK && n < 5) { tick(); acc -= TICK; n++; }
-    if (n >= 5) acc = 0;
+  if (GLT.on) GLT.tune(ms);
+  else {
+    // can't hold the frame rate: step the quality down (07-render.js)
+    const dt = ms / 1000;
+    if (dt < 0.5) QUAL.ema += (dt - QUAL.ema) * 0.05;
+    if (QUAL.settle > 0 || QUAL.locked) { if (QUAL.settle > 0) QUAL.settle--; }
+    else if (dt > 1 / 45 && dt < 0.5) { if (++QUAL.slow > 120) qualityDown(); }
+    else QUAL.slow = Math.max(0, QUAL.slow - 1);
   }
-  render();
+  let alpha = 1;
+  if (!UI.paused) {
+    still = false;
+    if (clock) { const n = clock.advance(ms); for (let i = 0; i < n; i++) { GLT.snap(); tick(); } alpha = clock.alpha; }
+    else { acc += Math.min(0.1, ms / 1000); let n = 0; while (acc >= TICK && n < 5) { tick(); acc -= TICK; n++; } if (n >= 5) acc = 0; }
+  } else if (still && GLT.on) return;   // a paused table does not change: leave the GPU alone
+  else still = true;
+  render(Math.min(0.1, ms / 1000), alpha);
 }
 
 DMD.init();
-window.addEventListener('resize', () => layout());
-Art.load(() => layout());
-layout();
+window.addEventListener('resize', () => { still = false; layout(); });
+GLT.init(canvas);
+GLT.onstop = () => { canvas.style.opacity = ''; view.fly = 0; view.menu = false; view.bg = null; layout(); };
+if (document.fonts && document.fonts.load) Promise.all(['600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"', '400 16px Barlow'].map(f => document.fonts.load(f))).then(() => { GLT.font = 'f'; if (GLT.on) layout(); }, () => {});
 UI.showMenu();
+Art.load(() => { if (!GLT.on) layout(); });
+layout();
 requestAnimationFrame(frame);
 // test hook for automated checks
-window.__warhead = { game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, QUAL, addScore };
+window.__warhead = { GLT, view, Panels, game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, QUAL, addScore };

@@ -4,7 +4,7 @@
 // The painted playfield (paint, murals, inserts, holes, apron) is drawn
 // once per resize in table units; 07b-scene.js warps it into the 3D
 // view and builds the raised parts on top of it. The centre art is the XFire
-// key art (assets/mainmenu-bg.png); the cannon's turret comes from the baked
+// key art (assets/keyart.bundle.js); the cannon's turret comes from the baked
 // Ironclad sprite pack (assets/sprites/ironclad.bundle.js). Without either
 // the table still works, the art is just left out.
 // ============================================================
@@ -137,7 +137,8 @@ function insertDraw(g, l, lit) {
   }
 }
 
-Art.paintPlayfield = function (scale) {
+// lit: printed for the GPU table (07e-gl.js), which brings its own light, holes and apron relief
+Art.paintPlayfield = function (scale, lit = false) {
   const c = mkCanvas(TW * scale, TH * scale), g = c.getContext('2d');
   g.scale(scale, scale);
   const rnd = seeded(1977);
@@ -191,10 +192,10 @@ Art.paintPlayfield = function (scale) {
       tg.fillStyle = m; tg.fillRect(0, 0, t.width, t.height);
       g.globalAlpha = alpha; g.drawImage(t, 0, dy, TW, dh); g.globalAlpha = 1;
     };
-    band(0.40, 0.72, 392, 268, 0.28, 0.12, 0.92);
-    band(0.69, 1.0, 628, 300, 0.12, 0.2, 0.8);
+    band(0.40, 0.72, 392, 268, 0.28, 0.12, lit ? 1 : 0.92);
+    band(0.69, 1.0, 628, 300, 0.12, 0.2, lit ? 0.95 : 0.8);
     // print it into the paint: darker, warmer, lower contrast than the original
-    g.fillStyle = 'rgba(40,16,6,0.28)'; g.fillRect(0, 380, TW, 560);
+    if (!lit) { g.fillStyle = 'rgba(40,16,6,0.28)'; g.fillRect(0, 380, TW, 560); }
   }
 
   // ---- insert field: the art is shaded where the lamps are, like the
@@ -298,5 +299,12 @@ Art.paintPlayfield = function (scale) {
   g.restore();
 
   // light and shade are added live (07b-scene.js: drawLight)
+  return c;
+};
+// the inserts as they look with the bulb on, everything else see-through
+Art.paintInserts = function (scale) {
+  const c = mkCanvas(TW * scale, TH * scale), g = c.getContext('2d');
+  g.scale(scale, scale);
+  for (const l of INSERTS) insertDraw(g, l, true);
   return c;
 };

@@ -447,22 +447,14 @@ Forge.rgb = function (hex) {
   return [lin((n >> 16 & 255) / 255), lin((n >> 8 & 255) / 255), lin((n & 255) / 255)];
 };
 
-Forge.create = function (opts) {
-  if (!Forge.supported()) return null;
-  const o = Object.assign({ source: null, layer: false, maxPixels: 2.4e6, lightDiv: 4, shadows: 10, bloomLevels: 6, z: null }, opts);
-  if (testPx) o.maxPixels = testPx * 1e6;
-  const cv = document.createElement('canvas');
-  const gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'high-performance' });
-  if (!gl) return null;
-  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
-  const F = { canvas: cv, gl, on: true, dead: false, time: 0, level: Math.max(0, forceLevel), opts: o, stats: { lights: 0, parts: 0 } };
-  let fail = null;
-
+// WebGL2 toolkit: programs, uniforms by name, textures, targets. Forge.create builds on
+// it, and so does any game that draws its own geometry (WARHEAD's table).
+Forge.kit = function (gl) {
   // ---- programs, compiled on demand ----
   const progs = {};
   function prog(key, vs, fs) {
     if (progs[key]) return progs[key];
-    F.prewarm(key, vs, fs);
+    prewarm(key, vs, fs);
     const { p, a, b } = early[key]; delete early[key];
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       const log = [gl.getShaderInfoLog(a), gl.getShaderInfoLog(b), gl.getProgramInfoLog(p)].filter(Boolean).join('\n');
@@ -475,8 +467,8 @@ Forge.create = function (opts) {
   // Hand a program to the driver without waiting for it. prog() picks it up later;
   // most drivers compile on another thread, so nothing stalls.
   const early = {};
-  F.prewarm = function (key, vs, fs) {
-    if (progs[key] || early[key] || F.dead) return;
+  const prewarm = function (key, vs, fs) {
+    if (progs[key] || early[key]) return;
     const p = gl.createProgram(), mk = (t, src) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; };
     early[key] = { p, a: mk(gl.VERTEX_SHADER, vs), b: mk(gl.FRAGMENT_SHADER, fs) }; gl.linkProgram(p);
   };
@@ -506,6 +498,43 @@ Forge.create = function (opts) {
   const bind = (f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); };
   const tri = () => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
+  return { gl, prog, prewarm, use, get cur() { return cur; }, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri, QUAD_VS, HEAD, NOISE, FS,
+    noise() { const t = mkTex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT); bind(fbo(t), 256, 256); gl.disable(gl.BLEND); use(prog('noise', QUAD_VS, FS.noise)); tri(); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); return t; } };
+};
+
+// Quality ladder: pass the time between two animation frames. Steps down when frames are
+// slow, tries one step back up once, gives up (stop) when the lowest step is still slow.
+Forge.ladder = function (n, get, set, stop) {
+  let slow = 0, fast = 0, seen = 0, hold = 0, climbed = false;
+  return function (ms) {
+    if (ms > 250 || document.hidden || forceLevel >= 0) return;
+    if (++seen < 40) return;                       // let shaders and textures settle
+    slow = slow * .95 + (ms > 22 ? 1 : 0) * .05; fast = fast * .995 + (ms < 18.5 ? 1 : 0) * .005;
+    if (hold > 0) { hold--; return; }
+    const l = get();
+    if (slow > .6) {
+      if (l < n - 1) { set(l + 1); slow = 0; fast = 0; hold = 60; }
+      else if (ms > 34 && slow > .85 && wanted() !== 'on') stop('too slow here');
+    } else if (l > 0 && fast > .97 && !climbed) { set(l - 1); climbed = true; fast = 0; hold = 240; }
+  };
+};
+Object.defineProperty(Forge, 'forced', { get: () => forceLevel });
+Forge.testPx = testPx;
+
+Forge.create = function (opts) {
+  if (!Forge.supported()) return null;
+  const o = Object.assign({ source: null, layer: false, maxPixels: 2.4e6, lightDiv: 4, shadows: 10, bloomLevels: 6, z: null }, opts);
+  if (testPx) o.maxPixels = testPx * 1e6;
+  const cv = document.createElement('canvas');
+  const gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'high-performance' });
+  if (!gl) return null;
+  gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
+  const F = { canvas: cv, gl, on: true, dead: false, time: 0, level: Math.max(0, forceLevel), opts: o, stats: { lights: 0, parts: 0 } };
+  let fail = null;
+
+  const K = Forge.kit(gl), { prog, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri } = K;
+  F.prewarm = (key, vs, fs) => { if (!F.dead) K.prewarm(key, vs, fs); };
+
   // ---- instance buffers ----
   function inst(floats, max, attrs) {
     const b = gl.createBuffer(), va = gl.createVertexArray(), data = new Float32Array(floats * max);
@@ -517,9 +546,7 @@ Forge.create = function (opts) {
 
   let noise, detail, partBuf, immBuf, lightBuf, decBuf, blankTex, srcTex, srcW = 0, srcH = 0;
   try {
-    noise = mkTex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
-    bind(fbo(noise), 256, 256); gl.disable(gl.BLEND); use(prog('noise', QUAD_VS, FS.noise)); tri();
-    gl.bindTexture(gl.TEXTURE_2D, noise); gl.generateMipmap(gl.TEXTURE_2D);
+    noise = K.noise();
     partBuf = inst(PF, MAXP, 5); immBuf = inst(PF, MAXI, 5); lightBuf = inst(LF, MAXL, 3); decBuf = inst(DF, MAXD, 2);
     blankTex = mkTex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, null, new Uint8Array([0, 0, 0, 0]));
     srcTex = mkTex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
@@ -731,7 +758,7 @@ Forge.create = function (opts) {
       f4('uP', s.dune, s.slope, s.warp, s.depth); f4('uR', s.ledges, s.crack, 0, s.plateau); tri(); }); });
     for (let i = 0; i < strips; i++) jobs.push(() => strip(i, () => {
       bind(sf, w, h); use(prog('surface', QUAD_VS, FS.surface)); tex(0, 'uH', hm); f2('uW', s.w, s.h); f2('uTx', 1 / k, 1 / k); f3('uSun', sun); f1('uSeed', s.seed); f1('uHk', hk);
-      f2('uStrata', s.strata, s.sandTop); f1('uOil', s.oil ? 1 : 0); gl.uniform3fv(cur.uC, new Float32Array(s.colors.flat())); tri(); }));
+      f2('uStrata', s.strata, s.sandTop); f1('uOil', s.oil ? 1 : 0); gl.uniform3fv(K.cur.uC, new Float32Array(s.colors.flat())); tri(); }));
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     for (const t of [t0, t1, t2]) jobs.push(() => { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
     jobs.push(() => { gl.deleteTexture(mask); gl.deleteFramebuffer(hf); gl.deleteFramebuffer(sf); if (!s.keepHeight) gl.deleteTexture(hm); });
@@ -852,7 +879,7 @@ Forge.create = function (opts) {
     F.stats.lights = lightBuf.n;
     if (lightBuf.n) {
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
-      use(prog('light' + steps, LIGHT_VS, lightFS(steps))); gl.uniform4fv(cur.uM, M); gl.uniform4fv(cur.uO, O4); f2('uView', viewW, viewH);
+      use(prog('light' + steps, LIGHT_VS, lightFS(steps))); gl.uniform4fv(K.cur.uM, M); gl.uniform4fv(K.cur.uO, O4); f2('uView', viewW, viewH);
       tex(1, 'uHgt', occ ? occ.t : blankTex); tex(0, 'uSrc', srcTex);
       f4('uOcc', occ ? occ.K : 0, L.unitH, occ ? occ.absorb : 10, L.unitH > 0 && o.layer ? 1 : 0); f4('uOw', occ ? occ.x : 0, occ ? occ.y : 0, occ ? occ.w : 1, occ ? occ.h : 1); srcRect();
       gl.bindBuffer(gl.ARRAY_BUFFER, lightBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lightBuf.data, 0, lightBuf.n * LF);
@@ -866,7 +893,7 @@ Forge.create = function (opts) {
     const ground = !!(G && !G.jobs && L.ground !== false), lite = F.level > 1;
     bind(T.sceneF, T.w, T.h); use(sceneProg(ground, lite));
     tex(0, 'uSrc', srcTex); tex(1, 'uL0', T.b0); tex(2, 'uL1', T.b1); tex(3, 'uNoi', noise);
-    f2('uView', viewW, viewH); gl.uniform4fv(cur.uM, M); gl.uniform4fv(cur.uO, O4); cur.uInv && gl.uniform4fv(cur.uInv, INV); f1('uT', F.time); f2('uSrcPx', L.srcStep / srcW, L.srcStep / srcH);
+    f2('uView', viewW, viewH); gl.uniform4fv(K.cur.uM, M); gl.uniform4fv(K.cur.uO, O4); K.cur.uInv && gl.uniform4fv(K.cur.uInv, INV); f1('uT', F.time); f2('uSrcPx', L.srcStep / srcW, L.srcStep / srcH);
     f3('uAmb', L.amb); f3('uFog', L.fog); f4('uK', L.relief, L.rim, L.gain, L.keep); f4('uCloud', .012, 0, L.cloudScale, L.cloud); f2('uWind', L.wind[0], L.wind[1]); srcRect();
     if (o.stage) o.stage.bind(F, F.helpers);
     if (ground) {
@@ -877,7 +904,7 @@ Forge.create = function (opts) {
 
     // ---- particles ----
     gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    use(prog('part', PART_VS, FS.part)); gl.uniform4fv(cur.uM, M); gl.uniform4fv(cur.uO, O4); f4('uV', viewW, viewH, unit, L.ringSquash); f1('uT', F.time); f2('uWind', L.wind[0], L.wind[1]);
+    use(prog('part', PART_VS, FS.part)); gl.uniform4fv(K.cur.uM, M); gl.uniform4fv(K.cur.uO, O4); f4('uV', viewW, viewH, unit, L.ringSquash); f1('uT', F.time); f2('uWind', L.wind[0], L.wind[1]);
     tex(1, 'uL0', T.b0); tex(3, 'uNoi', noise); f3('uAmb', L.partAmb || L.amb); f2('uSunS', L.sunScreen ? L.sunScreen[0] : -.6, L.sunScreen ? L.sunScreen[1] : -.7);
     gl.bindBuffer(gl.ARRAY_BUFFER, partBuf.b);
     if (dirtyN) {
@@ -908,26 +935,16 @@ Forge.create = function (opts) {
     for (const h of heats) { const p = F.project(h[0], h[1], h[2]); htA.set([p[0], p[1], h[3] * unit, h[4] * 14 * unit], nh++ * 4); }
     heats.length = 0;
     bind(null, T.w, T.h); use(prog('final', QUAD_VS, FS.final)); tex(0, 'uA', T.scene); tex(1, 'uB', mp.length ? mp[0].t : blankTex); tex(3, 'uNoi', noise);
-    f2('uView', viewW, viewH); f1('uT', F.time); gl.uniform4fv(cur.uSh, shA); gl.uniform4fv(cur.uSw, swA); gl.uniform4fv(cur.uHt, htA); i1('uNs', ns); i1('uNh', nh);
+    f2('uView', viewW, viewH); f1('uT', F.time); gl.uniform4fv(K.cur.uSh, shA); gl.uniform4fv(K.cur.uSw, swA); gl.uniform4fv(K.cur.uHt, htA); i1('uNs', ns); i1('uNh', nh);
     f4('uG', L.bloom, L.exposure, L.saturation, L.contrast); f3('uTint', L.tint); f3('uLift', L.lift); f4('uVg', L.vignette, L.grain, L.aberration, 0); f4('uFl', L.flash[0], L.flash[1], L.flash[2], L.flash[3]); tri();
     F.frames = (F.frames || 0) + 1;
   }
 
-  // ---- quality ladder: pass the time between two animation frames ----
-  let slow = 0, fast = 0, seen = 0, hold = 0;
-  F.tune = function (ms) {
-    if (F.dead || ms > 250 || document.hidden || forceLevel >= 0) return;
-    if (++seen < 40) return;                       // let shaders and textures settle
-    slow = slow * .95 + (ms > 22 ? 1 : 0) * .05; fast = fast * .995 + (ms < 18.5 ? 1 : 0) * .005;
-    if (hold > 0) { hold--; return; }
-    if (slow > .6) {
-      if (F.level < LV.length - 1) { F.setLevel(F.level + 1); slow = 0; fast = 0; hold = 60; budget = F.level > 2 ? .5 : F.level > 1 ? .7 : 1; }
-      else if (ms > 34 && slow > .85 && !o.forced && wanted() !== 'on') F.stop('too slow here');
-    } else if (F.level > 0 && fast > .97 && !F.climbed) { F.setLevel(F.level - 1); F.climbed = true; fast = 0; hold = 240; budget = 1; }
-  };
+  const ladder = Forge.ladder(LV.length, () => F.level, (n) => { F.setLevel(n); budget = n > 2 ? .5 : n > 1 ? .7 : 1; }, (why) => { if (!o.forced) F.stop(why); });
+  F.tune = (ms) => { if (!F.dead) ladder(ms); };
   F.setLevel = (n) => { n = Math.max(0, Math.min(LV.length - 1, n)); if (n === F.level && T) return; F.level = n; dirty = true; if (F.onlevel) F.onlevel(n); };
   F.reset = function () { flashes.length = shocks.length = heats.length = 0; lightBuf.n = immBuf.n = decBuf.n = 0; for (let i = 0; i < MAXP; i++) partBuf.data[i * PF + 3] = -1e6; dirtyFrom = 0; dirtyN = MAXP; head = 0; F.clearDecals(); };
-  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, sync, get cur() { return cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
+  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, sync, get cur() { return K.cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
   return F;
 };
 

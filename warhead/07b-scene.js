@@ -853,6 +853,25 @@ function drawScorch(g) {
   }
 }
 
+// score numbers rising out of a blast
+function drawPops(g, R) {
+  for (const p of FX.pops) {
+    const t = p.t, q = P(p.x, p.y, 46 + t * 46);
+    const sc = t < 0.14 ? 0.5 + 0.65 * (t / 0.14) : t < 0.24 ? 1.15 - 0.15 * ((t - 0.14) / 0.1) : 1;
+    const fs = (13 + 5 * p.k) * q.s * sc;
+    const txt = '+' + fmt(p.n);
+    g.font = GLT.on ? `700 ${fs * 1.25}px "Barlow Condensed", Arial, sans-serif` : `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(txt).width;
+    const x = clamp(q.x, R.x + tw / 2 + 6, R.x + R.w - tw / 2 - 6);
+    g.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.5) : 1;
+    g.lineJoin = 'round'; g.lineWidth = Math.max(2, fs * 0.18); g.strokeStyle = 'rgba(28,8,2,0.92)';
+    g.strokeText(txt, x, q.y);
+    const gr = g.createLinearGradient(0, q.y - fs / 2, 0, q.y + fs / 2);
+    gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, p.k > 2.2 ? '#ffd84a' : '#ffc23a'); gr.addColorStop(1, '#ff8a2e');
+    g.fillStyle = gr; g.fillText(txt, x, q.y);
+  }
+  g.globalAlpha = 1;
+}
 // explosions, sparks, flashes and score numbers: drawn over everything but
 // kept clear of the balls (a ring around each ball is cut out), so a blast
 // never hides where a ball is
@@ -936,22 +955,7 @@ function drawEffects(g, R, discs) {
   // table flashes: a tint, capped so the playfield never washes out
   for (const f of FX.flashes) { g.globalAlpha = 1; g.fillStyle = rgba(f.color, Math.min(0.22, f.a * 0.24)); pathPts(g, SCENE.outline); g.fill(); }
   g.globalCompositeOperation = 'source-over';
-  // score numbers rising out of the blast
-  for (const p of FX.pops) {
-    const t = p.t, q = P(p.x, p.y, 46 + t * 46);
-    const sc = t < 0.14 ? 0.5 + 0.65 * (t / 0.14) : t < 0.24 ? 1.15 - 0.15 * ((t - 0.14) / 0.1) : 1;
-    const fs = (13 + 5 * p.k) * q.s * sc;
-    const txt = '+' + fmt(p.n);
-    g.font = `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tw = g.measureText(txt).width;
-    const x = clamp(q.x, R.x + tw / 2 + 6, R.x + R.w - tw / 2 - 6);
-    g.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.5) : 1;
-    g.lineJoin = 'round'; g.lineWidth = Math.max(2, fs * 0.18); g.strokeStyle = 'rgba(28,8,2,0.92)';
-    g.strokeText(txt, x, q.y);
-    const gr = g.createLinearGradient(0, q.y - fs / 2, 0, q.y + fs / 2);
-    gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, p.k > 2.2 ? '#ffd84a' : '#ffc23a'); gr.addColorStop(1, '#ff8a2e');
-    g.fillStyle = gr; g.fillText(txt, x, q.y);
-  }
+  drawPops(g, R);
   g.globalAlpha = 1;
   g.restore();
 }

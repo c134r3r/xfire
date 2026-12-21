@@ -14,131 +14,83 @@
   wasteland: Survivors hold a ridge against the Series 9 machines.
   Plain scripts in warhead/, no build step; works from file:// too.
 -->
+<link rel="stylesheet" href="shared/ui.css?v=20261221c">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-:root {
-  --accent: #ff7a2e;
-  --accent-hi: #ffb35c;
-  --bg: #120c0a;
-  --panel: rgba(18, 12, 10, 0.88);
-  --line: rgba(255, 122, 46, 0.32);
-  --text: #f3e9dc;
-  --muted: #a8968a;
-  --font-display: 'Arial Black', 'Arial Bold', 'Helvetica Neue', Verdana, 'DejaVu Sans', sans-serif;
-  --font-ui: 'Segoe UI', 'Trebuchet MS', 'DejaVu Sans', sans-serif;
-}
 html, body {
-  height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-ui);
+  height: 100%; background: var(--ink); color: var(--text); font-family: var(--ui);
   overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-
-.overlay {
-  position: fixed; inset: 0; display: flex; justify-content: center; align-items: center;
-  z-index: 100; padding: 16px;
-  background: radial-gradient(ellipse at center, rgba(18,12,10,0.45), rgba(10,6,5,0.88));
-}
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; transition: opacity 0.35s; }
+.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 100; padding: 16px; }
 .hidden { display: none !important; }
-.panel {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-  padding: 28px 38px; text-align: center; max-width: 620px; width: 100%; max-height: 96vh; overflow-y: auto;
-  box-shadow: 0 0 80px rgba(255,122,46,0.12), 0 30px 60px rgba(0,0,0,0.6); backdrop-filter: blur(6px);
-}
-.title {
-  font-family: var(--font-display); font-size: 56px; letter-spacing: 10px; color: var(--accent); line-height: 1;
-  text-shadow: 0 0 30px rgba(255,122,46,0.7), 0 4px 0 #5a1f06;
-}
-.subtitle { color: var(--muted); font-size: 13px; letter-spacing: 6px; margin: 10px 0 20px; text-transform: uppercase; }
-.controls {
-  background: rgba(0,0,0,0.35); border: 1px solid rgba(255,122,46,0.18); border-radius: 10px;
-  padding: 12px 18px; text-align: left; font-size: 13px; line-height: 1.95; color: var(--muted);
-}
-.key {
-  display: inline-block; min-width: 22px; text-align: center; background: rgba(255,122,46,0.14);
-  border: 1px solid rgba(255,122,46,0.45); border-bottom-width: 2px; color: var(--accent-hi);
-  padding: 0 7px; margin: 0 1px; border-radius: 4px; font: 700 11px/18px 'Courier New', monospace;
-}
-.hint { color: #8fd0ff; font-size: 12px; line-height: 1.6; margin-top: 8px; }
-.scores { margin: 14px auto 0; font-family: 'Courier New', monospace; font-weight: 700; font-size: 14px; color: var(--accent-hi); line-height: 1.6; }
-.scores b { color: var(--muted); font-weight: 400; margin-right: 10px; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
-.btn {
-  display: inline-block; padding: 14px 34px; font-family: var(--font-display); font-size: 14px; letter-spacing: 4px;
-  text-transform: uppercase; background: linear-gradient(180deg, #ff8a3c 0%, #d9501a 100%); color: #fff;
-  border: 1px solid #ffb07a; border-radius: 8px; cursor: pointer; text-decoration: none;
-  box-shadow: 0 6px 20px rgba(255,100,30,0.35), inset 0 1px 0 rgba(255,255,255,0.3);
-  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
-}
-.btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
-.btn:active { transform: translateY(0) scale(0.98); }
-.btn.secondary { background: linear-gradient(180deg, #33261f, #1e1612); border-color: #4d3a2e; color: var(--muted); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
-.btn.secondary:hover { color: var(--text); border-color: var(--accent); }
-.rotate { display: none; margin-top: 10px; color: var(--accent-hi); font-size: 12px; letter-spacing: 1px; }
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .rotate { display: block; } }
-@media (max-width: 760px), (max-height: 560px) {
-  .panel { padding: 16px; }
-  .title { font-size: 34px; letter-spacing: 6px; }
-  .subtitle { margin: 6px 0 12px; }
-  .controls { font-size: 12px; line-height: 1.7; }
-  .btn { padding: 11px 22px; }
-}
+#pauseScreen { background: rgba(12, 8, 6, 0.62); }
+#pauseScreen .panel { width: 100%; max-width: 440px; }
+.controls { margin-top: clamp(16px, 3vh, 28px); font-size: 14.5px; line-height: 2; color: var(--muted); }
+.scores { margin-top: clamp(16px, 3vh, 30px); max-width: 300px; font: 600 18px/1.55 var(--hd); color: var(--text); }
+.scores > b { display: block; font: 600 17px var(--hd); color: var(--muted); }
+.scores div { display: flex; gap: 12px; } .scores div i { font-style: normal; color: var(--dim); width: 14px; } .scores div span { margin-left: auto; }
+.rotate { display: none; color: var(--warn); font-size: 13px; line-height: 1.4; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { .rotate { display: block; } .scores { display: none; } .ui.lead .title { font-size: 56px; } .controls { line-height: 1.6; font-size: 13px; margin-top: 8px; } .ui .actions { margin-top: 12px; } }
+@media (max-width: 860px), (orientation: portrait) { .scores { display: none; } .controls { line-height: 1.7; font-size: 14px; } }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
-<div class="overlay" id="menuScreen">
+<div class="overlay ui lead" id="menuScreen">
   <div class="panel">
-    <div class="title">WARHEAD</div>
-    <div class="subtitle">Wasteland Pinball</div>
+    <div class="title">War<em>head</em></div>
+    <p class="subtitle">Wasteland pinball. Break the barricade, lock three balls in the bunker, and turn the artillery on the command post.</p>
+    <div class="actions">
+      <button class="btn" id="startBtn">Start game</button>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
+    </div>
     <div class="controls">
       <div id="kbControls">
-        <div><span class="key">SHIFT</span> / <span class="key">Z</span> / <span class="key">&larr;</span> left flipper &nbsp;·&nbsp; <span class="key">SHIFT</span> / <span class="key">/</span> / <span class="key">&rarr;</span> right flipper</div>
-        <div><span class="key">SPACE</span> hold &amp; release to plunge · fires the cannon when it is loaded · nudges otherwise</div>
-        <div><span class="key">&uarr;</span> / <span class="key">W</span> nudge &nbsp;·&nbsp; <span class="key">P</span> pause &nbsp;·&nbsp; <span class="key">M</span> mute</div>
+        <div><span class="key">Shift</span><span class="key">Z</span><span class="key">&larr;</span> left flipper &nbsp; <span class="key">Shift</span><span class="key">/</span><span class="key">&rarr;</span> right flipper</div>
+        <div><span class="key">Space</span> hold and let go to plunge, fires the loaded cannon</div>
+        <div><span class="key">&uarr;</span><span class="key">W</span> nudge &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
       </div>
       <div id="touchControls" class="hidden">
-        <div><span class="key">LEFT HALF</span> left flipper &nbsp;·&nbsp; <span class="key">RIGHT HALF</span> right flipper</div>
-        <div><span class="key">LAUNCH</span> button: hold &amp; release to plunge, tap to fire the cannon</div>
-        <div><span class="key">TWO FINGERS</span> swipe up to nudge &nbsp;·&nbsp; <span class="key">II</span> top right: pause</div>
-        <div class="rotate">↻ Turn the phone upright: the table gets the whole screen and flipper pads below it</div>
+        <div>Tap the left or right half to flip</div>
+        <div><span class="key">Launch</span> hold and let go to plunge, tap to fire</div>
+        <div>Two fingers up to nudge, too hard and the table tilts</div>
+        <div class="rotate">Turn the phone upright: the table gets the whole screen and flipper pads below it</div>
       </div>
-      <div class="hint">◈ Knock down the BARRICADE to open the BUNKER — lock 3 to launch WARHEAD MULTIBALL.<br>
-      ◈ Ramps arm the ARTILLERY: sink the AMMO hole, then fire the cannon at the lit COMMAND target.<br>
-      ◈ The left orbit lights missions at the bunker. Nudge too hard and the table TILTs.</div>
     </div>
     <div class="scores" id="hiScores"></div>
+  </div>
+</div>
+
+<div class="overlay ui hidden" id="pauseScreen">
+  <div class="panel plate">
+    <div class="title">Paused</div>
     <div class="actions">
-      <button class="btn" id="startBtn">START GAME</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary" id="quitBtn">End game</button>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="pauseScreen">
-  <div class="panel" style="max-width:420px">
-    <div class="title" style="font-size:40px">PAUSED</div>
-    <div class="subtitle">Table on hold</div>
-    <div class="actions">
-      <button class="btn" id="resumeBtn">RESUME</button>
-      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
-      <button class="btn secondary" id="quitBtn">END GAME</button>
-    </div>
-  </div>
-</div>
-
+<script src="assets/keyart.bundle.js?v=20261221a"></script>
+<script src="shared/forge.js?v=20261221c"></script>
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="warhead/00-core.js?v=20261216c"></script>
-<script src="warhead/01-table.js?v=20261216c"></script>
-<script src="warhead/02-audio.js?v=20261217a"></script>
-<script src="warhead/03-physics.js?v=20261216c"></script>
-<script src="warhead/04-dmd.js?v=20261216c"></script>
-<script src="warhead/05-rules.js?v=20261216c"></script>
-<script src="warhead/05b-specials.js?v=20261216c"></script>
-<script src="warhead/06-art.js?v=20261216c"></script>
-<script src="warhead/07-render.js?v=20261216c"></script>
-<script src="warhead/07b-scene.js?v=20261216c"></script>
-<script src="warhead/07c-photo.js?v=20261216c"></script>
-<script src="warhead/08-main.js?v=20261217a"></script>
+<script src="warhead/00-core.js?v=20261221c"></script>
+<script src="warhead/01-table.js?v=20261221c"></script>
+<script src="warhead/02-audio.js?v=20261221c"></script>
+<script src="warhead/03-physics.js?v=20261221c"></script>
+<script src="warhead/04-dmd.js?v=20261221c"></script>
+<script src="warhead/05-rules.js?v=20261221c"></script>
+<script src="warhead/05b-specials.js?v=20261221c"></script>
+<script src="warhead/06-art.js?v=20261221c"></script>
+<script src="warhead/07-render.js?v=20261221c"></script>
+<script src="warhead/07b-scene.js?v=20261221c"></script>
+<script src="warhead/07c-photo.js?v=20261221c"></script>
+<script src="warhead/07d-mesh.js?v=20261221c"></script>
+<script src="warhead/07e-gl.js?v=20261221c"></script>
+<script src="warhead/07f-panels.js?v=20261221c"></script>
+<script src="warhead/08-main.js?v=20261221c"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const view = { W: 0, H: 0, dpr: 1, port: false, dmd: null, left: null, right: null, launch: null, table: null, ballSpr: null };
 const backglass = new Image();
-backglass.src = 'assets/mainmenu-bg.png';
+backglass.src = window.XFIRE_KEYART || 'assets/mainmenu-bg.png';
 backglass.onload = () => { view.bg = null; if (view.W) layout(); };   // the playfield art uses it too
 
 // Render resolution: the device's pixel density, at least 1.5x (ordinary
@@ -56,8 +56,35 @@ function safeInsets() {
   return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
 }
 
+// The menu looks at the running table from low and close; starting a game flies the
+// camera up to the player's place. k: 0 = menu, 1 = playing.
+function cameraFor(play, t = 0) {
+  const W = view.W, H = view.H, s = view.safe;
+  if (!play) {
+    camInit(view.port ? 36 : 31 + 1.6 * Math.sin(t * 0.13));
+    const w = view.port ? W * 1.16 : W * 0.68, x = view.port ? -W * 0.08 : W * 0.36 + Math.sin(t * 0.09) * W * 0.008;
+    return camFit(x, view.port ? H * 0.01 : -H * 0.05 + Math.sin(t * 0.11) * H * 0.012, w, 1e5, true);
+  }
+  camInit(view.port ? clamp(41 + (H / W - 1) * 22, 41, 60) : 41);
+  return view.port ? camFit(4 + s.l, view.fitTop, W - 8 - s.l - s.r, H - view.fitTop - 6 - s.b, true) : camFit(W * 0.2, 4 + s.t, W * 0.6, H - 10 - s.t - s.b);
+}
+function flyCamera(k, t) {
+  const pose = () => [CAM.el, CAM.F, CAM.OX, CAM.OY];
+  cameraFor(false, t); const a = pose(); if (k <= 0) return; cameraFor(true); const b = pose(); if (k >= 1) return;
+  const e = k * k * (3 - 2 * k); camInit(lerp(a[0], b[0], e) * 180 / Math.PI); CAM.F = Math.exp(lerp(Math.log(a[1]), Math.log(b[1]), e)); CAM.OX = lerp(a[2], b[2], e); CAM.OY = lerp(a[3], b[3], e);
+}
+function layoutGL() {
+  view.menu = !UI.menu.classList.contains('hidden');
+  const W = view.W, t = view.table, full = view.menu || view.port || !view.left || view.fly;
+  SCENE.rect = { x: t.x, y: t.y, w: t.w, h: t.h };
+  const x0 = full ? 0 : view.left.x + view.left.w, x1 = full ? W : view.right.x;
+  GLT.layout({ x: x0, y: 0, w: x1 - x0, h: view.H });
+  cameraFor(true); GLT.paint(P(XC, TH, 0).s * Math.min(window.devicePixelRatio || 1, 2.5) * 1.05);
+  Panels.reset();
+}
+
 function layout() {
-  const W = window.innerWidth, Hh = window.innerHeight, dpr = renderScale();
+  const W = window.innerWidth, Hh = window.innerHeight, dpr = GLT.on ? Math.min(window.devicePixelRatio || 1, 2.5) : renderScale();
   view.W = W; view.H = Hh; view.dpr = dpr;
   LIGHT.bloomOn = QUAL.level === 0;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hh * dpr);
@@ -68,7 +95,7 @@ function layout() {
   if (view.port) {
     const dmdW = Math.min(W - 16 - sa.l - sa.r, 560), dmdH = Math.round(dmdW / 4.2);
     view.dmd = { x: (W - dmdW) / 2, y: 8 + sa.t, w: dmdW, h: dmdH };
-    const top = view.dmd.y + dmdH + 8;
+    const top = view.fitTop = view.dmd.y + dmdH + (GLT.on ? 14 : 8);
     view.table = camFit(4 + sa.l, top, W - 8 - sa.l - sa.r, Hh - top - 6 - sa.b, true);
     // a phone held upright has room under the table: flipper pads for the thumbs
     const t = view.table, band = Hh - sa.b - (t.y + t.h) - 10;
@@ -83,7 +110,10 @@ function layout() {
   } else {
     view.table = camFit(W * 0.2, 6 + sa.t, W * 0.6, Hh - 12 - sa.t - sa.b);
     const t = view.table, side = Math.min(t.x - sa.l, W - t.x - t.w - sa.r) - 20;
-    if (side > 140) {
+    if (side > 140 && GLT.on) {   // full height, edge to edge: the table stands between two plates
+      view.left = { x: 0, y: 0, w: Math.min(t.x - 16, 400) + sa.l, h: Hh }; const rw = Math.min(W - t.x - t.w - 16, 440) + sa.r; view.right = { x: W - rw, y: 0, w: rw, h: Hh };
+      const dmdW = Math.min(view.right.w * 0.88, 520); view.dmd = { x: view.right.x + (view.right.w - dmdW) / 2, y: 18 + sa.t, w: dmdW, h: Math.round(dmdW / 4.1) };
+    } else if (side > 140) {
       view.left = { x: 10 + sa.l, y: 10, w: t.x - 20 - sa.l, h: Hh - 20 };
       view.right = { x: t.x + t.w + 10, y: 10, w: W - t.x - t.w - 20 - sa.r, h: Hh - 20 };
       const dmdW = Math.min(view.right.w, 520), dmdH = Math.round(dmdW / 4.2);
@@ -105,6 +135,7 @@ function layout() {
   view.launch = { x: lp.x, y: lp.y, r: Math.max(26, 34 * lp.s) };
   // pause for touch screens: top right, over the empty corner beside the arch
   view.pauseBtn = { x: view.dmd.side === 'right' ? sa.l + 26 : W - sa.r - 26, y: view.port ? view.dmd.y + view.dmd.h + 26 : 26 + sa.t, r: 17 };
+  if (GLT.on) { layoutGL(); return; }
   QUAL.settle = 90;
   const front = P(XC, TH, BALL_R).s * dpr;
   view.ballSpr = ballSprite(Math.round(BALL_R * 2 * front * 1.15 + 4));
@@ -411,7 +442,16 @@ function drawLaunchButton() {
   g.restore();
 }
 
-function render() {
+function render(dt, alpha) {
+  if (GLT.on) {
+    view.clock = (view.clock || 0) + dt;
+    if (view.menu || view.fly) {
+      if (view.fly) { view.fly += dt / 1.1; if (view.fly >= 2) { view.fly = 0; canvas.style.opacity = ''; layout(); } }
+      if (view.menu || view.fly) { flyCamera(view.menu ? 0 : view.fly - 1, view.clock); GLT.aim(); }
+    }
+    GLT.render(dt, alpha);
+    if (GLT.on) { Panels.draw(); return; }
+  }
   const g = ctx;
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   const bg = g.createRadialGradient(view.W / 2, view.H * 0.3, 0, view.W / 2, view.H * 0.3, Math.max(view.W, view.H));
