@@ -77,13 +77,14 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 .facs input:checked + .fac { background: #35271f; }
 .facs input:checked + .fac::before { opacity: 1; } .facs input:checked + .fac::after { opacity: 0.36; }
 .facs input:checked + .fac .crew { opacity: 1; filter: none; }
-.facs input:focus-visible + .fac, .choice input:focus-visible + span { box-shadow: inset 0 0 0 2px #fff3e0; }
+.facs input:focus-visible + .fac { box-shadow: inset 0 0 0 2px #fff3e0; }
 .choice { display: inline-flex; gap: 2px; background: rgba(36, 27, 22, 0.9); clip-path: var(--cut); }
 .choice span { display: block; padding: 9px 22px 10px 16px; min-width: 172px; font: 600 19px/1.1 var(--hd); color: var(--muted); box-shadow: inset 0 -3px 0 transparent; transition: background 0.15s, color 0.15s; }
 .choice span small { display: block; font: 400 14px/1.3 var(--ui); color: var(--dim); }
 .choice label:hover span { color: var(--text); }
 .choice input:checked + span { background: #35271f; color: var(--text); box-shadow: inset 0 -4px 0 var(--accent); }
 .choice input:checked + span small { color: var(--muted); }
+.choice input:focus-visible + span { box-shadow: inset 0 0 0 2px #fff3e0; }   /* after :checked, or the chosen one shows no focus */
 .brief { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: clamp(18px, 3.4vh, 34px); font-size: 14.5px; line-height: 1.42; color: var(--muted); }
 .brief b { display: block; font: 600 17px var(--hd); color: var(--text); }
 .loading { color: var(--muted); font-size: 14px; margin-top: 12px; }
@@ -266,16 +267,16 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
   </div>
 </div>
 
-<script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221e"></script>
-<script src="assets/sprites-hq/dustline-props.bundle.js?v=20261221e"></script>
-<script src="dustline/00-core.js?v=20261221e"></script>
-<script src="dustline/00-art.js?v=20261221e"></script>
-<script src="dustline/01-audio.js?v=20261221e"></script>
-<script src="dustline/02-campaign.js?v=20261221e"></script>
-<script src="dustline/03-map.js?v=20261221e"></script>
-<script src="dustline/04-battle.js?v=20261221e"></script>
-<script src="dustline/05-battle-view.js?v=20261221e"></script>
-<script src="dustline/07-minigames.js?v=20261221e"></script>
-<script src="dustline/06-main.js?v=20261221e"></script>
+<script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221f"></script>
+<script src="assets/sprites-hq/dustline-props.bundle.js?v=20261221f"></script>
+<script src="dustline/00-core.js?v=20261221f"></script>
+<script src="dustline/00-art.js?v=20261221f"></script>
+<script src="dustline/01-audio.js?v=20261221f"></script>
+<script src="dustline/02-campaign.js?v=20261221f"></script>
+<script src="dustline/03-map.js?v=20261221f"></script>
+<script src="dustline/04-battle.js?v=20261221f"></script>
+<script src="dustline/05-battle-view.js?v=20261221f"></script>
+<script src="dustline/07-minigames.js?v=20261221f"></script>
+<script src="dustline/06-main.js?v=20261221f"></script>
 </body>
 </html>

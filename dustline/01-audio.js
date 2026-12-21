@@ -140,7 +140,7 @@ const SONGS = {
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const Music = {
   bus: null, mode: 'menu', step: 0, next: 0, timer: null, rev: null,
-  on: (() => { try { return localStorage.getItem('dustline_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('dustline_music') !== '0'; } catch { return true; } })(),
   start() {
     Snd.init();
     const ac = Snd.ac;
@@ -168,7 +168,7 @@ const Music = {
     this.bus.gain.setTargetAtTime(v, Snd.ac.currentTime, 0.6);
   },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); },
+  toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch { /* blocked by the browser: play on without it */ } this.apply(); },
   send(node, wet = 1) { node.connect(this.dry); if (wet) node.connect(this.rev); },
   env(t, a, h, r, v) { const g = Snd.ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + a + h); g.gain.exponentialRampToValueAtTime(0.0001, t + a + h + r); return g; },
   osc(type, f, t, dur, out, detune = 0) { const o = Snd.ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(out); o.start(t); o.stop(t + dur + 0.1); return o; },

@@ -13,4 +13,14 @@ suite(async ({ ok, open }) => {
   });
   ok('the two campaigns have different seeds', r.seedA !== r.seedB, r);
   ok('borders belong to the current seed', r.used === r.fresh, r);
+  const bad = await p.evaluate(() => {
+    const out = [];
+    for (let i = 0; i < 20; i++) {
+      Camp.newGame(i % 2 ? 'evolved' : 'survivors', 'normal');
+      const a = Camp.income('survivors').inc, b = Camp.income('evolved').inc;
+      if (a !== b || a === 0) out.push({ seed: Camp.s.seed, survivors: a, evolved: b });
+    }
+    return out;
+  });
+  ok('both sides start with the same income', bad.length === 0, bad.slice(0, 3));
 });
