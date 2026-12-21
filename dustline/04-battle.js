@@ -24,10 +24,11 @@ const Battle = {
     this.bridge = this.river ? { hp: 320, max: 320, dead: false } : null;
     this.rocks = [];
     const rng = Math.random;
-    for (let i = 0; i < 9; i++) {
-      const x = rand(560, FW - 560), y = rand(70, FH - 70);
+    for (let i = 0; i < 60 && this.rocks.length < (this.river ? 7 : 9); i++) {
+      const x = rand(560, FW - 560), y = rand(90, FH - 60), r = rand(26, 44);
       if (this.river && Math.abs(x - CH_X) < CH_W) continue;
-      this.rocks.push({ x, y, r: rand(26, 44), seed: rng() * 100 });
+      if (this.rocks.some((q) => dist(q.x, q.y, x, y) < q.r + r + 60)) continue;   // always room for a squad to pass between
+      this.rocks.push({ x, y, r, seed: rng() * 100 });
     }
     this.groups = { L: {}, R: {} };
     for (const side of ['L', 'R']) {
@@ -102,7 +103,7 @@ const Battle = {
   centerOn(type) {
     const us = this.groups.L[type].units.filter((u) => u.alive);
     if (!us.length) return;
-    this.cam.target = us.reduce((s, u) => s + u.x, 0) / us.length - BattleView.viewW / 2;
+    this.cam.target = clamp(us.reduce((s, u) => s + u.x, 0) / us.length - BattleView.viewW / 2, 0, Math.max(0, FW - BattleView.viewW));
   },
   centroid(g) { const us = g.units.filter((u) => u.alive); return us.length ? [us.reduce((s, u) => s + u.x, 0) / us.length - avgOx(us), us.reduce((s, u) => s + u.y, 0) / us.length - avgOy(us)] : null; },
   // right-click on the ground

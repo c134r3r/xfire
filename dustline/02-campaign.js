@@ -54,6 +54,18 @@ const MapGeo = {
       }
       own[py * RW + px] = (edge < 34 || bd > 255 * 255) ? -1 : best;
     }
+    // warping leaves small enclaves cut off from their region: hand them to whoever surrounds them
+    const seen = new Uint8Array(RW * RH), home = RDEF.map((d) => Math.floor(d.y / RS) * RW + Math.floor(d.x / RS));
+    const flood = (start, visit) => { const v = own[start], st = [start]; seen[start] = 1; while (st.length) { const p = st.pop(), px = p % RW; visit(p); for (const q of [px ? p - 1 : -1, px < RW - 1 ? p + 1 : -1, p - RW, p + RW]) if (q >= 0 && q < own.length && !seen[q] && own[q] === v) { seen[q] = 1; st.push(q); } } };
+    home.forEach((p, i) => { if (own[p] === i && !seen[p]) flood(p, () => {}); });
+    for (let p = 0; p < own.length; p++) {
+      if (seen[p] || own[p] < 0) continue;
+      const part = [], cnt = {}, v = own[p];
+      flood(p, (q) => part.push(q));
+      for (const q of part) for (const o of [q - 1, q + 1, q - RW, q + RW]) if (o >= 0 && o < own.length && own[o] !== v) cnt[own[o]] = (cnt[own[o]] || 0) + 1;
+      const best2 = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      if (best2 !== undefined) for (const q of part) own[q] = +best2;
+    }
     // adjacency: shared border length in raster cells
     const n = RDEF.length, cnt = Array.from({ length: n }, () => new Int32Array(n));
     for (let py = 0; py < RH - 1; py++) for (let px = 0; px < RW - 1; px++) {
@@ -99,7 +111,7 @@ const Camp = {
       this.addArmy(side, cap, 6, 2, 1);
       this.addArmy(side, near[0], 4, 1, 0);
     }
-    this.log(`Turn 1. ${FACTIONS[player].capital} stands. Take the oil fields - and keep the pipelines open.`);
+    this.log(`${FACTIONS[player].capital} stands. Take the oil fields and keep the pipelines open.`);
     this.save();
   },
   load() {

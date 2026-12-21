@@ -26,48 +26,50 @@ resize();
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 function setPhase(txt) { show('phase', !!txt); if (txt) $('phase').textContent = txt; }
 
+// a unit rendered into an <img>, and names in normal case for running text
+const unitImg = (t, fac, w, h, dir = t === 'inf' ? 0 : 15) => Sprites.loaded ? `<img src="${Sprites.portraitURL(t, fac, w, h, dir)}" width="${w}" height="${h}" alt="">` : '';
+const title = (n) => n.toLowerCase().replace(/(^|[\s-])\w/g, (c) => c.toUpperCase());
+
 function refreshSide() {
   const s = Camp.s;
   if (!s) return;
   const me = s.player, F = FACTIONS[me];
-  $('turnLbl').textContent = `TURN ${String(s.turn).padStart(2, '0')}`;
-  $('oil').innerHTML = `${s.oil[me]}<small>bbl</small>`;
+  $('turnLbl').textContent = `Turn ${s.turn}`;
+  $('oil').innerHTML = `${s.oil[me]}<small>barrels</small>`;
   const { inc, cut } = Camp.income(me);
-  $('income').innerHTML = `<span style="color:var(--good)">+${inc}/turn</span>` + (cut ? `<br><span style="color:var(--bad)">−${cut} cut off</span>` : '');
+  $('income').innerHTML = `<span style="color:var(--good)">+${inc} a turn</span>` + (cut ? `<br><span style="color:var(--bad)">−${cut} cut off</span>` : '');
   const can = Camp.canRecruit(me) && game.mode === 'map';
   document.querySelectorAll('.rbtn').forEach((b) => {
     const t = b.dataset.type;
-    b.innerHTML = `${F.units[t]}<small>${UNIT[t].cost} oil</small>`;
-    const full = false;
-    b.disabled = !can || s.oil[me] < UNIT[t].cost || full;
+    b.innerHTML = `${F.units[t]}${unitImg(t, me, 78, t === 'inf' ? 40 : 38)}<small>${UNIT[t].cost} oil</small>`;
+    b.disabled = !can || s.oil[me] < UNIT[t].cost;
   });
-  $('recruitLbl').textContent = `Recruit at ${F.capital}`;
+  $('recruitLbl').textContent = `Recruit at ${title(F.capital)}`;
   $('endTurn').disabled = game.mode !== 'map';
   const rt = game.mode === 'map' ? Camp.raidTarget(game.selArmy) : -1;
   show('raidBtn', rt >= 0);
-  if (rt >= 0) $('raidBtn').textContent = `Raid convoy at ${RDEF[rt].name}`;
+  if (rt >= 0) $('raidBtn').textContent = `Raid the convoy at ${title(RDEF[rt].name)}`;
   // info: selected army or hovered region
   const a = game.selArmy, r = a ? a.r : MapView.hover;
   let html = '';
   if (r >= 0) {
     const d = RDEF[r], reg = s.regions[r], own = reg.owner;
-    html += `<div class="row" style="margin-bottom:4px"><b>${d.name}</b><span class="tag">${d.type}</span></div>`;
-    html += `<div>${own ? `<span class="fac" style="color:${FACTIONS[own].ui}">${FACTIONS[own].name}</span>` : 'unclaimed'}`;
-    if (RVALUE[d.type]) html += ` · ${RVALUE[d.type]} oil a turn`;
-    if (d.river) html += ' · oil channel';
+    html += `<div class="row"><h2>${d.name}</h2><span class="tag">${{ capital: 'Capital', field: 'Oil field', town: 'Town', waste: 'Wasteland' }[d.type]}</span></div>`;
+    html += `<div>${own ? `<span class="fac-n" style="color:${FACTIONS[own].ui}">${title(FACTIONS[own].name)}</span>` : 'Unclaimed'}`;
+    if (RVALUE[d.type]) html += `, ${RVALUE[d.type]} oil a turn`;
+    if (d.river) html += ', oil channel';
     html += '</div>';
     if (reg.storm) html += '<div style="color:var(--warn)">Dust storm: no movement this turn</div>';
     if (reg.cache) html += '<div style="color:var(--warn)">Supply drop: +150 oil to whoever gets there</div>';
     const ar = a || Camp.armyAt(r);
     if (ar) {
-      const U = FACTIONS[ar.side].units;
-      html += `<div style="margin-top:6px"><span class="fac" style="color:${FACTIONS[ar.side].ui}">${ar.side === me ? 'YOUR ARMY' : FACTIONS[ar.side].name}</span>${ar.moved && ar.side === me ? ' · has moved' : ''}</div>`;
-      html += TYPES.map((t) => `<div><span class="num">${String(ar[t]).padStart(2, '\u2007')}</span>&nbsp; ${U[t]}</div>`).join('');
+      html += `<div style="margin-top:7px"><span class="fac-n" style="color:${FACTIONS[ar.side].ui}">${ar.side === me ? 'Your army' : `${title(FACTIONS[ar.side].name)} army`}</span>${ar.moved && ar.side === me ? ', has moved' : ''}</div>`;
+      html += `<div class="army">${TYPES.map((t) => `<div class="${ar[t] ? '' : 'none'}" title="${FACTIONS[ar.side].units[t]}"><b>${ar[t]}</b>${unitImg(t, ar.side, t === 'inf' ? 36 : 62, 42)}</div>`).join('')}</div>`;
     }
-  } else html = 'Pick an army - or look around the wasteland.';
+  } else html = 'Pick an army, or point at a region to see what it is worth.';
   $('info').innerHTML = html;
   updateCoach();
-  $('log').innerHTML = s.log.map((l) => `<div class="${l.kind}"><i>T${l.t}</i>${l.msg}</div>`).join('');
+  $('log').innerHTML = s.log.map((l) => `<div class="${l.kind}"><i>${l.t}</i><span>${l.msg.replace(/\b[A-Z][A-Z' ]*[A-Z](?: \d+)?\b/g, title)}</span></div>`).join('');
 }
 
 // ---------- map coach: a short walkthrough for the first campaign ----------
@@ -76,11 +78,11 @@ function updateCoach() {
   if (!s || game.mode !== 'map' || store.get('coachMap', false)) { show('coach', false); return; }
   const me = s.player, moved = s.armies.some((a) => a.side === me && a.moved);
   let step, head, body;
-  if (s.turn === 1 && game.selArmy) { step = 2; head = 'Choose a destination'; body = 'Glowing regions are in reach. <b>Gold</b>: march in or capture. <b>Red</b>: an enemy army - that means battle.'; }
-  else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = 'Click one of your armies - the discs with the numbers <b>infantry · raiders · guns</b>.'; }
+  if (s.turn === 1 && game.selArmy) { step = 2; head = 'Choose a destination'; body = 'Glowing regions are in reach. <b>Gold</b>: march in or capture. <b>Red</b>: an enemy army, and that means battle.'; }
+  else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = 'Click one of your armies. The plate below it counts <b>infantry, raiders and guns</b>.'; }
   else if (s.turn === 1) { step = 3; head = 'Spend and end the turn'; body = 'Every army moves once per turn. Recruit at your capital on the right, then <b>End turn</b> (Enter).'; }
-  else { step = 4; head = 'Keep the oil flowing'; body = 'Oil only arrives through a chain of your own regions. A field marked <b>CUT OFF</b> pays nothing - cut theirs the same way. Capture their capital to win.'; }
-  el.innerHTML = `<div class="ch"><span>${step}/4 · ${head}</span><button id="coachX" title="Hide tips">Hide tips</button></div><p>${body}</p>` + (step === 4 ? '<button class="btn" id="coachOk" style="height:36px;margin-top:10px">Got it</button>' : '');
+  else { step = 4; head = 'Keep the oil flowing'; body = 'Oil only arrives through a chain of your own regions. A field marked <b>Cut off</b> pays nothing. Cut theirs the same way. Capture their capital to win.'; }
+  el.innerHTML = `<div class="ch"><span><em>${step} of 4</em>${head}</span><button id="coachX" title="Hide tips">Hide tips</button></div><p>${body}</p>` + (step === 4 ? '<button class="btn" id="coachOk" style="height:36px;margin-top:10px">Got it</button>' : '');
   show('coach', true);
   $('coachX').onclick = () => { store.set('coachMap', true); show('coach', false); };
   if ($('coachOk')) $('coachOk').onclick = () => { store.set('coachMap', true); show('coach', false); };
@@ -93,20 +95,20 @@ function mapTip(mx, my, r) {
   let act = '', cls = '';
   if (a && r !== a.r) {
     const it = Camp.intent(a, r);
-    if (!it) act = MapGeo.adj[a.r].includes(r) ? 'Cannot move (storm)' : 'Out of reach - one region per turn';
+    if (!it) act = MapGeo.adj[a.r].includes(r) ? 'Cannot move (storm)' : 'Out of reach: one region per turn';
     else if (it.kind === 'battle') {
       const q = armyPower(a) / Math.max(0.1, armyPower(it.other) * 1.1);
-      act = `Attack · odds ${q > 1.5 ? 'good' : q > 1.05 ? 'slightly ours' : q > 0.8 ? 'even' : 'poor'}`; cls = 'bad';
-    } else if (it.kind === 'capture') act = `Capture${RVALUE[d.type] ? ` · +${RVALUE[d.type]} oil/turn` : ''}${reg.cache ? ' · supply drop' : ''}`, cls = 'good';
+      act = `Attack, odds ${q > 1.5 ? 'good' : q > 1.05 ? 'slightly ours' : q > 0.8 ? 'even' : 'poor'}`; cls = 'bad';
+    } else if (it.kind === 'capture') act = `Capture${RVALUE[d.type] ? `, +${RVALUE[d.type]} oil a turn` : ''}${reg.cache ? ', supply drop' : ''}`, cls = 'good';
     else if (it.kind === 'merge') act = 'Join the army there';
     else act = 'March';
-    act += it ? '<small>click · shift-click sends half</small>' : '';
+    act += it ? '<small>Click to go, Shift+click sends half</small>' : '';
   } else {
     const b = Camp.armyAt(r);
     if (b && b.side === s.player) act = b.moved ? 'Has moved this turn' : 'Click to select';
-    else act = reg.owner ? FACTIONS[reg.owner].name : 'Unclaimed';
+    else act = reg.owner ? title(FACTIONS[reg.owner].name) : 'Unclaimed';
   }
-  el.innerHTML = `<b>${d.name}</b><span class="${cls}">${act}</span>`;
+  el.innerHTML = `<b>${title(d.name)}</b><span class="${cls}">${act}</span>`;
   el.style.transform = `translate(${Math.round(mx / DPR + 16)}px, ${Math.round(my / DPR + 18)}px)`;
   show('tip', true);
 }
@@ -116,7 +118,8 @@ function menu() {
   game.epoch++;                     // any turn still awaiting timers must stop touching the game
   game.mode = 'menu'; game.selArmy = null;
   show('menuScreen', true); show('side', false); show('endScreen', false); setPhase(''); show('tip', false); show('coach', false);
-  show('contBtn', !!store.get('save', null));
+  const saved = !!store.get('save', null);
+  show('contBtn', saved); $('newBtn').classList.toggle('secondary', saved);   // one primary action at a time
   Music.setMode('menu');
 }
 function beginCampaign(fresh) {
@@ -130,7 +133,7 @@ function beginCampaign(fresh) {
   show('menuScreen', false); show('side', true);
   game.mode = 'map'; game.selArmy = null;
   Music.setMode('map');
-  setPhase(`${FACTIONS[Camp.s.player].name} · YOUR MOVE`);
+  setPhase('Your move');
   refreshSide();
 }
 $('newBtn').addEventListener('click', () => { if (store.get('save', null) && !confirm('Start a new campaign? The saved one is lost.')) return; beginCampaign(true); });
@@ -181,7 +184,7 @@ function openMini(cfg) {
   miniPending = cfg;
   game.mode = 'prompt';
   $('mpEye').textContent = cfg.eye; $('mpTitle').textContent = cfg.title;
-  $('mpSub').textContent = cfg.sub; $('mpOdds').textContent = cfg.odds;
+  $('mpSub').textContent = cfg.sub; $('mpOdds').innerHTML = cfg.odds.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
   show('miniPrompt', true); Snd.radio();
   refreshSide();
 }
@@ -194,9 +197,9 @@ function promptStorm(a, r, splitFrom) {
   const s = Camp.s, chance = stormChance(a, r);
   openMini({
     kind: 'bunker', a, r, splitFrom,
-    eye: 'Fortified ' + RDEF[r].type, title: `STORM ${RDEF[r].name}`,
-    sub: `${FACTIONS[s.ai].name} have dug in. Lead the assault yourself - every soldier you lose costs one infantry. Plant a charge on the blast door.`,
-    odds: `${Math.min(5, a.inf)} lives · auto-resolve: ${Math.round(chance * 100)}% success, costs 1-3 infantry`
+    eye: 'Fortified ' + RDEF[r].type, title: `Storm ${RDEF[r].name}`,
+    sub: `The ${title(FACTIONS[s.ai].name)} have dug in. Fight your way to the blast door and plant a charge. Every soldier you lose costs the army one infantry.`,
+    odds: [[Math.min(5, a.inf), 'lives if you lead'], [`${Math.round(chance * 100)} %`, 'chance on auto-resolve'], ['1 to 3', 'infantry lost on auto-resolve']]
   });
 }
 function promptRaid() {
@@ -204,9 +207,9 @@ function promptRaid() {
   if (r < 0) return;
   openMini({
     kind: 'convoy', a, r,
-    eye: 'Pipeline raid', title: `RAID AT ${RDEF[r].name}`,
-    sub: `An oil convoy of ${FACTIONS[s.ai].name} is rolling through. Jump aboard, fight your way to the cab and the load is yours. The army counts as moved.`,
-    odds: `3 lives · haul up to ${Math.min(s.oil[s.ai], 120)} oil + 15 per drum · auto-resolve: 55% chance for half`
+    eye: 'Pipeline raid', title: `Raid at ${RDEF[r].name}`,
+    sub: `A convoy of the ${title(FACTIONS[s.ai].name)} is rolling through. Jump aboard, fight your way to the cab and the load is yours. The army counts as moved.`,
+    odds: [[3, 'lives if you lead'], [Math.min(s.oil[s.ai], 120), 'oil to win, 15 more per drum'], ['55 %', 'chance of half the load on auto-resolve']]
   });
 }
 $('raidBtn').addEventListener('click', () => { if (game.mode === 'map') promptRaid(); });
@@ -277,15 +280,17 @@ function promptBattle(att, def, splitFrom) {
   pending = { att, def, splitFrom };
   game.mode = 'prompt';
   const R = RDEF[def.r];
-  $('bpTitle').textContent = playerAtt ? `ATTACK ${R.name}` : `${R.name} UNDER ATTACK`;
-  $('bpSub').textContent = (R.river ? 'Fought across an oil channel - one bridge' : 'Open ground') + (playerAtt ? '' : ` · ${FACTIONS[att.side].name} are coming`);
+  $('bpTitle').textContent = playerAtt ? `Attack ${R.name}` : `${R.name} under attack`;
+  $('bpSub').textContent = (playerAtt ? '' : `The ${title(FACTIONS[att.side].name)} are coming. `) + (R.river ? 'Fought across an oil channel with a single bridge.' : 'Fought on open ground.');
   const card = (a, el) => {
     const F = FACTIONS[a.side];
-    $(el).innerHTML = `<h3 style="color:${F.ui}">${a.side === s.player ? 'YOU' : F.name}</h3>` + TYPES.map((t) => `<div><b>${a[t]}</b> ${F.units[t]}</div>`).join('');
+    $(el).innerHTML = `<h3 style="color:${F.ui}">${a.side === s.player ? 'You' : F.name}</h3><ul>` + TYPES.map((t) => `<li class="${a[t] ? '' : 'none'}">${unitImg(t, a.side, t === 'inf' ? 38 : 70, 46, a === mine ? (t === 'inf' ? 0 : 15) : (t === 'inf' ? 4 : 5))}<b>${a[t]}</b><span>${F.units[t]}</span></li>`).join('') + '</ul>';
   };
   card(mine, 'bpL'); card(theirs, 'bpR');
+  const share = armyPower(mine) / Math.max(0.1, armyPower(mine) + armyPower(theirs)) * 100;
+  $('bpBar').innerHTML = `<i style="width:${share}%;background:${FACTIONS[mine.side].team}"></i><i style="width:${100 - share}%;background:${FACTIONS[theirs.side].team}"></i>`;
   const r = armyPower(mine) / Math.max(0.1, armyPower(theirs) * (playerAtt ? 1.1 : 1 / 1.1));
-  $('bpOdds').textContent = r > 1.5 ? 'Odds: clearly in our favour' : r > 1.05 ? 'Odds: slightly ours' : r > 0.8 ? 'Odds: even' : r > 0.55 ? 'Odds: against us' : 'Odds: hopeless on paper';
+  $('bpOdds').textContent = r > 1.5 ? 'The odds are clearly in our favour.' : r > 1.05 ? 'The odds are slightly ours.' : r > 0.8 ? 'An even fight.' : r > 0.55 ? 'The odds are against us.' : 'Hopeless on paper.';
   show('bpCancel', playerAtt);
   show('battlePrompt', true);
   Snd.radio();
@@ -349,10 +354,10 @@ function checkOver() {
   const win = s.over.winner === s.player;
   store.del('save');
   setTimeout(() => {
-    $('endTitle').textContent = win ? 'VICTORY' : 'DEFEAT';
-    $('endSub').textContent = win ? `${FACTIONS[s.ai].capital} has fallen. The pipelines are yours.` : `${FACTIONS[s.player].capital} has fallen.`;
+    $('endTitle').textContent = win ? 'Victory' : 'Defeat';
+    $('endSub').textContent = win ? `${title(FACTIONS[s.ai].capital)} has fallen. The pipelines are yours.` : `${title(FACTIONS[s.player].capital)} has fallen. The oil flows the other way now.`;
     const held = s.regions.filter((r) => r.owner === s.player).length;
-    $('endStats').innerHTML = `<div>Turns<b>${s.turn}</b></div><div>Won<b>${s.stats.won}</b></div><div>Lost<b>${s.stats.lost}</b></div><div>Regions<b>${held}</b></div>`;
+    $('endStats').innerHTML = `<div><b>${s.turn}</b>turns</div><div><b>${s.stats.won}</b>battles won</div><div><b>${s.stats.lost}</b>battles lost</div><div><b>${held}</b>regions held</div>`;
     show('endScreen', true); show('side', false); setPhase('');
     Music.setMode('menu');
     Snd.sting(win);
@@ -370,11 +375,11 @@ async function endTurn() {
   const mine = Camp.collect(s.player);
   MapView.convoy(mine.routes);
   if (mine.inc) { Snd.coins(); Camp.log(`Pipelines delivered ${mine.inc} oil.`); }
-  setPhase('CONVOYS ROLLING');
+  setPhase('Convoys rolling');
   await wait(400); await waitMap();
   if (gone()) return;
   // the enemy moves
-  setPhase(`${FACTIONS[s.ai].name} ARE MOVING`);
+  setPhase(`The ${title(FACTIONS[s.ai].name)} are moving`);
   Camp.startTurnFor(s.ai);
   let guard = 30;
   while (guard-- > 0 && !s.over) {
@@ -422,7 +427,7 @@ async function endTurn() {
   if (ev.length) Snd.radio();
   Camp.startTurnFor(s.player);
   game.aiTurn = false; game.mode = 'map';
-  setPhase(`TURN ${s.turn} · YOUR MOVE`);
+  setPhase(`Turn ${s.turn}: your move`);
   Camp.save();
   refreshSide();
 }
@@ -431,7 +436,7 @@ async function endTurn() {
 function setPaused(p) {
   if (game.mode === 'menu' || game.mode === 'over') return;
   game.paused = p; show('pauseScreen', p);
-  $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'Quitting now abandons the battle - the campaign resumes from the start of this turn' : 'The campaign is saved each turn';
+  $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'If you quit now the battle is abandoned, and the campaign resumes from the start of this turn.' : 'The campaign is saved each turn.';
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
 $('musicToggleBtn').addEventListener('click', () => Music.toggle());
@@ -491,6 +496,8 @@ canvas.addEventListener('mousedown', (e) => {
     if (e.button === 0) {
       const card = cardAt(Battle.mouse.x, Battle.mouse.y);
       if (card) { Battle.select(card, e.shiftKey); return; }
+      const m = BattleView.mapRect, px = Battle.mouse.x / DPR, py = Battle.mouse.y / DPR;
+      if (m && px >= m[0] && px <= m[0] + m[2] && py >= m[1] && py <= m[1] + m[3]) { Battle.cam.target = clamp((px - m[0]) / m[2] * FW - BattleView.viewW / 2, 0, Math.max(0, FW - BattleView.viewW)); return; }
       Battle.drag = { sx: Battle.mouse.x, sy: Battle.mouse.y, wx, wy, moved: false, add: e.shiftKey };
     } else if (e.button === 2) {
       const foe = enemyAt(wx, wy);
@@ -562,7 +569,8 @@ menu();
 // browsers only allow sound after a first click or key
 const unlock = () => { Music.start(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
 window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
-Sprites.load().then(() => {
+Promise.all([Sprites.load(), Art.load()]).then(() => {
   $('newBtn').disabled = false;
+  document.querySelectorAll('.crew').forEach((el) => { const f = el.dataset.fac; el.innerHTML = unitImg('art', f, 74, 60) + unitImg('veh', f, 66, 48) + unitImg('inf', f, 32, 50); });
   $('loadLbl').textContent = '';
 });

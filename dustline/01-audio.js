@@ -167,7 +167,7 @@ const Music = {
     const v = (!this.on || Snd.muted) ? 0 : this.mode === 'battle' ? 0.5 : 0.42;
     this.bus.gain.setTargetAtTime(v, Snd.ac.currentTime, 0.6);
   },
-  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); },
   send(node, wet = 1) { node.connect(this.dry); if (wet) node.connect(this.rev); },
   env(t, a, h, r, v) { const g = Snd.ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + a + h); g.gain.exponentialRampToValueAtTime(0.0001, t + a + h + r); return g; },

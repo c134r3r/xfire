@@ -8,6 +8,9 @@ const MG_H = 540;            // world height (screen is scaled to fit)
 const MG_GRAV = 1900, MG_JUMP = 720, MG_RUN = 260;
 const GANTRY_LOW = 326;       // underside of the gantry beam (world y); duck to pass
 
+// baked trailers: deck height and length must match tools/asset-baker/lib/props.js
+const TRAILERS = { tankerA: { w: 320, h: 108 }, tankerB: { w: 290, h: 106 }, tankerC: { w: 270, h: 104 }, cab: { w: 260, h: 150 } };
+
 const Mini = {
   active: false, kind: null, keys: {}, res: null,
 
@@ -21,7 +24,7 @@ const Mini = {
     this.p = { x: this.spawn.x, y: this.spawn.y, vx: 0, vy: 0, ground: false, duck: false, face: 1, cool: 0, inv: 1.5, walk: 0, dead: 0 };
     this.cam = this.spawn.x - 300;
     this.buildSky();
-    this.banner(opt.kind === 'convoy' ? 'REACH THE CAB' : 'BLOW THE CORE', opt.kind === 'convoy' ? 'Duck under gantries · grab oil drums' : 'Clear the nests · hold E at the blast door');
+    this.banner(opt.kind === 'convoy' ? 'REACH THE CAB' : 'BLOW THE CORE', opt.kind === 'convoy' ? 'Duck under the gantries, grab oil drums' : 'Clear the nests, hold E at the blast door');
   },
   banner(a, b) { this.msg = { a, b, t: 0 }; },
 
@@ -32,8 +35,9 @@ const Mini = {
     this.cars = [];
     const n = 8;
     for (let i = 0; i < n; i++) {
-      const w = i === n - 1 ? 260 : rand(250, 330), top = this.road - (i === n - 1 ? 150 : rand(104, 112));   // near-equal heights: one gantry fits every trailer
-      const c = { x, w, top, cab: i === n - 1, bob: rand(0, TAU) };
+      // near-equal deck heights: one gantry fits every trailer; never the same trailer twice in a row
+      const kind = i === n - 1 ? 'cab' : ['tankerA', 'tankerB', 'tankerC'][(i + (this.shuffle = i ? this.shuffle : randi(0, 2))) % 3], { w, h } = TRAILERS[kind];
+      const top = this.road - h, c = { x, w, top, kind, cab: i === n - 1, bob: rand(0, TAU) };
       this.cars.push(c);
       this.solids.push({ x, y: top, w, h: 6, car: c });
       if (!c.cab && i > 0) {
@@ -53,9 +57,9 @@ const Mini = {
     const S = (x, y, w, h, kind = 'block') => this.solids.push({ x, y, w, h, kind });
     S(-200, this.road, this.len + 400, 200, 'floor');
     // terraces, walls and nests
-    S(420, 400, 160, 70); S(760, 360, 220, 22, 'deck'); S(1050, 400, 120, 70);
-    S(1300, 330, 260, 22, 'deck'); S(1340, 352, 26, 118, 'pillar'); S(1500, 352, 26, 118, 'pillar');
-    S(1680, 410, 140, 60); S(1880, 340, 180, 22, 'deck');
+    S(420, 400, 160, 70, 'blockA'); S(760, 360, 220, 22, 'deckA'); S(1050, 400, 120, 70, 'blockB');
+    S(1300, 330, 260, 22, 'deckB'); S(1340, 352, 26, 118, 'pillar'); S(1500, 352, 26, 118, 'pillar');
+    S(1680, 410, 140, 60, 'blockC'); S(1880, 340, 180, 22, 'deckC');
     S(2150, 250, 350, 220, 'core');
     this.enemies.push(this.guard(520, 400, 'rifle'), this.guard(880, 360, 'rifle'), this.guard(1110, 400, 'mg'),
       this.guard(1450, 330, 'rifle'), this.guard(1250, this.road, 'rifle'), this.guard(1750, 410, 'mg'),
@@ -197,7 +201,7 @@ const Mini = {
     // chest height: ducking lets it pass overhead
     const y = e.y - 34;     // chest height: a ducked runner (28) lets it pass
     this.bullets.push({ x: e.x + e.face * 18, y, vx: e.face * 640, vy: 0, mine: false, life: 1.3 });
-    this.fx.push({ kind: 'flash', x: e.x + e.face * 22, y, t: 0, life: 0.06 });
+    this.fx.push({ kind: 'flash', x: e.x + e.face * (e.kind === 'mg' ? 56 : 22), y, t: 0, life: 0.06 });
     if (e.kind === 'mg') Snd.mg(); else Snd.rifle();
   },
   updateBullets(dt) {
@@ -244,65 +248,131 @@ const Mini = {
     if (this.done) return;
     this.done = true; this.doneT = 0;
     this.res = { ok, oil: this.oil, deaths: this.deaths, why };
-    this.banner(ok ? why : 'FAILED', ok ? (this.kind === 'convoy' ? 'The drivers bail out - the oil is ours' : 'The garrison scatters') : why);
+    this.banner(ok ? why : 'FAILED', ok ? (this.kind === 'convoy' ? 'The drivers bail out. The oil is ours.' : 'The garrison scatters.') : why);
     Snd.sting(ok);
   },
 
   // ---------- drawing ----------
-  buildSky() {
-    // far industrial skyline, rendered once
-    const W = 2600, c = this.far = mkCanvas(W, 300), g = c.getContext('2d'), rng = mulberry(this.kind === 'convoy' ? 5 : 9);
-    let x = 0;
-    while (x < W) {
-      const w = 18 + rng() * 60, h = 30 + rng() * 140;
-      g.fillStyle = `rgba(${40 + rng() * 14},${24 + rng() * 10},${26},1)`;
-      g.fillRect(x, 300 - h, w, h);
-      if (rng() < 0.3) { g.fillRect(x + w * 0.4, 300 - h - 50, 5, 50); }
-      if (rng() < 0.25) { g.beginPath(); g.ellipse(x + w / 2, 300 - h, w / 2, w / 3, 0, Math.PI, 0); g.fill(); }
-      x += w + rng() * 30;
+  // The backdrop is painted once per screen size: a sky, then three depth
+  // layers that slide at different speeds. Skyline parts are the exact
+  // structures of the battle horizon, only larger.
+  buildSky() { this.bd = null; },
+  renderBackdrop(w, h) {
+    const z = h / MG_H, night = this.kind === 'bunker', rng = mulberry(night ? 9 : 5), HZ = this.road - 34;   // HZ: horizon line
+    const bd = this.bd = { w, h, z, HZ, layers: [], flares: [], beacons: [] };
+    // sky at reduced size: gradient, cloud banks lit from below, dither against banding
+    const sw = Math.ceil(w / 3), sh = Math.ceil(HZ * z / 3) + 2, n = makeNoise(mulberry(night ? 31 : 12)), sunX = sw * 0.27, sunY = sh * (night ? 1.02 : 0.9);
+    const stops = night ? [[0, 9, 10, 20], [0.45, 27, 23, 39], [0.75, 72, 42, 47], [0.92, 132, 70, 48], [1, 168, 92, 54]] : [[0, 30, 24, 39], [0.35, 77, 44, 53], [0.62, 150, 72, 51], [0.84, 219, 122, 63], [1, 246, 176, 104]];
+    const c = mkCanvas(sw, sh), g = c.getContext('2d'), img = g.createImageData(sw, sh), d = img.data, u0 = sw / 420;
+    for (let y = 0; y < sh; y++) {
+      const t = y / (sh - 1); let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+      const a = stops[k], b = stops[k + 1], f = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+      for (let x = 0; x < sw; x++) {
+        let R = lerp(a[1], b[1], f), G = lerp(a[2], b[2], f), B = lerp(a[3], b[3], f);
+        const dx = (x - sunX) / sh, dy = (y - sunY) / sh, r2 = dx * dx + dy * dy, halo = Math.exp(-r2 * 7) * (night ? 0.3 : 0.62) + Math.exp(-r2 * 70) * (night ? 0.12 : 0.5);
+        R += halo * 190; G += halo * 112; B += halo * 46;
+        const px = x / u0, cl = clamp((n(px / 92, y / u0 / 13 + 4, 5) - 0.5) * 4.6, 0, 1) * clamp(1.15 - Math.abs(t - 0.46) * 2.1, 0, 1);
+        const under = clamp((n(px / 92, (y / u0 + 2.6) / 13 + 4, 5) - n(px / 92, (y / u0 - 1) / 13 + 4, 5)) * -7 + 0.35, 0, 1) * (0.35 + halo * 1.6 + t * 0.5);
+        R = lerp(R, 40 + under * 215, cl * 0.62); G = lerp(G, 28 + under * 112, cl * 0.62); B = lerp(B, 40 + under * 62, cl * 0.62);
+        const q = (Math.random() - 0.5) * 5, i = (y * sw + x) * 4;
+        d[i] = clamp(R + q, 0, 255); d[i + 1] = clamp(G + q, 0, 255); d[i + 2] = clamp(B + q, 0, 255); d[i + 3] = 255;
+      }
     }
+    g.putImageData(img, 0, 0);
+    const sky = bd.sky = mkCanvas(w, h), sg = sky.getContext('2d');
+    sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, w, HZ * z + 1);
+    if (night) for (let i = 0; i < 130; i++) { const y = rng() * rng() * HZ * 0.6 * z, a = rng() * 0.6 * (1 - y / (HZ * 0.66 * z)); sg.fillStyle = `rgba(255,240,224,${a})`; const q = (0.5 + rng() * 0.8) * z * 0.6; sg.fillRect(rng() * w, y, q, q); }
+    else { sg.fillStyle = '#ffeccb'; sg.beginPath(); sg.arc(w * 0.27, HZ * z * 0.9, 21 * z, 0, TAU); sg.fill(); }
+    // depth layers
+    const layer = (W, H, speed, paint) => { const L = mkCanvas(W * z, H * z), q = L.getContext('2d'); q.scale(z, z); paint(q, W, H); bd.layers.push({ c: L, W, H, speed }); };
+    const wave = (x, W, list) => list.reduce((s, [k, a, p]) => s + Math.sin(x / W * TAU * k + p) * a, 0);   // repeats after W
+    const mesa = (q, W, H, base, amp, col, rim, list, cut2) => {
+      const top = (x) => base - clamp(wave(x, W, list), 0, cut2) / cut2 * amp - wave(x, W, [[23, 1.1, 1], [57, 0.6, 2]]);
+      q.fillStyle = col; q.beginPath(); q.moveTo(0, H); for (let x = 0; x <= W; x += 2) q.lineTo(x, top(x)); q.lineTo(W, H); q.fill();
+      q.strokeStyle = rim; q.lineWidth = 0.8; q.beginPath(); for (let x = 0; x <= W; x += 2) x ? q.lineTo(x, top(x)) : q.moveTo(x, top(x)); q.stroke();
+    };
+    layer(1500, 170, 0.05, (q, W, H) => {
+      mesa(q, W, H, H - 16, 92, night ? '#3a2830' : '#a45a43', night ? 'rgba(210,120,80,0.25)' : 'rgba(255,190,130,0.4)', [[2, 0.8, 1.2], [5, 0.45, 3], [9, 0.22, 0.4]], 0.62);
+      mesa(q, W, H, H - 4, 50, night ? '#2b1f27' : '#7d4236', night ? 'rgba(210,120,80,0.2)' : 'rgba(255,170,110,0.35)', [[3, 0.8, 4.2], [7, 0.4, 1], [13, 0.2, 2]], 0.5);
+    });
+    const kinds = ['column', 'cooler', 'tank', 'flare', 'sphere', 'column', 'rack', 'crane', 'pylon', 'tank', 'column'];
+    const plant = (W, H, k, step, ink, rim, id) => (q) => {
+      q.save(); q.scale(k, k); q.lineWidth = 0.8;
+      for (let x = 36, i = 0; x < W / k - 74; i++) {
+        const it = { kind: kinds[(rng() * kinds.length) | 0], x, h: 0, s: 0.8 + rng() * 0.45, r: rng() };
+        BattleView.structure(q, it, H / k, ink, rim, id === 1 ? -1 : 1e9);
+        const e = { layer: id, x: x * k, y: (it.top || 0) * k, r: it.r, k };
+        if (it.kind === 'flare') bd.flares.push(e); else if (['column', 'crane', 'pylon'].includes(it.kind)) bd.beacons.push(e);
+        // lit windows and platform lamps
+        if (it.kind === 'column' || it.kind === 'tank') for (let j = 0; j < 4; j++) { q.fillStyle = `rgba(255,${180 + rng() * 40},110,${0.35 + rng() * 0.5})`; q.fillRect(x - 3 + rng() * 6, H / k - 4 - rng() * (it.kind === 'tank' ? 10 : 44), 0.9, 0.9); }
+        x += 24 + rng() * 40 + (rng() < 0.2 ? 60 : 0);
+      }
+      q.restore();
+    };
+    layer(1700, 190, 0.14, plant(1700, 190, 1.35, 1, night ? '#241a21' : '#6a3a32', night ? 'rgba(220,120,80,0.4)' : 'rgba(255,180,120,0.55)', 1));
+    layer(2100, 300, 0.3, plant(2100, 300, 2.3, 1, night ? '#130e13' : '#38201f', night ? 'rgba(230,120,70,0.45)' : 'rgba(255,160,96,0.6)', 2));
+    // ground band between horizon and road
+    const gb = bd.ground = mkCanvas(700 * z, (MG_H - HZ) * z), gg = gb.getContext('2d'); gg.scale(z, z);
+    const gr = gg.createLinearGradient(0, 0, 0, MG_H - HZ);
+    if (night) { gr.addColorStop(0, '#4a2f28'); gr.addColorStop(0.3, '#6a4a38'); gr.addColorStop(0.46, '#80604a'); gr.addColorStop(1, '#2c1e18'); }
+    else { gr.addColorStop(0, '#94553a'); gr.addColorStop(0.3, '#7c4c36'); gr.addColorStop(1, '#4a2f24'); }
+    gg.fillStyle = gr; gg.fillRect(0, 0, 700, MG_H - HZ);
+    gg.save(); gg.scale(1, 0.42); Art.roughen(gg, 0, 0, 700, 400, 700 / 1024, 0.85); Art.roughen(gg, 0, 0, 700, 400, 700 / 512, 0.4, 'soft-light'); gg.restore();
+    // asphalt, smeared along the direction of travel
+    const RH = MG_H - this.road + 8, rd = bd.road = mkCanvas(960 * z / 2, RH * z), rg = rd.getContext('2d'); rg.scale(z / 2, z);
+    const ag = rg.createLinearGradient(0, 0, 0, RH); ag.addColorStop(0, '#4d3f3a'); ag.addColorStop(0.16, '#3b3230'); ag.addColorStop(1, '#1b1616');
+    rg.fillStyle = ag; rg.fillRect(0, 0, 960, RH);
+    rg.save(); rg.scale(5, 0.5); Art.roughen(rg, 0, 0, 192, RH * 2, 0.375, 0.6); rg.restore();
+    for (let i = 0; i < 9; i++) { const y = 8 + rng() * (RH - 14); const q = rg.createLinearGradient(0, y - 3, 0, y + 3); q.addColorStop(0, 'rgba(10,7,7,0)'); q.addColorStop(0.5, `rgba(10,7,7,${0.15 + rng() * 0.2})`); q.addColorStop(1, 'rgba(10,7,7,0)'); rg.fillStyle = q; rg.fillRect(0, y - 3, 960, 6); }
+    const vg = bd.vig = mkCanvas(w / 4, h / 4), v2 = vg.getContext('2d'), rgd = v2.createRadialGradient(w / 8, h / 7, h * 0.12, w / 8, h / 8, w * 0.16);
+    rgd.addColorStop(0, 'rgba(8,4,4,0)'); rgd.addColorStop(1, 'rgba(8,4,4,0.5)'); v2.fillStyle = rgd; v2.fillRect(0, 0, w, h);
   },
+  // repeat a strip of period W (units) scrolled by off (units), top at y (units)
+  strip(ctx, c, W, H, off, y, z, w) {
+    const o = ((off % W) + W) % W;
+    for (let x = -o; x * z < w; x += W) ctx.drawImage(c, Math.round(x * z), Math.round(y * z), Math.ceil(W * z) + 1, Math.ceil(H * z));
+  },
+  glow(g, x, y, r, col, a) { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.35, `rgba(${col},${a * 0.36})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); },
   draw(ctx, w, h, time) {
     const z = h / MG_H, p = this.p;
+    if (!this.bd || this.bd.w !== w || this.bd.h !== h) this.renderBackdrop(w, h);
+    const bd = this.bd, run = this.kind === 'convoy' ? this.t * 160 : 0;
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // sky
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    const night = this.kind === 'bunker';
-    sky.addColorStop(0, night ? '#0e0c14' : '#1a1218'); sky.addColorStop(0.45, night ? '#2a1c24' : '#4a2626');
-    sky.addColorStop(0.8, night ? '#6a3424' : '#c2602e'); sky.addColorStop(1, night ? '#93502e' : '#efa060');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    // sun disc / flare glow
-    const sg = ctx.createRadialGradient(w * 0.72, h * 0.72, 0, w * 0.72, h * 0.72, h * 0.6);
-    sg.addColorStop(0, 'rgba(255,190,120,0.55)'); sg.addColorStop(1, 'rgba(255,190,120,0)');
-    ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bd.sky, 0, 0);
+    bd.layers.forEach((L, id) => {
+      const off = this.cam * L.speed + run * L.speed * 1.6;
+      this.strip(ctx, L.c, L.W, L.H, off, bd.HZ - L.H + 2, z, w);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const [list, isF] of [[bd.flares, true], [bd.beacons, false]]) for (const e of list) {
+        if (e.layer !== id || (!isF && (Math.floor(time * 1.1) % 2 === 0) === (e.r > 0.5))) continue;
+        const x0 = ((e.x - off) % L.W + L.W) % L.W, y = bd.HZ - L.H + 2 + e.y;
+        for (const x of [x0, x0 - L.W]) {
+          if (x < -60 || x * z > w + 60 * z) continue;
+          if (!isF) { this.glow(ctx, x * z, y * z, 7 * e.k * z, '255,64,40', 0.7); continue; }
+          const f = 0.8 + 0.2 * Math.sin(time * 13 + e.r * 20) * Math.sin(time * 7.3), H = 13 * e.k * f;
+          this.glow(ctx, x * z, (y - H * 0.4) * z, H * 3.2 * z, '255,140,60', 0.5);
+          ctx.fillStyle = 'rgba(255,212,140,0.95)'; ctx.beginPath(); ctx.moveTo((x - 1.6 * e.k) * z, y * z); ctx.quadraticCurveTo((x - 2.6 * e.k) * z, (y - H * 0.6) * z, (x + Math.sin(time * 9 + e.r * 9) * 1.6 * e.k) * z, (y - H) * z); ctx.quadraticCurveTo((x + 2.6 * e.k) * z, (y - H * 0.5) * z, (x + 1.6 * e.k) * z, y * z); ctx.fill();
+        }
+      }
+      ctx.restore();
+      // air between the layers
+      const hz = ctx.createLinearGradient(0, (bd.HZ - 130) * z, 0, bd.HZ * z), hc = this.kind === 'bunker' ? '150,78,54' : '244,150,92';
+      hz.addColorStop(0, `rgba(${hc},0)`); hz.addColorStop(1, `rgba(${hc},${[0.34, 0.3, 0.16][id]})`);
+      ctx.fillStyle = hz; ctx.fillRect(0, (bd.HZ - 130) * z, w, 130 * z);
+    });
+    this.strip(ctx, bd.ground, 700, MG_H - bd.HZ, this.cam + (run ? this.t * 620 : 0), bd.HZ, z, w);
     const sx = (Math.random() - 0.5) * this.shake * z, sy = (Math.random() - 0.5) * this.shake * z;
-    // parallax skyline: the convoy races past it
-    const speed = this.kind === 'convoy' ? this.t * 160 : 0;
-    const fx = ((this.cam * 0.25 + speed * 0.3) * z) % (2600 * z);
-    for (let k = -1; k < 3; k++) {
-      ctx.globalAlpha = 0.9;
-      ctx.drawImage(this.far, k * 2600 * z - fx, (this.road - 300 - 40) * z, 2600 * z, 300 * z);
-    }
-    ctx.globalAlpha = 1;
-    // haze
-    const hz = ctx.createLinearGradient(0, (this.road - 160) * z, 0, this.road * z);
-    hz.addColorStop(0, 'rgba(230,140,80,0)'); hz.addColorStop(1, 'rgba(230,140,80,0.35)');
-    ctx.fillStyle = hz; ctx.fillRect(0, (this.road - 160) * z, w, 160 * z);
-
     ctx.translate(sx - this.cam * z, sy);
     ctx.scale(z, z);
     if (this.kind === 'convoy') this.drawConvoy(ctx, time); else this.drawBunker(ctx, time);
     // pickups
     for (const q of this.pick) {
       if (q.got) continue;
-      const yy = q.y + Math.sin(time * 4 + q.x) * 2;
-      const gr = ctx.createLinearGradient(q.x - 9, 0, q.x + 9, 0);
-      gr.addColorStop(0, '#3a2a20'); gr.addColorStop(0.45, '#b4552a'); gr.addColorStop(1, '#2a1c16');
-      ctx.fillStyle = gr; ctx.fillRect(q.x - 9, yy - 12, 18, 26);
-      ctx.fillStyle = 'rgba(255,200,140,0.6)'; ctx.fillRect(q.x - 9, yy - 6, 18, 1.5); ctx.fillRect(q.x - 9, yy + 6, 18, 1.5);
+      const near = clamp(1 - Math.abs(q.x - p.x) / 220, 0, 1);
+      this.glow(ctx, q.x, q.y + 4, 30, '255,150,70', 0.12 + 0.12 * near + 0.05 * Math.sin(time * 4 + q.x));
+      Art.draw(ctx, 'drum', q.x, q.y + 16);
     }
-    // enemies
     for (const e of this.enemies) this.drawGuard(ctx, e, time);
     // player
     if (p.dead <= 0 && (p.inv <= 0 || Math.floor(time * 14) % 2)) {
@@ -313,146 +383,121 @@ const Mini = {
       if (!Sprites.draw(ctx, 'unit', 'trooper', this.opt.fac, dir, fr, 0, 0, 1.85)) { ctx.fillStyle = FACTIONS[this.opt.fac].ui; ctx.fillRect(-8, -54, 16, 54); }
       ctx.restore();
       // a marker so you never lose yourself
-      ctx.fillStyle = FACTIONS[this.opt.fac].ui;
-      ctx.beginPath(); ctx.moveTo(p.x - 5, p.y - (p.duck ? 44 : 62)); ctx.lineTo(p.x + 5, p.y - (p.duck ? 44 : 62)); ctx.lineTo(p.x, p.y - (p.duck ? 38 : 56)); ctx.fill();
+      const my = p.y - (p.duck ? 46 : 66) + Math.sin(time * 4) * 1.2;
+      ctx.beginPath(); ctx.moveTo(p.x - 6, my); ctx.lineTo(p.x, my + 3); ctx.lineTo(p.x + 6, my); ctx.lineTo(p.x, my + 8); ctx.closePath();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(16,8,4,0.7)'; ctx.stroke(); ctx.fillStyle = FACTIONS[this.opt.fac].ui; ctx.fill();
     }
-    // bullets: tracer streaks
+    // the beam reaches over the road, so it passes in front of everyone
+    for (const q of this.hazards) if (q.warn <= 0) { Art.draw(ctx, 'gantryBeam', q.x, GANTRY_LOW); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const s of [-15, 15]) this.glow(ctx, q.x + s, GANTRY_LOW - 42, 26, '255,90,40', 0.5 + 0.3 * Math.sin(time * 18)); ctx.restore(); }
+    // bullets: tracers with a hot core
     ctx.lineCap = 'round';
     for (const b of this.bullets) {
-      ctx.strokeStyle = b.mine ? 'rgba(255,236,190,0.95)' : 'rgba(255,120,70,0.95)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.022, b.y); ctx.stroke();
+      const x2 = b.x - b.vx * 0.026, q = ctx.createLinearGradient(b.x, 0, x2, 0), c = b.mine ? '255,214,140' : '255,96,56';
+      q.addColorStop(0, `rgba(${c},0.95)`); q.addColorStop(1, `rgba(${c},0)`); ctx.strokeStyle = q; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(x2, b.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,250,236,0.95)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.008, b.y); ctx.stroke();
     }
     for (const f of this.fx) this.drawFx(ctx, f);
     ctx.restore();
     if (this.flash > 0) { ctx.fillStyle = `rgba(255,220,180,${this.flash * 0.6})`; ctx.fillRect(0, 0, w, h); }
-    // vignette
-    const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.4, w / 2, h / 2, h * 1.05);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bd.vig, 0, 0, w, h);
     this.hud(ctx, w, h, time);
   },
+  // a bouncing pointer with a word on it: this is where you have to go
+  pointer(g, x, y, txt, time) {
+    const b = Math.abs(Math.sin(time * 3)) * 5;
+    g.font = `700 17px ${FONT_HD}`; g.textAlign = 'center';
+    const tw = g.measureText(txt).width + 18;
+    g.fillStyle = '#ff7a2e'; g.beginPath(); g.moveTo(x - tw / 2, y - 36 - b); g.lineTo(x + tw / 2, y - 36 - b); g.lineTo(x + tw / 2, y - 13 - b); g.lineTo(x + 7, y - 13 - b); g.lineTo(x, y - 4 - b); g.lineTo(x - 7, y - 13 - b); g.lineTo(x - tw / 2, y - 13 - b); g.closePath(); g.fill();
+    g.fillStyle = '#1a0d05'; g.fillText(txt, x, y - 18.5 - b); g.textAlign = 'left';
+  },
   drawConvoy(g, time) {
-    const R = this.road, L = this.cam - 200, Rr = this.cam + 2400;
-    // asphalt with racing lane marks
-    const rg = g.createLinearGradient(0, R, 0, MG_H + 40);
-    rg.addColorStop(0, '#3a2c26'); rg.addColorStop(1, '#16100e');
-    g.fillStyle = rg; g.fillRect(L, R, Rr - L, 200);
-    g.fillStyle = 'rgba(240,200,140,0.5)';
-    const off = (this.t * 900) % 120;
-    for (let x = Math.floor(L / 120) * 120 - off; x < Rr; x += 120) g.fillRect(x, R + 36, 54, 3);
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(L, R, Rr - L, 6);
+    const R = this.road, L = this.cam - 40, W = this.bd.w / this.bd.z + 80, dist2 = this.t * 900;
+    // roadside posts racing past, stretched by speed
+    const po = dist2 % 260;
+    for (let x = Math.floor(L / 260) * 260 - po + 260; x < L + W + 260; x += 260) { const q = g.createLinearGradient(x - 11, 0, x + 11, 0); q.addColorStop(0, 'rgba(24,14,12,0)'); q.addColorStop(0.5, 'rgba(24,14,12,0.55)'); q.addColorStop(1, 'rgba(24,14,12,0)'); g.fillStyle = q; g.fillRect(x - 11, R - 40, 22, 36); }
+    g.fillStyle = 'rgba(30,18,15,0.75)'; g.fillRect(L, R - 40, W, 6); g.fillStyle = 'rgba(255,176,120,0.28)'; g.fillRect(L, R - 40, W, 1.2);
+    for (const q of this.hazards) if (q.warn <= 0) Art.draw(g, 'gantryMast', q.x, R - 2);
+    // the road
+    const o = ((dist2 % 960) + 960) % 960;
+    for (let x = Math.floor((L + o) / 960) * 960 - o; x < L + W; x += 960) g.drawImage(this.bd.road, x, R - 8, 961, MG_H - R + 8);
+    g.fillStyle = 'rgba(255,190,130,0.22)'; g.fillRect(L, R - 8, W, 1);
+    const off = dist2 % 150;
+    for (let x = Math.floor(L / 150) * 150 - off; x < L + W; x += 150) { const q = g.createLinearGradient(x, 0, x + 92, 0); q.addColorStop(0, 'rgba(236,206,160,0)'); q.addColorStop(0.25, 'rgba(236,206,160,0.55)'); q.addColorStop(0.75, 'rgba(236,206,160,0.55)'); q.addColorStop(1, 'rgba(236,206,160,0)'); g.fillStyle = q; g.fillRect(x, R + 44, 92, 3.4); }
     // trailers
-    for (const c of this.cars) {
-      const top = c.top + this.carBob(c), x = c.x, w = c.w, body = R - 26 - top;
-      // shadow
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + w / 2, R + 4, w / 2 + 10, 7, 0, 0, TAU); g.fill();
+    this.cars.forEach((c, i) => {
+      if (c.x > L + W + 60 || c.x + c.w + 120 < L) return;
+      const bob = this.carBob(c), x = c.x, meta = Art.props[c.kind], next = this.cars[i + 1];
+      g.fillStyle = 'rgba(6,3,3,0.55)'; g.beginPath(); g.ellipse(x + c.w / 2 + 8, R + 3, c.w / 2 + 22, 9, 0, 0, TAU); g.fill();
+      if (next) { g.fillStyle = '#1d1613'; g.fillRect(x + c.w + 30, R - 29 + bob, next.x - x - c.w - 28, 5); }
+      Art.draw(g, c.kind, x, R + bob);
+      if (!meta) return;
+      const wp = Art.props.wheel;
+      for (const ax of meta.axles) {
+        g.save(); g.translate(x + ax, R - 15); g.rotate(time * 21); g.drawImage(wp.img, wp.x0, -wp.y1, wp.w, wp.h); g.restore();
+        g.fillStyle = 'rgba(10,5,4,0.4)'; g.beginPath(); g.arc(x + ax, R - 15, 16.4, Math.PI * 1.02, Math.PI * 1.98); g.fill();   // the body shades the upper half
+        // dust thrown up behind the tyre
+        for (let k = 0; k < 3; k++) { const t = (time * 1.9 + k / 3 + ax * 0.013) % 1; const r = 7 + t * 20, dx = x + ax - 12 - t * 62, dy = R - 2 - t * 13, q = g.createRadialGradient(dx, dy, 0, dx, dy, r); q.addColorStop(0, `rgba(190,130,92,${0.3 * (1 - t)})`); q.addColorStop(1, 'rgba(190,130,92,0)'); g.fillStyle = q; g.fillRect(dx - r, dy - r, r * 2, r * 2); }
+      }
       if (c.cab) {
-        const cg = g.createLinearGradient(0, top, 0, R);
-        cg.addColorStop(0, '#5a4034'); cg.addColorStop(1, '#241814');
-        g.fillStyle = cg; g.fillRect(x, top, w - 70, body + 6);
-        g.fillStyle = '#3a2a24'; g.beginPath(); g.moveTo(x + w - 70, top + 40); g.lineTo(x + w - 10, top + 60); g.lineTo(x + w, R - 26); g.lineTo(x + w - 70, R - 26); g.fill();
-        g.fillStyle = 'rgba(255,170,90,0.6)'; g.fillRect(x + w - 60, top + 50, 36, 20);
-        g.fillStyle = '#ffcf6a'; g.fillRect(x + w - 6, R - 46, 6, 8);
-        // exhaust stacks
-        g.fillStyle = '#1c1412'; g.fillRect(x + w - 96, top - 50, 8, 50);
-        for (let k = 0; k < 4; k++) { const tt = (time * 1.6 + k / 4) % 1; g.fillStyle = `rgba(40,30,30,${0.4 * (1 - tt)})`; g.beginPath(); g.arc(x + w - 92 - tt * 120, top - 54 - tt * 30, 6 + tt * 18, 0, TAU); g.fill(); }
-        g.strokeStyle = 'rgba(255,122,46,0.9)'; g.lineWidth = 2; g.setLineDash([6, 5]);
-        g.strokeRect(x - 4, top - 4, w - 62, body + 14); g.setLineDash([]);
-      } else {
-        // oil tank on a flatbed
-        const tg = g.createLinearGradient(0, top, 0, R - 26);
-        tg.addColorStop(0, '#6b5a50'); tg.addColorStop(0.18, '#9c8574'); tg.addColorStop(0.5, '#3c302a'); tg.addColorStop(1, '#1c1412');
-        g.fillStyle = tg;
-        const rr = body / 2;
-        g.beginPath(); g.moveTo(x + rr, top); g.lineTo(x + w - rr, top); g.arc(x + w - rr, top + rr, rr, -Math.PI / 2, Math.PI / 2); g.lineTo(x + rr, top + body); g.arc(x + rr, top + rr, rr, Math.PI / 2, Math.PI * 1.5); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1.5;
-        for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + (w * k) / 4, top + 2); g.lineTo(x + (w * k) / 4, top + body - 2); g.stroke(); }
-        g.fillStyle = 'rgba(255,220,170,0.18)'; g.fillRect(x + rr, top + 4, w - 2 * rr, 3);
-        g.fillStyle = 'rgba(255,122,46,0.75)'; g.font = '700 13px Inter, system-ui, sans-serif'; g.fillText('CRUDE', x + w / 2 - 22, top + body / 2 + 5);
-        g.fillStyle = '#1a1210'; g.fillRect(x, R - 30, w, 8);
+        for (let k = 0; k < 9; k++) { const t = (time * 1.1 + k / 9) % 1, r = 5 + t * 24; const q = g.createRadialGradient(x + 158 - t * 190, R - 184 - t * 26, 0, x + 158 - t * 190, R - 184 - t * 26, r); q.addColorStop(0, `rgba(34,24,24,${0.5 * (1 - t)})`); q.addColorStop(1, 'rgba(34,24,24,0)'); g.fillStyle = q; g.fillRect(x + 158 - t * 190 - r, R - 184 - t * 26 - r, r * 2, r * 2); }
+        g.save(); g.globalCompositeOperation = 'lighter'; this.glow(g, x + 316, R - 66, 70, '255,200,130', 0.6);
+        const q = g.createLinearGradient(x + 316, 0, x + 640, 0); q.addColorStop(0, 'rgba(255,206,140,0.34)'); q.addColorStop(1, 'rgba(255,206,140,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x + 316, R - 72); g.lineTo(x + 640, R - 116); g.lineTo(x + 640, R + 34); g.lineTo(x + 316, R - 60); g.fill(); g.restore();
+        if (!this.done) this.pointer(g, x + 78, c.top - 22, 'GET ON THE CAB', time);
       }
-      // wheels
-      g.fillStyle = '#0e0a09';
-      const nw = Math.max(2, Math.floor(w / 80));
-      for (let k = 0; k < nw; k++) {
-        const wx = x + 30 + (k * (w - 60)) / Math.max(1, nw - 1);
-        g.beginPath(); g.arc(wx, R - 14, 15, 0, TAU); g.fill();
-        g.strokeStyle = 'rgba(160,140,120,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(wx, R - 14, 7, time * 14, time * 14 + 4); g.stroke();
-      }
-    }
-    // gantries: warning chevrons ahead, then the beam sweeps in
-    for (const hz of this.hazards) {
-      if (hz.warn > 0) continue;   // announced in the HUD
-      // a beam hung on a chain from above the screen
-      g.fillStyle = '#2a201c'; g.fillRect(hz.x - 3, 0, 6, GANTRY_LOW - 30);
-      g.fillStyle = '#4a3a30'; g.fillRect(hz.x - 60, GANTRY_LOW - 30, 120, 30);
-      g.fillStyle = 'rgba(255,190,60,0.9)';
-      for (let k = 0; k < 5; k++) g.fillRect(hz.x - 56 + k * 24, GANTRY_LOW - 8, 12, 6);
-    }
+    });
   },
   drawBunker(g, time) {
+    const R = this.road, d = this.door, L = this.cam - 60, W = this.bd.w / this.bd.z + 120;
+    // scattered rock behind the walkway keeps the ground from being a bare strip
+    for (let i = 0; i < 26; i++) { const x = i * 113 - 60 + (i * 47) % 60; if (x > L && x < L + W && x < d.x - 60) Art.draw(g, 'rock' + i % 6, x, R - 14 - (i * 7) % 12, 0.16 + (i * 13 % 10) / 32, i % 2); }
+    const lamp = (x, y, r, a) => { g.save(); g.globalCompositeOperation = 'lighter'; this.glow(g, x, y, 24, '255,196,110', 0.75); const q = g.createRadialGradient(x, R, 0, x, R, r); q.addColorStop(0, `rgba(255,176,96,${a})`); q.addColorStop(1, 'rgba(255,176,96,0)'); g.fillStyle = q; g.save(); g.translate(0, R); g.scale(1, 0.2); g.translate(0, -R); g.fillRect(x - r, R - r, r * 2, r * 2); g.restore(); g.restore(); };
     for (const s of this.solids) {
-      if (s.kind === 'floor') {
-        const fg = g.createLinearGradient(0, s.y, 0, s.y + 120);
-        fg.addColorStop(0, '#7a5a40'); fg.addColorStop(0.08, '#4c3628'); fg.addColorStop(1, '#1c120e');
-        g.fillStyle = fg; g.fillRect(this.cam - 200, s.y, 2400, s.h);
-        continue;
-      }
+      if (s.kind === 'floor' || s.x > L + W + 60 || s.x + s.w + 160 < L) continue;
       if (s.kind === 'core') {
-        const cg = g.createLinearGradient(0, s.y, 0, s.y + s.h);
-        cg.addColorStop(0, '#5c5450'); cg.addColorStop(1, '#262020');
-        g.fillStyle = cg; g.fillRect(s.x, s.y, s.w, s.h);
-        g.fillStyle = 'rgba(255,255,255,0.08)'; for (let y = s.y + 30; y < s.y + s.h; y += 34) g.fillRect(s.x, y, s.w, 1.5);
-        // blast door
-        const d = this.door, pulse = 0.5 + 0.5 * Math.sin(time * 4);
-        g.fillStyle = '#1a1414'; g.fillRect(d.x + 18, d.y - 120, 70, 120);
-        g.strokeStyle = `rgba(255,122,46,${0.5 + pulse * 0.5})`; g.lineWidth = 3; g.strokeRect(d.x + 18, d.y - 120, 70, 120);
-        g.fillStyle = 'rgba(255,190,60,0.8)'; for (let k = 0; k < 4; k++) g.fillRect(d.x + 22 + k * 17, d.y - 10, 9, 6);
-        // antenna and warning light
-        g.fillStyle = '#2a2222'; g.fillRect(s.x + 260, s.y - 80, 6, 80);
-        g.fillStyle = `rgba(255,60,40,${pulse})`; g.beginPath(); g.arc(s.x + 263, s.y - 84, 5, 0, TAU); g.fill();
+        // the wall goes on past the baked front
+        g.fillStyle = '#2f2825'; g.fillRect(s.x + 460, s.y + 6, 700, s.h - 6);
+        Art.draw(g, 'core', s.x, s.y + s.h);
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (const q of [-6, 76]) this.glow(g, s.x + q, R - 142, 46, '255,80,40', 0.3 + pulse * 0.5);
+        for (const q of [172, 284, 396]) this.glow(g, s.x + q, R - 145, 60, '255,150,70', 0.22);
+        this.glow(g, s.x + 262, s.y - 122, 18, '255,60,40', pulse * 0.9);
+        g.restore();
+        if (!this.done && this.plant <= 0) this.pointer(g, s.x + 35, R - 152, Math.abs(this.p.x - d.x + 10) < 40 ? 'HOLD E' : 'BLAST DOOR', time);
         continue;
       }
-      const bg = g.createLinearGradient(0, s.y, 0, s.y + s.h);
-      bg.addColorStop(0, s.kind === 'deck' ? '#7a6a5a' : '#8a7660'); bg.addColorStop(0.12, '#544638'); bg.addColorStop(1, '#2a2018');
-      g.fillStyle = bg; g.fillRect(s.x, s.y, s.w, s.h);
-      g.fillStyle = 'rgba(255,230,190,0.25)'; g.fillRect(s.x, s.y, s.w, 2);
-      if (s.kind === 'block') { g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = s.x + 20; x < s.x + s.w; x += 40) g.fillRect(x, s.y + 8, 1.5, s.h - 8); }
-    }
-    // sandbags in front of MG nests
-    for (const e of this.enemies) {
-      if (e.kind !== 'mg') continue;
-      g.fillStyle = '#6a5440';
-      for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(e.x - 26 + k * 0 + (e.face < 0 ? -10 : 10) * 0, e.y - 6 - k * 9, 18, 6, 0, 0, TAU); g.fill(); }
+      Art.draw(g, s.kind, s.x, s.kind.startsWith('deck') ? s.y : s.y + s.h);
+      if (s.kind.startsWith('deck')) lamp(s.x + s.w / 2, s.y + 26, 130, 0.36);
     }
     // checkpoint flags
     for (const c of this.checkpoints.slice(1)) {
-      const on = this.spawn.x >= c;
-      g.fillStyle = '#2a2222'; g.fillRect(c, this.road - 70, 3, 70);
-      g.fillStyle = on ? FACTIONS[this.opt.fac].ui : 'rgba(200,190,180,0.5)';
-      g.beginPath(); g.moveTo(c + 3, this.road - 70); g.lineTo(c + 30, this.road - 62 + Math.sin(time * 5) * 2); g.lineTo(c + 3, this.road - 54); g.fill();
+      const on = this.spawn.x >= c, col = on ? FACTIONS[this.opt.fac].ui : '#8d8178', f = (k) => Math.sin(time * 5 + k) * (on ? 2.4 : 1);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(c + 5, R + 2, 13, 3, 0, 0, TAU); g.fill();
+      const q = g.createLinearGradient(c - 1.6, 0, c + 1.6, 0); q.addColorStop(0, '#a99c8e'); q.addColorStop(1, '#3a302a'); g.fillStyle = q; g.fillRect(c - 1.6, R - 88, 3.2, 88);
+      const cl = g.createLinearGradient(c, 0, c + 44, 0); cl.addColorStop(0, col); cl.addColorStop(0.5, rgba(col, 0.78)); cl.addColorStop(1, col);
+      g.fillStyle = cl; g.beginPath(); g.moveTo(c + 1.6, R - 86); g.bezierCurveTo(c + 16, R - 90 + f(0), c + 28, R - 81 + f(1), c + 44, R - 85 + f(2)); g.lineTo(c + 37, R - 74 + f(2)); g.lineTo(c + 44, R - 62 + f(2)); g.bezierCurveTo(c + 28, R - 58 + f(1), c + 16, R - 66 + f(0), c + 1.6, R - 62); g.fill();
     }
   },
   drawGuard(g, e, time) {
-    if (!e.alive && e.dead > 3) return;
-    const dir = e.face > 0 ? 14 : 6;
-    g.save(); g.translate(e.x, e.y + this.carBob(e.car));
-    if (!e.alive) { g.globalAlpha = clamp(1 - e.dead / 3, 0, 1); g.filter = 'brightness(0.4)'; g.scale(1, 0.4); }
-    else if (e.hit > 0) g.filter = 'brightness(2.4)';
-    const role = e.kind === 'mg' ? 'trooper' : 'trooper';
-    if (!Sprites.draw(g, 'unit', role, this.opt.foe, dir, 0, 0, 0, e.kind === 'mg' ? 1.95 : 1.85)) { g.fillStyle = '#c44'; g.fillRect(-8, -54, 16, 54); }
-    g.restore();
-    if (e.alive && e.kind === 'mg') {
-      // nest HP pips
-      for (let k = 0; k < 5; k++) { g.fillStyle = k < e.hp ? '#ff5a40' : 'rgba(255,255,255,0.15)'; g.fillRect(e.x - 15 + k * 6.5, e.y - 68, 5, 3); }
+    const dir = e.face > 0 ? 14 : 6, y = e.y + this.carBob(e.car);
+    if (e.alive || e.dead <= 3) {
+      g.save(); g.translate(e.x, y);
+      if (!e.alive) { g.globalAlpha = clamp(1 - e.dead / 3, 0, 1); g.filter = 'brightness(0.4)'; g.scale(1, 0.4); }
+      else if (e.hit > 0) g.filter = 'brightness(2.4)';
+      if (!Sprites.draw(g, 'unit', 'trooper', this.opt.foe, dir, 0, 0, 0, 1.85)) { g.fillStyle = '#c44'; g.fillRect(-8, -54, 16, 54); }
+      g.restore();
     }
+    if (e.kind !== 'mg') return;
+    Art.draw(g, 'nest', e.x + e.face * 6, y + 3, 1, e.face > 0);     // stays behind when the gunner is gone
+    if (e.alive) for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(16,8,5,0.8)'; g.fillRect(e.x - 21 + k * 8.6, y - 71, 8, 5); g.fillStyle = k < e.hp ? '#ff6a48' : 'rgba(255,255,255,0.16)'; g.fillRect(e.x - 20 + k * 8.6, y - 70, 6, 3); }
   },
   drawFx(g, f) {
     if (f.t < 0) return;
     const k = f.t / f.life;
-    if (f.kind === 'flash') { g.fillStyle = `rgba(255,220,150,${1 - k})`; g.beginPath(); g.arc(f.x, f.y, 7, 0, TAU); g.fill(); }
+    if (f.kind === 'flash') { g.save(); g.globalCompositeOperation = 'lighter'; this.glow(g, f.x, f.y, 34, '255,190,110', 0.9 * (1 - k)); g.restore(); g.fillStyle = `rgba(255,244,214,${1 - k})`; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, r = i % 2 ? 3 : 9; g.lineTo(f.x + Math.cos(a) * r * 1.3, f.y + Math.sin(a) * r * 0.7); } g.fill(); }
     else if (f.kind === 'spark') { g.fillStyle = `rgba(255,200,120,${1 - k})`; g.fillRect(f.x - 2, f.y - 2, 4, 4); }
-    else if (f.kind === 'text' && f.txt) { g.fillStyle = `rgba(255,207,106,${1 - k})`; g.font = '700 15px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(f.txt, f.x, f.y - k * 30); g.textAlign = 'left'; }
+    else if (f.kind === 'text' && f.txt) { g.fillStyle = `rgba(255,207,106,${1 - k})`; g.font = `700 19px ${FONT_HD}`; g.textAlign = 'center'; g.fillText(f.txt, f.x, f.y - k * 30); g.textAlign = 'left'; }
     else if (f.kind === 'boom') {
       const r = 20 + k * 90, gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
       gr.addColorStop(0, `rgba(255,240,200,${1 - k})`); gr.addColorStop(0.4, `rgba(255,130,50,${0.8 * (1 - k)})`); gr.addColorStop(1, 'rgba(60,30,20,0)');
@@ -462,61 +507,63 @@ const Mini = {
   hud(ctx, w, h, time) {
     ctx.save();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const cw = w / DPR, ch = h / DPR, F = FACTIONS[this.opt.fac];
-    // top strip
-    ctx.fillStyle = 'rgba(12,9,8,0.78)'; ctx.fillRect(0, 0, cw, 52);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, 52, cw, 1);
-    ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.fillStyle = 'rgba(232,220,206,0.55)';
-    ctx.fillText(this.kind === 'convoy' ? 'CONVOY RAID' : 'BUNKER ASSAULT', 22, 21);
-    ctx.font = '700 17px Inter, system-ui, sans-serif'; ctx.fillStyle = '#efe4d6';
-    ctx.fillText(this.opt.title || '', 22, 41);
-    // progress
-    const prog = this.kind === 'convoy' ? clamp(this.p.x / (this.goal.x + 40), 0, 1) : clamp(this.p.x / this.door.x, 0, 1);
-    const bx = cw / 2 - 160;
-    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(bx, 24, 320, 4);
-    ctx.fillStyle = F.ui; ctx.fillRect(bx, 24, 320 * prog, 4);
-    ctx.fillStyle = '#ff7a2e'; ctx.fillRect(bx + 318, 20, 2, 12);
-    // right: lives, oil, time
-    ctx.font = '500 13px "JetBrains Mono", ui-monospace, monospace'; ctx.textAlign = 'right';
+    const cw = w / DPR, ch = h / DPR, F = FACTIONS[this.opt.fac], INK = '#f4ebe0', DIM = 'rgba(244,235,224,0.62)';
+    const text = (t, x, y, size, col, align = 'left', weight = 600, font = FONT_HD) => { ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.fillText(t, x, y); };
+    const plate = (x, y, w2, h2, c = 10) => { ctx.fillStyle = 'rgba(19,15,13,0.86)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w2, y); ctx.lineTo(x + w2, y + h2 - c); ctx.lineTo(x + w2 - c, y + h2); ctx.lineTo(x, y + h2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,240,220,0.13)'; ctx.lineWidth = 1; ctx.stroke(); };
+    // left: what and where
+    ctx.font = `700 22px ${FONT_HD}`; const nameW = Math.max(150, ctx.measureText(this.opt.title || '').width + 30);
+    plate(20, 14, nameW, 56); text(this.kind === 'convoy' ? 'Convoy raid' : 'Bunker assault', 34, 34, 15, DIM, 'left', 500); text(this.opt.title || '', 34, 58, 22, INK, 'left', 700);
+    // centre: the way still to go, with every trailer / checkpoint marked
+    const bw = Math.min(420, cw * 0.32), bx = cw / 2 - bw / 2, end = this.kind === 'convoy' ? this.goal.x + 40 : this.door.x, prog = clamp(this.p.x / end, 0, 1);
+    plate(bx - 16, 14, bw + 32, 56);
+    text(this.kind === 'convoy' ? 'To the cab' : 'To the blast door', bx, 34, 15, DIM, 'left', 500);
+    ctx.fillStyle = 'rgba(255,240,220,0.14)'; ctx.fillRect(bx, 49, bw, 6);
+    ctx.fillStyle = F.ui; ctx.fillRect(bx, 49, bw * prog, 6);
+    for (const x of this.kind === 'convoy' ? this.cars.slice(1).map((c) => c.x) : this.checkpoints.slice(1)) { ctx.fillStyle = 'rgba(19,15,13,0.95)'; ctx.fillRect(bx + bw * clamp(x / end, 0, 1) - 1, 49, 2, 6); }
+    ctx.fillStyle = '#fff4e2'; ctx.fillRect(bx + bw * prog - 1.5, 46, 3, 12);
     const left = Math.max(0, Math.ceil(this.limit - this.t));
-    ctx.fillStyle = left < 15 && Math.floor(time * 2) % 2 ? '#ff5a40' : '#efe4d6';
-    ctx.fillText(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, cw - 22, 33);
-    ctx.fillStyle = '#ffcf6a'; ctx.fillText(`+${this.oil} oil`, cw - 90, 33);
-    ctx.fillStyle = '#efe4d6'; ctx.fillText(`${'■'.repeat(Math.max(0, this.lives))}${'□'.repeat(Math.max(0, this.opt.lives - this.lives))}`, cw - 180, 33);
-    ctx.textAlign = 'left';
-    // key hints
-    const hints = [['A D', 'run'], ['W', 'jump'], ['S', 'duck'], ['F', 'fire']];
-    if (this.kind === 'bunker') hints.push(['E', 'hold: charge']);
+    text(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, bx + bw, 39, 24, left < 15 && Math.floor(time * 2) % 2 ? '#ff5a40' : INK, 'right');
+    // right: men left and oil taken
+    const lw = this.opt.lives * 24, rw = lw + 128;
+    plate(cw - 20 - rw, 14, rw, 56);
+    for (let i = 0; i < this.opt.lives; i++) { ctx.globalAlpha = i < this.lives ? 1 : 0.2; Sprites.portrait(ctx, 'inf', this.opt.fac, cw - 20 - rw + 12 + i * 24, 22, 22, 40, 0); }
+    ctx.globalAlpha = 1;
+    text(`+${this.oil}`, cw - 36, 47, 28, '#ffcf6a', 'right'); text('oil', cw - 36, 62, 14, DIM, 'right', 500);
+    // keys
+    const hints = [['A D', 'Run'], ['W', 'Jump'], ['S', 'Duck'], ['F', 'Fire']];
+    if (this.kind === 'bunker') hints.push(['E', 'Hold to plant']);
     let x = 22;
-    ctx.font = '600 11px Inter, system-ui, sans-serif';
     for (const [k, t] of hints) {
-      const kw = ctx.measureText(k).width + 12;
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, ch - 34.5, kw, 20);
-      ctx.fillStyle = '#efe4d6'; ctx.fillText(k, x + 6, ch - 20);
-      ctx.fillStyle = 'rgba(232,220,206,0.55)'; ctx.fillText(t, x + kw + 6, ch - 20);
-      x += kw + ctx.measureText(t).width + 22;
+      ctx.font = `600 14px ${FONT_HD}`; const kw = ctx.measureText(k).width + 14;
+      ctx.fillStyle = 'rgba(19,15,13,0.82)'; ctx.fillRect(x, ch - 40, kw, 21); ctx.fillStyle = 'rgba(255,240,220,0.32)'; ctx.fillRect(x, ch - 20, kw, 1.5);
+      text(k, x + kw / 2, ch - 24.5, 14, INK, 'center'); text(t, x + kw + 7, ch - 24.5, 16, 'rgba(244,235,224,0.85)', 'left', 500);
+      x += kw + ctx.measureText(t).width + 24;
     }
-    // charge meter
-    if (this.kind === 'bunker' && this.plant > 0) {
-      ctx.fillStyle = 'rgba(12,9,8,0.8)'; ctx.fillRect(cw / 2 - 110, ch / 2 + 60, 220, 30);
-      ctx.fillStyle = '#ff7a2e'; ctx.fillRect(cw / 2 - 106, ch / 2 + 78, 212 * Math.min(1, this.plant / 1.6), 6);
-      ctx.fillStyle = '#efe4d6'; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.fillText('PLANTING CHARGE', cw / 2 - 106, ch / 2 + 73);
+    // charge meter, right above the runner
+    if (this.kind === 'bunker' && this.plant > 0 && !this.done) {
+      const z = ch / MG_H, px = clamp((this.p.x - this.cam) * z, 130, cw - 130), py = (this.p.y - 104) * z;
+      plate(px - 110, py - 42, 220, 44); text('Planting the charge', px, py - 22, 17, INK, 'center');
+      ctx.fillStyle = 'rgba(255,240,220,0.16)'; ctx.fillRect(px - 96, py - 13, 192, 6); ctx.fillStyle = '#ff7a2e'; ctx.fillRect(px - 96, py - 13, 192 * Math.min(1, this.plant / 1.6), 6);
     }
-    // a gantry is coming up from the right: warn at screen top-centre
-    if (this.kind === 'convoy' && this.p.dead <= 0 && this.hazards.some((h) => h.x > this.p.x - 40 && h.x - this.p.x < 1100) && Math.floor(time * 5) % 2 === 0) {
-      ctx.textAlign = 'center'; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.fillStyle = '#ffbe3c';
-      ctx.fillText('LOW GANTRY AHEAD  -  DUCK  [S]', cw / 2, 76); ctx.textAlign = 'left';
+    // a gantry is coming up from the right: warn below the progress plate
+    if (this.gantryNear()) {
+      const on = Math.floor(time * 6) % 2 === 0;
+      ctx.fillStyle = on ? '#ffbe3c' : '#d8921e'; ctx.fillRect(cw / 2 - 128, 82, 256, 34);
+      ctx.save(); ctx.beginPath(); ctx.rect(cw / 2 - 128, 110, 256, 6); ctx.clip(); ctx.fillStyle = '#1a0f06'; for (let i = -1; i < 24; i++) { ctx.beginPath(); ctx.moveTo(cw / 2 - 128 + i * 12, 116); ctx.lineTo(cw / 2 - 122 + i * 12, 116); ctx.lineTo(cw / 2 - 116 + i * 12, 110); ctx.lineTo(cw / 2 - 122 + i * 12, 110); ctx.fill(); } ctx.restore();
+      text('Low gantry, duck!  S', cw / 2, 104, 21, '#1a0f06', 'center', 700);
     }
     // banner
     if (this.msg) {
-      const a = Math.min(1, this.msg.t * 4, (2.6 - this.msg.t) * 2) * (this.done ? 1 : 1);
-      ctx.globalAlpha = this.done ? 1 : clamp(a, 0, 1); ctx.textAlign = 'center';
-      ctx.font = '800 38px Inter, system-ui, sans-serif'; ctx.fillStyle = '#efe4d6';
-      ctx.fillText(this.msg.a, cw / 2, ch * 0.34);
-      ctx.font = '500 14px Inter, system-ui, sans-serif'; ctx.fillStyle = 'rgba(232,220,206,0.7)';
-      ctx.fillText(this.msg.b, cw / 2, ch * 0.34 + 28);
-      ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+      const a = this.done ? Math.min(1, this.msg.t * 4) : clamp(Math.min(1, this.msg.t * 4, (2.6 - this.msg.t) * 2), 0, 1), y = ch * 0.3, half = Math.min(520, cw * 0.42);
+      ctx.globalAlpha = a;
+      const gr = ctx.createLinearGradient(cw / 2 - half, 0, cw / 2 + half, 0); for (const [q, al] of [[0, 0], [0.28, 0.82], [0.72, 0.82], [1, 0]]) gr.addColorStop(q, `rgba(16,11,9,${al})`);
+      ctx.fillStyle = gr; ctx.fillRect(cw / 2 - half, y - 54, half * 2, 100);
+      text(this.msg.a, cw / 2, y + 4, 56, this.done && this.res && !this.res.ok ? '#ff8a6a' : '#f8efe3', 'center', 700);
+      text(this.msg.b, cw / 2, y + 30, 17, 'rgba(244,235,224,0.85)', 'center', 500, FONT_UI);
+      ctx.globalAlpha = 1;
     }
+    ctx.textAlign = 'left';
     ctx.restore();
-  }
+  },
+  gantryNear() { return this.kind === 'convoy' && !this.done && this.p.dead <= 0 && this.hazards.some((q) => q.x > this.p.x - 40 && q.x - this.p.x < 1100); }
 };

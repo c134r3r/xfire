@@ -54,10 +54,17 @@ hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
   are fought across an oil channel with a single bridge that artillery can
   bring down. Rocks give infantry cover. Retreat with R; after 4 minutes the
   defender holds. Every battle can also be auto-resolved.
-- Graphics reuse the XFire 3D sprite pack; the horizon, ground, light and
-  bloom are rendered at full device resolution. Music: three synthesized
+- **Props**: trailers, gantries, bunker, rocks, pipeline and bridges are 3D
+  models baked with soft area light (`tools/asset-baker/lib/props.js`). Rebake:
+  `node tools/asset-baker/bake-props.mjs --samples 40 [--only tankerA,cab]`
+  (about 7 min for all), then `python3 tools/asset-baker/pack-props.py`. The PNG
+  masters are not in the repo, so a fresh clone needs one full bake before `--only`.
+- Graphics reuse the XFire 3D sprite pack; map and battlefield are lit height
+  fields, and horizon, light and bloom are rendered at full device resolution.
+  Type: Barlow and Barlow Condensed (OFL, `assets/fonts/`). Music: three synthesized
   pieces (menu, map, battle), switchable in the pause menu.
-- Code in `dustline/` (core, audio, campaign, map view, battle, battle view,
+- Regression scripts: `tools/dustline-tests/`. Open chores: `docs/dustline-todo.md`.
+- Code in `dustline/` (core, art kit, audio, campaign, map view, battle, battle view,
   main). The campaign is saved to localStorage after every move and turn.
 
 ## Factions
