@@ -104,12 +104,14 @@ const Camp = {
     };
     for (const side of ['survivors', 'evolved']) {
       const cap = this.capital(side);
-      // the nearest field and the nearest town start in friendly hands
-      const near = MapGeo.adj[cap].slice().sort((a, b) => RVALUE[RDEF[b].type] - RVALUE[RDEF[a].type]);
-      s.regions[near[0]].owner = side;
-      s.regions[near[1]].owner = side;
+      // one neighbouring field and one neighbouring town start in friendly
+      // hands, so both sides earn the same. The Hive borders two fields: it gets
+      // the northern one, the mirror image of the Survivors.
+      const next = (type) => MapGeo.adj[cap].filter((r) => RDEF[r].type === type && !s.regions[r].owner).sort((a, b) => RDEF[a].y - RDEF[b].y)[0];
+      const field = next('field'), town = next('town');
+      for (const r of [field, town]) if (r !== undefined) s.regions[r].owner = side;
       this.addArmy(side, cap, 6, 2, 1);
-      this.addArmy(side, near[0], 4, 1, 0);
+      this.addArmy(side, field ?? town, 4, 1, 0);
     }
     this.log(`${FACTIONS[player].capital} stands. Take the oil fields and keep the pipelines open.`);
     this.save();
