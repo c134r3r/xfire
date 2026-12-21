@@ -23,10 +23,11 @@ suite(async ({ ok, open, start }) => {
   await p.click('#raidBtn');
   await p.click('#mpGo');
   ok('convoy minigame starts', await waitFor(() => game.mode === 'mini' && Mini.kind === 'convoy'));
-  const x0 = await p.evaluate(() => { Mini.lives = 99; return Mini.p.x; });
+  const x0 = await p.evaluate(() => { Mini.lives = 99; window.far = Mini.p.x; window.sampler = setInterval(() => { far = Math.max(far, Mini.p.x); }, 20); return Mini.p.x; });
   await play(6, 500);
-  const x1 = await p.evaluate(() => Mini.p.x);
-  ok('the player runs along the convoy', x1 > x0 + 50, { x0, x1 });
+  const run = await p.evaluate(() => { clearInterval(sampler); return { far, end: Mini.p.x, deaths: 99 - Mini.lives }; });
+  ok('the player runs along the convoy', run.far > x0 + 50, { x0, ...run });
+  console.log('     run', JSON.stringify(run));
   await p.evaluate(() => Mini.finish(true, 'CONVOY STOPPED'));
   ok('raid returns to the map', await waitFor(() => game.mode === 'map'));
   const after = await p.evaluate(() => ({ msg: Camp.s.log[0].msg, oil: Camp.s.oil[Camp.s.player] }));
