@@ -52,9 +52,9 @@ function makeNoise(rng) {
 }
 
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('dustline.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('dustline.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
-  del(k) { try { localStorage.removeItem('dustline.' + k); } catch (e) { /* private mode */ } }
+  get(k, d) { try { const v = localStorage.getItem('dustline.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('dustline.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  del(k) { try { localStorage.removeItem('dustline.' + k); } catch { /* private mode */ } }
 };
 
 // ---------- factions ----------
