@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#120c0a">
+<title>DUSTLINE - War for the Pipelines</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><path d='M14 70 L40 40 L58 56 L86 26' stroke='%23ff7a2e' stroke-width='10' fill='none' stroke-linecap='round'/></svg>">
+<!--
+  DUSTLINE - War for the Pipelines. A turn-based campaign over the
+  wasteland's oil regions with real-time field battles, set in the XFire
+  world: Survivors against Evolved, Series 9 drones as a third force.
+  Plain scripts in dustline/, no build step; works from file:// too.
+  Built for laptop/desktop (mouse + keyboard).
+-->
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --accent: #ff7a2e; --accent-2: #ffb36b; --ink: #0d0a09; --surface: rgba(16, 12, 11, 0.78); --surface-2: rgba(255, 255, 255, 0.035);
+  --hair: rgba(255, 255, 255, 0.09); --hair-2: rgba(255, 255, 255, 0.16);
+  --text: #f3ebe1; --muted: rgba(243, 235, 225, 0.56); --dim: rgba(243, 235, 225, 0.34);
+  --good: #9be05a; --bad: #ff5a40; --warn: #ffcf6a;
+  --font: "Inter", "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html, body { height: 100%; background: var(--ink); color: var(--text); font-family: var(--font); overflow: hidden; user-select: none; -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "ss01" 1; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+/* ---------- overlays ---------- */
+.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 100; padding: 24px;
+  background: rgba(8, 6, 5, 0.62); backdrop-filter: blur(10px) saturate(1.1); animation: fade 0.35s var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+#menuScreen { justify-content: flex-start; padding: 0 0 0 7vw; backdrop-filter: none;
+  background: linear-gradient(90deg, rgba(8,6,5,0.94) 0%, rgba(8,6,5,0.78) 34%, rgba(8,6,5,0.1) 70%), url('assets/collection/dustline.jpg') center / cover no-repeat, var(--ink); }
+.panel { position: relative; background: var(--surface); border: 1px solid var(--hair); border-radius: 4px; padding: 32px 36px; text-align: left; max-width: 600px; width: 100%;
+  max-height: 94vh; overflow-y: auto; box-shadow: 0 40px 80px -20px rgba(0,0,0,0.7); animation: rise 0.45s var(--ease); }
+.panel::before, .panel::after { content: ''; position: absolute; width: 10px; height: 10px; border: 1px solid var(--accent); pointer-events: none; }
+.panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+#menuScreen .panel { background: transparent; border: 0; box-shadow: none; padding: 0; max-width: 520px; }
+#menuScreen .panel::before, #menuScreen .panel::after { display: none; }
+.eyebrow { font: 600 11px var(--font); letter-spacing: 0.32em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+.eyebrow::before { content: ''; width: 28px; height: 1px; background: var(--accent); }
+.title { font: 800 64px/0.92 var(--font); letter-spacing: 0.02em; color: var(--text); text-transform: uppercase; }
+.title em { font-style: normal; color: var(--accent); }
+.subtitle { color: var(--muted); font-size: 15px; line-height: 1.55; margin: 16px 0 26px; max-width: 46ch; }
+.controls { display: grid; gap: 14px; font-size: 13px; line-height: 1.55; color: var(--muted); padding: 18px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.controls b { color: var(--text); font-weight: 600; display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 2px; }
+.key { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; margin: 0 2px; border: 1px solid var(--hair-2); border-radius: 3px;
+  font: 600 10px var(--mono); color: var(--text); background: var(--surface-2); vertical-align: 1px; }
+.field { margin-top: 22px; }
+.field > span { display: block; font: 600 10px var(--font); letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; margin-bottom: 8px; }
+.choice { display: inline-flex; border: 1px solid var(--hair-2); border-radius: 4px; padding: 3px; gap: 3px; background: rgba(0,0,0,0.25); }
+.choice label { cursor: pointer; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice span { display: block; padding: 9px 16px; border-radius: 2px; font: 600 12px var(--font); letter-spacing: 0.08em; color: var(--muted); transition: background 0.2s var(--ease), color 0.2s; min-width: 120px; }
+.choice span small { display: block; font-weight: 400; letter-spacing: 0; font-size: 11px; color: var(--dim); margin-top: 1px; }
+.choice label:hover span { color: var(--text); }
+.choice input:checked + span { background: rgba(255,255,255,0.08); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.choice .s.evolved input:checked + span { box-shadow: inset 0 -2px 0 #a8e04a; }
+.choice input:focus-visible + span { outline: 1px solid var(--accent); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 3px; cursor: pointer; text-decoration: none;
+  font: 600 12px var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: #1a0d05; background: var(--accent); border: 1px solid var(--accent);
+  transition: background 0.2s var(--ease), color 0.2s, border-color 0.2s, transform 0.2s var(--ease); overflow: hidden; }
+.btn::after { content: '→'; font-family: var(--mono); letter-spacing: 0; transition: transform 0.25s var(--ease); }
+.btn:hover { background: var(--accent-2); border-color: var(--accent-2); }
+.btn:hover::after { transform: translateX(3px); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; }
+.btn:disabled { background: transparent; color: var(--dim); border-color: var(--hair); cursor: default; }
+.btn:disabled::after { content: ''; }
+.btn.secondary { background: transparent; color: var(--text); border-color: var(--hair-2); }
+.btn.secondary::after { content: none; }
+.btn.secondary:hover { border-color: var(--text); background: rgba(255,255,255,0.04); }
+a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spacing: 0; }
+.vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 14px; margin: 22px 0 10px; }
+.vs .side { padding: 14px 16px; border: 1px solid var(--hair); border-radius: 3px; background: var(--surface-2); }
+.vs .side h3 { font: 700 11px var(--font); letter-spacing: 0.2em; margin-bottom: 10px; }
+.vs .side div { font-size: 13px; color: var(--muted); line-height: 1.8; display: flex; gap: 10px; }
+.vs .side div b { font: 500 13px var(--mono); color: var(--text); min-width: 20px; text-align: right; }
+.vs .x { align-self: center; font: 600 11px var(--mono); color: var(--dim); letter-spacing: 0.2em; }
+.odds { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.odds::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 1px; }
+.loading { color: var(--dim); font: 500 11px var(--mono); letter-spacing: 0.14em; margin-top: 16px; }
+.loading:not(:empty)::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border: 1px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--hair); border: 1px solid var(--hair); margin-top: 10px; }
+.stat div { background: rgba(14,11,10,0.92); padding: 14px; font-size: 10px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
+.stat div b { display: block; font: 500 24px var(--mono); color: var(--text); letter-spacing: 0; margin-top: 6px; }
+
+/* ---------- campaign side panel ---------- */
+#side { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 10; display: flex; flex-direction: column;
+  background: rgba(13, 10, 9, 0.9); backdrop-filter: blur(16px); border-left: 1px solid var(--hair); }
+#side > section { padding: 18px 22px; border-bottom: 1px solid var(--hair); }
+#side h1 { font: 800 15px var(--font); letter-spacing: 0.34em; color: var(--text); }
+#side h1 em { font-style: normal; color: var(--accent); }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.lbl { font: 600 10px var(--font); letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
+.big { font: 500 34px/1 var(--mono); color: var(--text); letter-spacing: -0.02em; }
+.big small { font-size: 12px; color: var(--dim); margin-left: 4px; letter-spacing: 0; }
+#income { font: 500 12px var(--mono); }
+.box { }
+#info { font-size: 13px; line-height: 1.6; color: var(--muted); min-height: 118px; }
+#info b { color: var(--text); font-weight: 600; }
+#info .num { font-family: var(--mono); color: var(--text); }
+#info .fac { font-weight: 700; letter-spacing: 0.14em; font-size: 11px; }
+#info .tag { font: 600 9px var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--hair-2); border-radius: 2px; padding: 2px 6px; }
+.recruit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--hair); border: 1px solid var(--hair); border-radius: 3px; overflow: hidden; }
+.rbtn { padding: 12px 8px 11px; border: 0; background: rgba(13,10,9,0.95); color: var(--text); cursor: pointer; font: 600 11px/1.35 var(--font); text-align: left; transition: background 0.15s; }
+.rbtn small { display: block; font: 500 11px var(--mono); color: var(--accent-2); margin-top: 6px; }
+.rbtn:hover:not(:disabled) { background: rgba(255,122,46,0.12); }
+.rbtn:disabled { color: var(--dim); cursor: default; }
+.rbtn:disabled small { color: var(--dim); }
+#endTurn { width: 100%; }
+#log { flex: 1; overflow-y: auto; font-size: 12px; line-height: 1.5; color: var(--muted); padding: 10px 22px; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; }
+#log div { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.04); display: grid; grid-template-columns: 34px 1fr; animation: rise 0.3s var(--ease); }
+#log .good { color: var(--good); } #log .bad { color: var(--bad); } #log .warn { color: var(--warn); }
+#log i { font: 500 10px/1.9 var(--mono); font-style: normal; color: var(--dim); }
+.help { font-size: 11px; color: var(--dim); line-height: 1.9; padding: 12px 22px 16px; border-top: 1px solid var(--hair); }
+#phase { position: fixed; left: calc((100% - 340px) / 2); top: 22px; transform: translateX(-50%); z-index: 9; font: 600 11px var(--font); letter-spacing: 0.3em;
+  padding: 10px 18px 10px 30px; border-radius: 3px; background: rgba(13,10,9,0.82); backdrop-filter: blur(10px); border: 1px solid var(--hair); color: var(--text); pointer-events: none; }
+#phase::before { content: ''; position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255,122,46,0.2); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,122,46,0); } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="side" class="hidden">
+  <section class="row"><h1>DUST<em>LINE</em></h1><span class="lbl" id="turnLbl">TURN 1</span></section>
+  <section>
+    <div class="lbl" style="margin-bottom:10px">Oil reserve</div>
+    <div class="row"><span class="big" id="oil">0</span><span id="income"></span></div>
+  </section>
+  <section><div id="info"></div></section>
+  <section>
+    <div class="lbl" style="margin-bottom:10px" id="recruitLbl">Recruit at the capital</div>
+    <div class="recruit">
+      <button class="rbtn" data-type="inf"></button>
+      <button class="rbtn" data-type="veh"></button>
+      <button class="rbtn" data-type="art"></button>
+    </div>
+    <button class="btn" id="endTurn" style="margin-top:14px">End turn</button>
+  </section>
+  <div id="log"></div>
+  <div class="help"><span class="key">LMB</span> army, then a neighbour region &nbsp;<span class="key">SHIFT</span> send half<br><span class="key">ENTER</span> end turn &nbsp;<span class="key">P</span> menu &nbsp;<span class="key">M</span> mute</div>
+</div>
+<div id="phase" class="hidden"></div>
+
+<div class="overlay" id="menuScreen">
+  <div class="panel">
+    <div class="eyebrow">The XFire Collection</div>
+    <div class="title">Dust<em>line</em></div>
+    <div class="subtitle">The war for the pipelines. Take the oil regions turn by turn - and fight every clash out on the field.</div>
+    <div class="controls">
+      <div><b>Campaign</b>Oil only pays while your own regions link a field to your capital. Cut their lines, guard yours.</div>
+      <div><b>Battle</b>Infantry holds the line, raiders run down guns and riflemen, artillery breaks formations - and bridges.</div>
+      <div><span class="key">1</span><span class="key">2</span><span class="key">3</span> squad <span class="key">WASD</span> steer <span class="key">LMB</span> move / fire <span class="key">SPACE</span> volley <span class="key">R</span> retreat</div>
+    </div>
+    <div class="field"><span>Faction</span><div class="choice" id="facChoice">
+      <label class="s survivors"><input type="radio" name="fac" value="survivors" checked><span>SURVIVORS<small>Fort Hammer, the west</small></span></label>
+      <label class="s evolved"><input type="radio" name="fac" value="evolved"><span>EVOLVED<small>The Hive, the east</small></span></label>
+    </div></div>
+    <div class="field"><span>Difficulty</span><div class="choice" id="diffChoice">
+      <label><input type="radio" name="diff" value="normal" checked><span>NORMAL<small>for a first campaign</small></span></label>
+      <label><input type="radio" name="diff" value="hard"><span>HARD<small>richer, sharper enemy</small></span></label>
+    </div></div>
+    <div class="actions">
+      <button class="btn" id="newBtn" disabled>New campaign</button>
+      <button class="btn secondary hidden" id="contBtn">Continue</button>
+      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+    </div>
+    <div class="loading" id="loadLbl">Loading units</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="battlePrompt">
+  <div class="panel" style="max-width:560px">
+    <div class="eyebrow">Contact</div>
+    <div class="title" style="font-size:34px" id="bpTitle">BATTLE</div>
+    <div class="subtitle" id="bpSub" style="margin-bottom:0"></div>
+    <div class="vs">
+      <div class="side" id="bpL"></div>
+      <div class="x">VS</div>
+      <div class="side" id="bpR"></div>
+    </div>
+    <div class="odds" id="bpOdds"></div>
+    <div class="actions">
+      <button class="btn" id="bpFight">Fight it out</button>
+      <button class="btn secondary" id="bpAuto">Auto-resolve</button>
+      <button class="btn secondary" id="bpCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseScreen">
+  <div class="panel" style="max-width:440px">
+    <div class="eyebrow">Paused</div>
+    <div class="title" style="font-size:40px">Hold fire</div>
+    <div class="subtitle" id="pauseSub">The campaign is saved each turn</div>
+    <div class="actions" style="flex-direction:column;align-items:stretch">
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
+      <button class="btn secondary" id="quitBtn">Quit to menu</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="panel">
+    <div class="eyebrow">Campaign over</div>
+    <div class="title" id="endTitle">VICTORY</div>
+    <div class="subtitle" id="endSub"></div>
+    <div class="stat" id="endStats"></div>
+    <div class="actions">
+      <button class="btn" id="againBtn">New campaign</button>
+      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+    </div>
+  </div>
+</div>
+
+<script src="assets/sprites/survivors.bundle.js?v=20261221a"></script>
+<script src="assets/sprites/evolved.bundle.js?v=20261221a"></script>
+<script src="assets/sprites/series9.bundle.js?v=20261221a"></script>
+<script src="dustline/00-core.js?v=20261221a"></script>
+<script src="dustline/01-audio.js?v=20261221a"></script>
+<script src="dustline/02-campaign.js?v=20261221a"></script>
+<script src="dustline/03-map.js?v=20261221a"></script>
+<script src="dustline/04-battle.js?v=20261221a"></script>
+<script src="dustline/05-battle-view.js?v=20261221a"></script>
+<script src="dustline/06-main.js?v=20261221a"></script>
+</body>
+</html>
