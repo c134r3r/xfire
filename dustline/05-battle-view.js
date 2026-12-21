@@ -4,13 +4,13 @@
 // dynamic light, bloom, grade, HUD
 // ============================================================
 const BattleView = {
-  ground: null, back: null, z: 1, viewW: 1600, viewH: 900, scene: null, bloom: null, grain: null, props: [],
+  ground: null, back: null, z: 1, alpha: 1, viewW: 1600, viewH: 900, scene: null, bloom: null, grain: null, props: [],
 
   prepare(cfg) {
     this.camT = null; this.cardRects = {}; this.mapRect = null; this.miniC = null;   // card hit areas belong to one battle
-    this.buildGround(cfg);
+    if (BattleGL.on) BattleGL.build(cfg); else this.buildGround(cfg);
     this.buildBackdrop(cfg);
-    if (!this.grain) {
+    if (!this.grain && !BattleGL.on) {
       const c = this.grain = mkCanvas(256, 256), g = c.getContext('2d'), img = g.createImageData(256, 256);
       for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 22; }
       g.putImageData(img, 0, 0);
@@ -284,6 +284,7 @@ const BattleView = {
     }
   },
   decal(kind, x, y, r = 30) {
+    if (BattleGL.on) { BattleGL.decal(kind, x, y, r); return; }
     const g = this.ground.getContext('2d');
     if (Battle.river && Math.abs(x - CH_X) < CH_W / 2 + r * 0.9) return;   // oil and bridge keep no marks
     if (kind === 'crater') Art.stamp(g, Art.crater(randi(0, 3)), x, y, r / 40);
@@ -313,6 +314,8 @@ const BattleView = {
     B.cam.x = clamp(B.cam.x, 0, maxX);
     const shx = (Math.random() - 0.5) * B.shake, shy = (Math.random() - 0.5) * B.shake;
 
+    if (BattleGL.on) { BattleGL.frame(this, w, h, time, clamp(time - (this.lastT || time), 0, 0.1), shx, shy); this.lastT = time; if (BattleGL.on) return; }
+    if (!this.ground || !this.grain) this.prepare(B.info);
     if (!this.scene || this.scene.width !== w || this.scene.height !== h) {
       this.scene = mkCanvas(w, h); this.bloom = mkCanvas(Math.ceil(w / 4), Math.ceil(h / 4)); this.light = mkCanvas(Math.ceil(w / 2), Math.ceil(h / 2));
     }
@@ -341,6 +344,98 @@ const BattleView = {
     // the bridge
     if (B.river) this.drawBridge(g, time);
 
+    this.drawField(g, time);
+
+    // shells with smoke trails
+    for (const s of B.shells) {
+      g.strokeStyle = 'rgba(200,190,180,0.25)'; g.lineWidth = 4; g.beginPath();
+      s.trail.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+      g.fillStyle = '#ffe0a0'; g.beginPath(); g.arc(s.x, s.y, 4, 0, TAU); g.fill();
+      // shadow and landing marker
+      const k = s.t / s.dur;
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(lerp(s.x0, s.x1, k), lerp(s.y0, s.y1, k) + 30, 5, 2, 0, 0, TAU); g.fill();
+      if (s.side === 'R' || k > 0.5) {
+        g.strokeStyle = `rgba(255,80,50,${0.25 + 0.5 * k})`; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(s.x1, s.y1, UNIT.art.splash * (1.2 - k * 0.4), UNIT.art.splash * 0.45 * (1.2 - k * 0.4), 0, 0, TAU); g.stroke();
+      }
+    }
+    // tracers
+    g.lineCap = 'round';
+    for (const t of B.tracers) {
+      const k = t.t / t.life;
+      g.strokeStyle = t.c === 'evolved' ? `rgba(190,255,120,${1 - k})` : t.c === 'series9' ? `rgba(120,210,255,${1 - k})` : `rgba(255,220,140,${1 - k})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(lerp(t.x0, t.x1, Math.max(0, k - 0.5)), lerp(t.y0, t.y1, Math.max(0, k - 0.5))); g.lineTo(lerp(t.x0, t.x1, Math.min(1, k + 0.5)), lerp(t.y0, t.y1, Math.min(1, k + 0.5))); g.stroke();
+    }
+    // particles
+    for (const f of B.fx) {
+      const k = f.t / f.life;
+      if (f.k === 'smoke') {
+        // rises out of the fireball, so it fades in first
+        const s = f.s * (0.9 + k * 1.9) * 2, id = f.id === undefined ? (f.id = randi(0, 5)) : f.id;
+        g.globalAlpha = (f.dark ? 0.75 : 0.6) * Math.min(1, k * 5) * (1 - k); g.save(); g.translate(f.x, f.y); g.rotate((id - 2.5) * 0.25 * (1 + k)); g.drawImage(Art.puff(f.dark ? 'dark' : 'dust', id % 3), -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
+      } else if (f.k === 'spark') {
+        g.fillStyle = `rgba(255,${200 - k * 120},80,${1 - k})`; g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3);
+      } else if (f.k === 'dirt') {
+        g.fillStyle = `rgba(80,56,34,${1 - k})`; g.fillRect(f.x - 2, f.y - 2, 4, 4);
+      } else if (f.k === 'puff') {
+        const s = 9 + k * 22; g.globalAlpha = 0.6 * (1 - k); g.drawImage(Art.puff('dust', 1), f.x - s / 2, f.y - s / 2, s, s); g.globalAlpha = 1;
+      } else if (f.k === 'blast') {
+        const r = 30 + k * 70 * f.s;
+        const gr = g.createRadialGradient(f.x, f.y - 10, 0, f.x, f.y - 10, r);
+        gr.addColorStop(0, `rgba(255,250,220,${1 - k})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.9 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,40,10,0)');
+        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y - 10, r, 0, TAU); g.fill();
+        const q = r * 1.15; g.globalAlpha = Math.pow(1 - k, 1.5); g.translate(f.x, f.y - 12 - k * 10); g.rotate(f.x); g.drawImage(Art.puff('fire', 2), -q / 2, -q / 2, q, q); g.restore();
+      }
+    }
+    g.restore();
+
+    // ---- grade + lights: dusk ambient over the field, then additive light ----
+    const lc = this.light, lg = lc.getContext('2d');
+    lg.globalCompositeOperation = 'copy';
+    lg.fillStyle = 'rgba(0,0,0,0)'; lg.fillRect(0, 0, lc.width, lc.height);
+    lg.globalCompositeOperation = 'lighter';
+    const lz = this.z / 2;
+    const toS = (x, y) => [((x - B.cam.x) * this.z + shx) / 2, ((y + SKY) * this.z + shy) / 2];
+    for (const l of B.lights) {
+      const [x, y] = toS(l.x, l.y), r = l.r * lz;
+      const gr = lg.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, rgba(l.c, l.a)); gr.addColorStop(1, rgba(l.c, 0));
+      lg.fillStyle = gr; lg.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (const s of B.shells) { const [x, y] = toS(s.x, s.y); const gr = lg.createRadialGradient(x, y, 0, x, y, 20); gr.addColorStop(0, 'rgba(255,200,120,0.8)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); lg.fillStyle = gr; lg.fillRect(x - 20, y - 20, 40, 40); }
+    g.save();
+    const top = SKY * this.z;
+    g.globalCompositeOperation = 'multiply';
+    const amb = g.createLinearGradient(0, top, 0, h);
+    amb.addColorStop(0, '#f6d2b0'); amb.addColorStop(0.4, '#dcc8ba'); amb.addColorStop(1, '#a39ca8');
+    g.fillStyle = amb; g.fillRect(0, top, w, h - top);
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.75; g.imageSmoothingEnabled = true;
+    g.drawImage(lc, 0, 0, w, h);
+    g.restore();
+
+    ctx.drawImage(this.scene, 0, 0);
+    // bloom: bright parts, blurred, added back
+    const bc = this.bloom, bg = bc.getContext('2d');
+    bg.globalCompositeOperation = 'copy';
+    bg.filter = 'brightness(0.9) contrast(2.2) blur(3px)';
+    bg.drawImage(this.scene, 0, 0, bc.width, bc.height);
+    bg.filter = 'none';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bc, 0, 0, w, h); ctx.restore();
+    // vignette and grain
+    const vg = ctx.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.4, w / 2, h * 0.55, Math.max(w, h) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = ctx.createPattern(this.grain, 'repeat');
+    ctx.translate((Math.random() * 256) | 0, (Math.random() * 256) | 0); ctx.fillRect(-256, -256, w + 256, h + 256); ctx.restore();
+
+    this.hud(ctx, w, h, time);
+  },
+  // rings, order marks and everything that stands on the field, back to front
+  drawField(g, time) {
+    const B = Battle;
     // selection rings and the order marker
     const selT = B.liveSel();
     for (const t of selT) {
@@ -394,103 +489,18 @@ const BattleView = {
       if (it.r) { Art.draw(g, 'rock' + (it.r.seed | 0) % 6, it.r.x, it.r.y, it.r.r / 34, it.r.seed % 2 > 1); continue; }
       if (it.wk) {
         const c = Sprites.wreck(it.wk.type === 'veh' ? 'bike' : 'artillery', it.wk.fac, it.wk.dir);
-        if (c) { const s = this.unitScale(it.wk.type, it.wk.y); g.drawImage(c, it.wk.x - c.ax * s, it.wk.y - c.ay * s, c.w * s, c.h * s); }
+        if (c) { const s = this.unitScale(it.wk.type, it.wk.y); BattleGL.shadow(g, c, it.wk.x, it.wk.y, s); g.drawImage(c, it.wk.x - c.ax * s, it.wk.y - c.ay * s, c.w * s, c.h * s); }
         continue;
       }
       this.drawUnit(g, it.u, time);
     }
-
-    // shells with smoke trails
-    for (const s of B.shells) {
-      g.strokeStyle = 'rgba(200,190,180,0.25)'; g.lineWidth = 4; g.beginPath();
-      s.trail.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
-      g.fillStyle = '#ffe0a0'; g.beginPath(); g.arc(s.x, s.y, 4, 0, TAU); g.fill();
-      // shadow and landing marker
-      const k = s.t / s.dur;
-      g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(lerp(s.x0, s.x1, k), lerp(s.y0, s.y1, k) + 30, 5, 2, 0, 0, TAU); g.fill();
-      if (s.side === 'R' || k > 0.5) {
-        g.strokeStyle = `rgba(255,80,50,${0.25 + 0.5 * k})`; g.lineWidth = 2;
-        g.beginPath(); g.ellipse(s.x1, s.y1, UNIT.art.splash * (1.2 - k * 0.4), UNIT.art.splash * 0.45 * (1.2 - k * 0.4), 0, 0, TAU); g.stroke();
-      }
-    }
-    // tracers
-    g.lineCap = 'round';
-    for (const t of B.tracers) {
-      const k = t.t / t.life;
-      g.strokeStyle = t.c === 'evolved' ? `rgba(190,255,120,${1 - k})` : t.c === 'series9' ? `rgba(120,210,255,${1 - k})` : `rgba(255,220,140,${1 - k})`;
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(lerp(t.x0, t.x1, Math.max(0, k - 0.5)), lerp(t.y0, t.y1, Math.max(0, k - 0.5))); g.lineTo(lerp(t.x0, t.x1, Math.min(1, k + 0.5)), lerp(t.y0, t.y1, Math.min(1, k + 0.5))); g.stroke();
-    }
-    // particles
-    for (const f of B.fx) {
-      const k = f.t / f.life;
-      if (f.k === 'smoke') {
-        // rises out of the fireball, so it fades in first
-        const s = f.s * (0.9 + k * 1.9) * 2, id = f.id === undefined ? (f.id = randi(0, 5)) : f.id;
-        g.globalAlpha = (f.dark ? 0.75 : 0.6) * Math.min(1, k * 5) * (1 - k); g.save(); g.translate(f.x, f.y); g.rotate((id - 2.5) * 0.25 * (1 + k)); g.drawImage(Art.puff(f.dark ? 'dark' : 'dust', id % 3), -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
-      } else if (f.k === 'spark') {
-        g.fillStyle = `rgba(255,${200 - k * 120},80,${1 - k})`; g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3);
-      } else if (f.k === 'dirt') {
-        g.fillStyle = `rgba(80,56,34,${1 - k})`; g.fillRect(f.x - 2, f.y - 2, 4, 4);
-      } else if (f.k === 'puff') {
-        const s = 9 + k * 22; g.globalAlpha = 0.6 * (1 - k); g.drawImage(Art.puff('dust', 1), f.x - s / 2, f.y - s / 2, s, s); g.globalAlpha = 1;
-      } else if (f.k === 'blast') {
-        const r = 30 + k * 70 * f.s;
-        const gr = g.createRadialGradient(f.x, f.y - 10, 0, f.x, f.y - 10, r);
-        gr.addColorStop(0, `rgba(255,250,220,${1 - k})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.9 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,40,10,0)');
-        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y - 10, r, 0, TAU); g.fill();
-        const q = r * 1.15; g.globalAlpha = Math.pow(1 - k, 1.5); g.translate(f.x, f.y - 12 - k * 10); g.rotate(f.x); g.drawImage(Art.puff('fire', 2), -q / 2, -q / 2, q, q); g.restore();
-      }
-    }
     // artillery aim
     if (selT.length === 1 && selT[0] === 'art' && B.mouse.in && !B.over && !B.hoverEnemy) this.drawAim(g);
-    g.restore();
-
-    // ---- grade + lights: dusk ambient over the field, then additive light ----
-    const lc = this.light, lg = lc.getContext('2d');
-    lg.globalCompositeOperation = 'copy';
-    lg.fillStyle = 'rgba(0,0,0,0)'; lg.fillRect(0, 0, lc.width, lc.height);
-    lg.globalCompositeOperation = 'lighter';
-    const lz = this.z / 2;
-    const toS = (x, y) => [((x - B.cam.x) * this.z + shx) / 2, ((y + SKY) * this.z + shy) / 2];
-    for (const l of B.lights) {
-      const [x, y] = toS(l.x, l.y), r = l.r * lz;
-      const gr = lg.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, rgba(l.c, l.a)); gr.addColorStop(1, rgba(l.c, 0));
-      lg.fillStyle = gr; lg.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    for (const s of B.shells) { const [x, y] = toS(s.x, s.y); const gr = lg.createRadialGradient(x, y, 0, x, y, 20); gr.addColorStop(0, 'rgba(255,200,120,0.8)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); lg.fillStyle = gr; lg.fillRect(x - 20, y - 20, 40, 40); }
-    g.save();
-    const top = SKY * this.z;
-    g.globalCompositeOperation = 'multiply';
-    const amb = g.createLinearGradient(0, top, 0, h);
-    amb.addColorStop(0, '#f6d2b0'); amb.addColorStop(0.4, '#dcc8ba'); amb.addColorStop(1, '#a39ca8');
-    g.fillStyle = amb; g.fillRect(0, top, w, h - top);
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.75; g.imageSmoothingEnabled = true;
-    g.drawImage(lc, 0, 0, w, h);
-    g.restore();
-
-    ctx.drawImage(this.scene, 0, 0);
-    // bloom: bright parts, blurred, added back
-    const bc = this.bloom, bg = bc.getContext('2d');
-    bg.globalCompositeOperation = 'copy';
-    bg.filter = 'brightness(0.9) contrast(2.2) blur(3px)';
-    bg.drawImage(this.scene, 0, 0, bc.width, bc.height);
-    bg.filter = 'none';
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32; ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bc, 0, 0, w, h); ctx.restore();
-    // vignette and grain
-    const vg = ctx.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.4, w / 2, h * 0.55, Math.max(w, h) * 0.78);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
-    ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = ctx.createPattern(this.grain, 'repeat');
-    ctx.translate((Math.random() * 256) | 0, (Math.random() * 256) | 0); ctx.fillRect(-256, -256, w + 256, h + 256); ctx.restore();
-
-    this.hud(ctx, w, h, time);
   },
   unitScale(type, y) { return (type === 'inf' ? 1.4 : type === 'veh' ? 1.35 : 1.2) * (0.9 + 0.2 * y / FH); },
   drawUnit(g, u, time) {
+    // between two steps of the simulation, so it runs smoothly on fast displays
+    const x = u.px === undefined ? u.x : lerp(u.px, u.x, this.alpha), y = u.py === undefined ? u.y : lerp(u.py, u.y, this.alpha);
     const s = this.unitScale(u.type, u.y), role = UNIT[u.type].sprite;
     const dir = Sprites.dirFromAngle(u.ang);
     let fr = 0;
@@ -499,27 +509,26 @@ const BattleView = {
     if (!u.alive) {
       // fallen infantry fade into the dust
       g.globalAlpha = clamp(1 - u.dead / 6, 0, 1) * 0.8;
-      g.filter = 'brightness(0.4) saturate(0.3)';
-      const c = Sprites.cell('unit', role, u.fac, (dir + 4) % 16, 0);
+      const c = Sprites.wreck(role, u.fac, (dir + 4) % 16);
       if (c) { g.save(); g.translate(u.x, u.y); g.scale(1, 0.45); g.drawImage(c, -c.ax * s, -c.ay * s * 0.5, c.w * s, c.h * s); g.restore(); }
-      g.filter = 'none'; g.globalAlpha = 1;
+      g.globalAlpha = 1;
       return;
     }
-    if (u.hit > 0) g.filter = 'brightness(2.2)';
-    if (!Sprites.draw(g, 'unit', role, u.fac, dir, fr, u.x, u.y, s)) {
+    BattleGL.shadow(g, Sprites.cell('unit', role, u.fac, dir, fr), x, y, s);
+    if (!Sprites.draw(g, 'unit', role, u.fac, dir, fr, x, y, s)) {
       g.fillStyle = FACTIONS[u.fac].ui; g.beginPath(); g.arc(u.x, u.y - 10, UNIT[u.type].radius, 0, TAU); g.fill();
     }
-    g.filter = 'none';
-    if (u.flash > 0) {
+    if (u.hit > 0) { g.globalCompositeOperation = 'lighter'; Sprites.draw(g, 'unit', role, u.fac, dir, fr, x, y, s); g.globalCompositeOperation = 'source-over'; }
+    if (u.flash > 0 && !BattleGL.on) {
       const mx = u.x + Math.cos(u.ang) * (u.type === 'art' ? 40 : 16), my = u.y - (u.type === 'art' ? 34 : 18);
       g.fillStyle = 'rgba(255,230,160,0.95)'; g.beginPath(); g.arc(mx, my, u.type === 'art' ? 9 : 4, 0, TAU); g.fill();
     }
     // health pip when hurt
     if (u.hp < u.max) {
       const wbar = u.type === 'inf' ? 18 : 34, k = u.hp / u.max;
-      const by = u.y - (u.type === 'inf' ? 41 : u.type === 'veh' ? 37 : 46) * (0.9 + 0.2 * u.y / FH);
-      g.fillStyle = 'rgba(10,6,4,0.78)'; g.fillRect(u.x - wbar / 2 - 1, by - 1, wbar + 2, 4.4);
-      g.fillStyle = k > 0.5 ? FACTIONS[u.fac].ui : k > 0.25 ? '#ffc040' : '#ff4a30'; g.fillRect(u.x - wbar / 2, by, wbar * k, 2.4);
+      const by = y - (u.type === 'inf' ? 41 : u.type === 'veh' ? 37 : 46) * (0.9 + 0.2 * u.y / FH);
+      g.fillStyle = 'rgba(10,6,4,0.78)'; g.fillRect(x - wbar / 2 - 1, by - 1, wbar + 2, 4.4);
+      g.fillStyle = k > 0.5 ? FACTIONS[u.fac].ui : k > 0.25 ? '#ffc040' : '#ff4a30'; g.fillRect(x - wbar / 2, by, wbar * k, 2.4);
     }
   },
   drawBridge(g, time) {
@@ -554,6 +563,7 @@ const BattleView = {
   cardRects: {}, mapRect: null,
   mini() {   // the painted ground, shrunk once per battle
     if (this.miniC) return this.miniC;
+    if (BattleGL.on) return this.miniC = BattleGL.mini();
     const c = this.miniC = mkCanvas(FW / 4, FH / 4), g = c.getContext('2d');
     g.imageSmoothingQuality = 'high'; g.drawImage(this.ground, 0, 0, c.width, c.height);
     for (const r of Battle.rocks) { g.fillStyle = 'rgba(40,26,18,0.9)'; g.beginPath(); g.ellipse(r.x / 4, r.y / 4, r.r / 4, r.r / 5, 0, 0, TAU); g.fill(); }

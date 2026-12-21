@@ -223,6 +223,7 @@ const Battle = {
     if (u.side === 'R') this.later(d / 900, () => Snd.whistle(this.panOf(tx), 0.8));
   },
   explode(x, y, size = 1) {
+    if (BattleGL.on) { BattleGL.explode(x, y, size); return; }
     this.lights.push({ x, y: y - 10, r: 190 * size, c: '#ff9a40', a: 1, life: 0.35 });
     this.fx.push({ k: 'blast', x, y, t: 0, life: 0.45, s: size });
     for (let i = 0; i < 16 * size; i++) {

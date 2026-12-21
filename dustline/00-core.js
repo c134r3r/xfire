@@ -192,8 +192,8 @@ const Sprites = {
     if (!base) return null;
     c = mkCanvas(base.width, base.height);
     const cc = c.getContext('2d');
-    cc.filter = 'brightness(0.32) saturate(0.2) sepia(0.4)';
     cc.drawImage(base, 0, 0);
+    cc.globalCompositeOperation = 'source-atop'; cc.fillStyle = 'rgba(26,18,13,0.76)'; cc.fillRect(0, 0, c.width, c.height);   // no ctx.filter: Safari has none
     c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay;
     this.put(key, c);
     return c;

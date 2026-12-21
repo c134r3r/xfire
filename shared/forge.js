@@ -188,7 +188,7 @@ uniform sampler2D uSrc,uL0,uL1,uNoi; uniform vec2 uView; uniform vec4 uM; unifor
 uniform vec3 uAmb,uSunC,uSunD,uFog; uniform vec4 uK; // uK: relief, rim, lit gain, keep-bright
 uniform vec4 uCloud; uniform vec2 uWind; uniform vec4 uSR;
 #ifdef GROUND
-uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil;
+uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil,uTar;
 #endif
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 vec3 hot(float t){ return vec3(1.,.32,.06)*t+vec3(.9,.7,.25)*max(0.,t-.8)+vec3(.4,.6,.9)*max(0.,t-2.); }
@@ -220,7 +220,7 @@ void main(){
   alb*=1.-clamp(dc.b,0.,1.)*.42;
   vec3 wv=vec3(0.);
   if(liq>0.01){ vec2 q=w*.012; wv.xy=vec2(texture(uNoi,q+uT*vec2(.012,.005)).g-texture(uNoi,q*1.7-uT*vec2(.009,.011)).g, texture(uNoi,q.yx*1.3+uT*.01).g-.5)*.32; N=normalize(mix(N,vec3(wv.xy,1.),liq)); }
-  float oil=uOil>0.?smoothstep(.5,.62,t2.g)*(1.-smoothstep(.35,.8,soot)):0.;
+  float oil=uOil>0.?max(smoothstep(.5,.62,t2.g),liq*uTar)*(1.-smoothstep(.35,.8,soot)):0.;
   if(oil>.01){ vec2 q=w*.016; wv.xy=vec2(texture(uNoi,q+uT*.006).g-.5,texture(uNoi,q.yx-uT*.005).g-.5)*.2; N=mix(N,vec3(wv.xy,1.),oil); }
   N=normalize(N);
   float cav=mix(1.,smoothstep(.1,.6,det.a),.35);
@@ -231,7 +231,7 @@ void main(){
   // wet and oily surfaces mirror the sky and the fires around them
   vec3 V=vec3(0.,.35,.94); float sp=pow(max(dot(reflect(-uSunD,N),V),0.),60.)*t1.z*cl; float wet=max(max(liq,oil),smoothstep(.03,.4,t2.b)*.4);
   g+=wet*(uSky*(1.-.78*oil)*(.16+.5*pow(1.-max(dot(N,V),0.),2.))+uSunC*sp*1.6+l0.rgb*pow(max(dot(N,normalize(ld+V)),0.),18.)*(1.4-.9*oil));
-  if(oil>.01){ float th=texture(uNoi,w*.0045+wv.xy*.5).g*3.+N.x*4.; g+=oil*(.5+.5*cos(6.283*(th+vec3(0.,.33,.67))))*(uSky+l0.rgb)*.05*smoothstep(.5,.7,texture(uNoi,w*.006+.3).g+N.y*1.5); }
+  if(oil>.01){ float th=texture(uNoi,w*.0045+wv.xy*.5).g*3.+N.x*4.; g+=oil*(.5+.5*cos(6.283*(th+vec3(0.,.33,.67))))*(uSky+l0.rgb)*.05*uOil*smoothstep(.5,.7,texture(uNoi,w*.006+.3).g+N.y*1.5); }
   g+=hot(clamp(dc.a,0.,4.)*smoothstep(.25,.85,texture(uNoi,w*.02).r+.25*sin(uT*3.+w.x*.1)))*1.5;
 #ifndef LITE
   // sand smoking across the ground with the wind
@@ -898,7 +898,8 @@ Forge.create = function (opts) {
     if (o.stage) o.stage.bind(F, F.helpers);
     if (ground) {
       tex(4, 'uT0', G.t0); tex(5, 'uT1', G.t1); tex(6, 'uT2', G.t2); tex(7, 'uDec', G.dec); tex(8, 'uDet', detail, gl.TEXTURE_2D_ARRAY);
-      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail); f1('uOil', G.spec.oil ? 1 : 0);
+      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail); f1('uTar', G.spec.tar ? 1 : 0); f1('uOil', +G.spec.oil || 0);   // how strongly the film on oil shimmers
+     
     }
     tri();
 

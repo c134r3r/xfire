@@ -541,17 +541,24 @@ window.addEventListener('keyup', (e) => { Battle.keys[e.key.toLowerCase()] = fal
 window.addEventListener('blur', () => { Battle.keys = {}; Mini.keys = {}; });
 
 // ---------- loop ----------
-let last = performance.now(), acc = 0;
+let last = performance.now(), still = null;
+const clock = Forge.ticker(60, 6);
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame);
+  const ms = Math.max(0, now - last), dt = Math.min(0.1, ms / 1000); last = now;
   if (!game.paused) {
     game.time += dt;
     if (game.mode === 'battle' || (Battle.active && Battle.over)) {
-      acc += dt;
-      while (acc >= TICK) { Battle.update(TICK); acc -= TICK; }
+      for (let n = clock.advance(ms); n > 0; n--) { for (const u of Battle.units) { u.px = u.x; u.py = u.y; } Battle.update(TICK); }
+      BattleView.alpha = clock.alpha;
     } else if (game.mode === 'mini') Mini.update(dt);
     else MapView.update(dt);
   }
+  // behind the pause menu nothing changes: draw it once and leave the machine alone
+  const key = game.paused && !$('pauseScreen').classList.contains('hidden') ? game.mode + W + 'x' + H : null;
+  if (key && key === still) return;
+  still = key;
+  BattleGL.show(game.mode === 'battle' && !!Battle.groups);
   if (game.mode === 'mini' && Mini.kind) Mini.draw(ctx, W, H, game.time);
   else if (game.mode === 'battle' && Battle.groups) BattleView.draw(ctx, W, H, game.time);
   else if (Camp.s && game.mode !== 'menu') {
@@ -560,12 +567,12 @@ function frame(now) {
   } else {
     ctx.fillStyle = '#120c0a'; ctx.fillRect(0, 0, W, H);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // ---------- boot ----------
 menu();
+BattleGL.init(canvas);
 // browsers only allow sound after a first click or key
 const unlock = () => { Music.start(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
 window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
@@ -573,4 +580,5 @@ Promise.all([Sprites.load(), Art.load()]).then(() => {
   $('newBtn').disabled = false;
   document.querySelectorAll('.crew').forEach((el) => { const f = el.dataset.fac; el.innerHTML = unitImg('art', f, 74, 60) + unitImg('veh', f, 66, 48) + unitImg('inf', f, 32, 50); });
   $('loadLbl').textContent = '';
+  setTimeout(BattleGL.warm, 60);   // compile the battle's shaders while the menu is up
 });
