@@ -12,13 +12,14 @@ const BATTLE_TIME = 240;
 const Battle = {
   active: false, t: 0, over: null, units: [], groups: null, shells: [], fx: [], tracers: [], lights: [], banners: [],
   rocks: [], wrecks: [], river: false, bridge: null, sel: 'inf', cam: { x: 0 }, shake: 0, volleyCd: 0,
-  info: null, keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, in: false }, aiT: {}, aiVolley: 6,
+  info: null, timers: [], drag: null, hoverEnemy: null, keys: {}, mouse: { x: 0, y: 0, wx: 0, wy: 0, in: false }, aiT: {}, aiVolley: 6,
 
   // cfg: { left:{fac,inf,veh,art}, right:{...}, river, region, attacker:'L'|'R', kind, onEnd }
   start(cfg) {
     this.info = cfg;
     this.active = true; this.t = 0; this.over = null; this.units = []; this.shells = []; this.fx = []; this.tracers = [];
     this.banners = []; this.wrecks = []; this.shake = 0; this.volleyCd = 0; this.aiVolley = 7; this.aiT = { art: 3, veh: 5 };
+    this.timers = []; this.drag = null; this.hoverEnemy = null;
     this.river = !!cfg.river;
     this.bridge = this.river ? { hp: 320, max: 320, dead: false } : null;
     this.rocks = [];
@@ -61,6 +62,8 @@ const Battle = {
     Snd.radio();
   },
 
+  // game-time timers: they stop while paused and die with the battle
+  later(delay, fn) { this.timers.push({ t: delay, fn }); },
   banner(title, sub, dur = 2) { this.banners.push({ title, sub, t: 0, dur }); },
   alive(side, type) { return this.units.filter((u) => u.alive && u.side === side && (!type || u.type === type)); },
   power(side) { return this.alive(side).reduce((s, u) => s + (u.type === 'inf' ? 1 : u.type === 'veh' ? 2.3 : 3.1) * (u.hp / u.max * 0.5 + 0.5), 0); },
@@ -141,7 +144,7 @@ const Battle = {
     guns.forEach((u, i) => {
       const d = dist(u.x, u.y, wx, wy);
       if (d < UNIT.art.minRange || d > UNIT.art.range) return;
-      setTimeout(() => { if (u.alive && this.active) this.shoot(u, wx, wy, 26 + d * 0.035); }, i * 180);
+      this.later(i * 0.18, () => { if (u.alive) this.shoot(u, wx, wy, 26 + d * 0.035); });
       u.cd = UNIT.art.reload; fired++;
     });
     if (!fired) { Snd.deny(); this.banner('', 'OUT OF RANGE', 1); } else this.coachEvent('fire');
@@ -170,7 +173,6 @@ const Battle = {
       if (!v.alive || v.side === u.side) continue;
       let d = dist(u.x, u.y, v.x, v.y) - UNIT[v.type].radius;
       if (d > range) continue;
-      if (this.river && !this.bridge.dead === false && (u.x - CH_X) * (v.x - CH_X) < 0) { /* fire across the channel is allowed */ }
       if (pref && v.type === pref) d *= 0.6;
       if (d < bd) { bd = d; best = v; }
     }
@@ -217,7 +219,7 @@ const Battle = {
     for (let i = 0; i < 8; i++) this.fx.push({ k: 'smoke', x: sx, y: sy, vx: Math.cos(u.ang) * rand(20, 60) + rand(-15, 15), vy: rand(-30, -5), t: 0, life: rand(1.2, 2.2), s: rand(10, 20) });
     this.shake = Math.max(this.shake, u.side === 'L' ? 4 : 2);
     Snd.cannon(this.panOf(u.x));
-    if (u.side === 'R') setTimeout(() => Snd.whistle(this.panOf(tx), 0.8), Math.max(0, (0.9 + d / 900 - 0.9) * 1000));
+    if (u.side === 'R') this.later(d / 900, () => Snd.whistle(this.panOf(tx), 0.8));
   },
   explode(x, y, size = 1) {
     this.lights.push({ x, y: y - 10, r: 190 * size, c: '#ff9a40', a: 1, life: 0.35 });
@@ -251,7 +253,7 @@ const Battle = {
       if (this.bridge.hp <= 0) {
         this.bridge.dead = true;
         Snd.crack(this.panOf(CH_X));
-        for (let i = 0; i < 4; i++) setTimeout(() => this.explode(CH_X + rand(-50, 50), FH / 2 + rand(-60, 60), 0.8), i * 160);
+        for (let i = 0; i < 4; i++) this.later(i * 0.16, () => this.explode(CH_X + rand(-50, 50), FH / 2 + rand(-60, 60), 0.8));
         this.banner('', 'BRIDGE DESTROYED', 2);
         // whoever stood on it falls into the oil
         for (const v of this.units) if (v.alive && Math.abs(v.x - CH_X) < CH_W / 2) this.kill(v, CH_X);
@@ -285,7 +287,7 @@ const Battle = {
       const st = Math.min(d, sp * dt);
       u.x += dx / d * st; u.y += dy / d * st;
       const want = Math.atan2(dy, dx);
-      let da = ((want - u.ang + Math.PI * 3) % TAU) - Math.PI;
+      const da = Math.atan2(Math.sin(want - u.ang), Math.cos(want - u.ang));
       u.ang += clamp(da, -6 * dt, 6 * dt);
       u.moving = true; u.walk += dt * (u.type === 'inf' ? 9 : 14);
     } else u.moving = false;
@@ -389,8 +391,19 @@ const Battle = {
 
   // ---------- step ----------
   update(dt) {
-    if (!this.active || this.over) { this.updateFx(dt); return; }
+    if (!this.active || this.over) {
+      this.updateFx(dt);
+      // the result stands for a moment, then the campaign takes over
+      if (this.active && this.over && !this.over.ended && (this.over.t += dt) >= 2.6) { this.over.ended = true; this.active = false; this.info.onEnd(this.over); }
+      return;
+    }
     this.t += dt;
+    if (this.timers.length) {
+      for (const q of this.timers) q.t -= dt;
+      const due = this.timers.filter((q) => q.t <= 0);
+      this.timers = this.timers.filter((q) => q.t > 0);
+      for (const q of due) q.fn();
+    }
     this.volleyCd = Math.max(0, this.volleyCd - dt);
     // squads with an attack order close in on their target
     for (const t of TYPES) {
@@ -492,7 +505,6 @@ const Battle = {
     const msg = { won: 'VICTORY', lost: 'DEFEAT', retreat: 'RETREAT', time: win ? 'THE LINE HELD' : 'ATTACK STALLED', 'enemy-retreat': 'THE ENEMY BREAKS' }[why];
     this.banner(msg, win ? 'The field is ours' : 'The field is lost', 3);
     Snd.sting(win);
-    setTimeout(() => { this.active = false; this.info.onEnd(this.over); }, 2600);
   }
 };
 function avgOx(us) { return us.reduce((s, u) => s + u.ox, 0) / us.length; }

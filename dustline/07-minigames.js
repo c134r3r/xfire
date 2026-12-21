@@ -6,6 +6,7 @@
 // ============================================================
 const MG_H = 540;            // world height (screen is scaled to fit)
 const MG_GRAV = 1900, MG_JUMP = 720, MG_RUN = 260;
+const GANTRY_LOW = 326;       // underside of the gantry beam (world y); duck to pass
 
 const Mini = {
   active: false, kind: null, keys: {}, res: null,
@@ -31,7 +32,7 @@ const Mini = {
     this.cars = [];
     const n = 8;
     for (let i = 0; i < n; i++) {
-      const w = i === n - 1 ? 260 : rand(250, 330), top = this.road - (i === n - 1 ? 150 : rand(96, 118));
+      const w = i === n - 1 ? 260 : rand(250, 330), top = this.road - (i === n - 1 ? 150 : rand(104, 112));   // near-equal heights: one gantry fits every trailer
       const c = { x, w, top, cab: i === n - 1, bob: rand(0, TAU) };
       this.cars.push(c);
       this.solids.push({ x, y: top, w, h: 6, car: c });
@@ -91,11 +92,10 @@ const Mini = {
     this.cam += (want - this.cam) * Math.min(1, dt * 4);
     this.cam = clamp(this.cam, -100, this.len - 900);
   },
+  // trailers only bob in the picture; collision stays on the fixed deck, so
+  // ground contact (and ducking) cannot flicker at high frame rates
+  carBob(c) { return c ? Math.sin(this.t * 7 + c.bob) * 1.6 : 0; },
   updateConvoy(dt) {
-    for (const c of this.cars) {
-      const s = this.solids.find((q) => q.car === c);
-      s.y = c.top + Math.sin(this.t * 7 + c.bob) * 1.6;
-    }
     // overhead gantries sweep back along the convoy
     this.nextGantry -= dt;
     if (this.nextGantry <= 0) {
@@ -105,7 +105,7 @@ const Mini = {
     for (const h of this.hazards) { if (h.warn > 0) h.warn -= dt; else h.x -= 620 * dt; }
     this.hazards = this.hazards.filter((h) => h.x > this.cam - 200);
   },
-  standH() { return this.p.duck ? 30 : 54; },
+  standH() { return this.p.duck ? 28 : 46; },   // matches the ~44 unit sprite (squashed to ~27 when ducking)
   updatePlayer(dt) {
     const p = this.p, k = this.keys;
     const L = k.KeyA || k.ArrowLeft, R = k.KeyD || k.ArrowRight;
@@ -138,7 +138,7 @@ const Mini = {
     // gantries take the head off anyone standing on a trailer
     for (const h of this.hazards) {
       if (h.warn > 0) continue;
-      if (Math.abs(h.x - p.x) < 20 && !p.duck && p.ground && p.surf && p.surf.car) return this.die('HIT BY A GANTRY');
+      if (Math.abs(h.x - p.x) < 20 && p.y - this.standH() < GANTRY_LOW) return this.die('HIT BY A GANTRY');
     }
     for (const q of this.pick) {
       if (!q.got && Math.abs(q.x - p.x) < 22 && Math.abs(q.y - (p.y - 16)) < 30) {
@@ -166,7 +166,7 @@ const Mini = {
     const p = this.p;
     if (p.cool > 0) return;
     p.cool = 0.22;
-    const y = p.y - (p.duck ? 20 : 38);
+    const y = p.y - (p.duck ? 18 : 32);
     this.bullets.push({ x: p.x + p.face * 18, y, vx: p.face * 1300, vy: 0, mine: true, life: 0.7 });
     this.fx.push({ kind: 'flash', x: p.x + p.face * 22, y, t: 0, life: 0.06 });
     Snd.rifle();
@@ -179,11 +179,11 @@ const Mini = {
       // ride the trailers in the convoy
       if (this.kind === 'convoy') {
         const s = this.solids.find((q) => q.car && e.x >= q.x && e.x <= q.x + q.w);
-        if (s) e.y = s.y;
+        if (s) { e.y = s.y; e.car = s.car; }
       }
       const dx = p.x - e.x, dist = Math.abs(dx);
       e.face = dx > 0 ? 1 : -1;
-      if (p.dead > 0 || dist > 720 || dx > 0 && this.kind === 'bunker' && e.kind === 'mg' && dist > 400) continue;
+      if (p.dead > 0 || dist > 520) continue;      // only what is on screen shoots
       e.cool -= dt;
       if (e.cool <= 0) {
         if (e.kind === 'mg') {
@@ -195,7 +195,7 @@ const Mini = {
   },
   enemyShot(e) {
     // chest height: ducking lets it pass overhead
-    const y = e.y - 40;
+    const y = e.y - 34;     // chest height: a ducked runner (28) lets it pass
     this.bullets.push({ x: e.x + e.face * 18, y, vx: e.face * 640, vy: 0, mine: false, life: 1.3 });
     this.fx.push({ kind: 'flash', x: e.x + e.face * 22, y, t: 0, life: 0.06 });
     if (e.kind === 'mg') Snd.mg(); else Snd.rifle();
@@ -209,7 +209,7 @@ const Mini = {
       if (b.mine) {
         for (const e of this.enemies) {
           if (!e.alive) continue;
-          if (Math.abs(b.x - e.x) < 16 && b.y > e.y - 58 && b.y < e.y) {
+          if (Math.abs(b.x - e.x) < 16 && b.y > e.y - 50 && b.y < e.y) {
             b.life = 0; e.hp--; e.hit = 0.12;
             if (e.hp <= 0) { e.alive = false; Snd.cry(); this.fx.push({ kind: 'text', x: e.x, y: e.y - 70, txt: e.kind === 'mg' ? 'NEST DOWN' : '', t: 0, life: 1 }); }
             break;
@@ -308,13 +308,13 @@ const Mini = {
     if (p.dead <= 0 && (p.inv <= 0 || Math.floor(time * 14) % 2)) {
       const dir = p.face > 0 ? 14 : 6;
       const fr = !p.ground ? 2 : Math.abs(p.vx) > 30 ? 1 + (Math.floor(p.walk) % 4) : 0;
-      ctx.save(); ctx.translate(p.x, p.y);
+      ctx.save(); ctx.translate(p.x, p.y + (p.ground && p.surf ? this.carBob(p.surf.car) : 0));
       if (p.duck) ctx.scale(1, 0.62);
       if (!Sprites.draw(ctx, 'unit', 'trooper', this.opt.fac, dir, fr, 0, 0, 1.85)) { ctx.fillStyle = FACTIONS[this.opt.fac].ui; ctx.fillRect(-8, -54, 16, 54); }
       ctx.restore();
       // a marker so you never lose yourself
       ctx.fillStyle = FACTIONS[this.opt.fac].ui;
-      ctx.beginPath(); ctx.moveTo(p.x - 5, p.y - (p.duck ? 56 : 84)); ctx.lineTo(p.x + 5, p.y - (p.duck ? 56 : 84)); ctx.lineTo(p.x, p.y - (p.duck ? 50 : 78)); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(p.x - 5, p.y - (p.duck ? 44 : 62)); ctx.lineTo(p.x + 5, p.y - (p.duck ? 44 : 62)); ctx.lineTo(p.x, p.y - (p.duck ? 38 : 56)); ctx.fill();
     }
     // bullets: tracer streaks
     ctx.lineCap = 'round';
@@ -343,7 +343,7 @@ const Mini = {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(L, R, Rr - L, 6);
     // trailers
     for (const c of this.cars) {
-      const s = this.solids.find((q) => q.car === c), top = s.y, x = c.x, w = c.w, body = R - 26 - top;
+      const top = c.top + this.carBob(c), x = c.x, w = c.w, body = R - 26 - top;
       // shadow
       g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + w / 2, R + 4, w / 2 + 10, 7, 0, 0, TAU); g.fill();
       if (c.cab) {
@@ -382,18 +382,12 @@ const Mini = {
     }
     // gantries: warning chevrons ahead, then the beam sweeps in
     for (const hz of this.hazards) {
-      if (hz.warn > 0) {
-        if (Math.floor(time * 6) % 2) {
-          g.fillStyle = 'rgba(255,190,60,0.9)'; g.font = '700 14px Inter, system-ui, sans-serif';
-          g.fillText('▼ GANTRY - DUCK [S]', this.cam + 1500, 150);
-        }
-        continue;
-      }
-      const beamY = 300;
-      g.fillStyle = '#2a201c'; g.fillRect(hz.x - 12, 0, 24, beamY + 40);
-      g.fillStyle = '#4a3a30'; g.fillRect(hz.x - 60, beamY + 16, 120, 34);
+      if (hz.warn > 0) continue;   // announced in the HUD
+      // a beam hung on a chain from above the screen
+      g.fillStyle = '#2a201c'; g.fillRect(hz.x - 3, 0, 6, GANTRY_LOW - 30);
+      g.fillStyle = '#4a3a30'; g.fillRect(hz.x - 60, GANTRY_LOW - 30, 120, 30);
       g.fillStyle = 'rgba(255,190,60,0.9)';
-      for (let k = 0; k < 5; k++) g.fillRect(hz.x - 56 + k * 24, beamY + 42, 12, 8);
+      for (let k = 0; k < 5; k++) g.fillRect(hz.x - 56 + k * 24, GANTRY_LOW - 8, 12, 6);
     }
   },
   drawBunker(g, time) {
@@ -442,7 +436,7 @@ const Mini = {
   drawGuard(g, e, time) {
     if (!e.alive && e.dead > 3) return;
     const dir = e.face > 0 ? 14 : 6;
-    g.save(); g.translate(e.x, e.y);
+    g.save(); g.translate(e.x, e.y + this.carBob(e.car));
     if (!e.alive) { g.globalAlpha = clamp(1 - e.dead / 3, 0, 1); g.filter = 'brightness(0.4)'; g.scale(1, 0.4); }
     else if (e.hit > 0) g.filter = 'brightness(2.4)';
     const role = e.kind === 'mg' ? 'trooper' : 'trooper';
@@ -450,7 +444,7 @@ const Mini = {
     g.restore();
     if (e.alive && e.kind === 'mg') {
       // nest HP pips
-      for (let k = 0; k < 5; k++) { g.fillStyle = k < e.hp ? '#ff5a40' : 'rgba(255,255,255,0.15)'; g.fillRect(e.x - 15 + k * 6.5, e.y - 84, 5, 3); }
+      for (let k = 0; k < 5; k++) { g.fillStyle = k < e.hp ? '#ff5a40' : 'rgba(255,255,255,0.15)'; g.fillRect(e.x - 15 + k * 6.5, e.y - 68, 5, 3); }
     }
   },
   drawFx(g, f) {
@@ -507,6 +501,11 @@ const Mini = {
       ctx.fillStyle = 'rgba(12,9,8,0.8)'; ctx.fillRect(cw / 2 - 110, ch / 2 + 60, 220, 30);
       ctx.fillStyle = '#ff7a2e'; ctx.fillRect(cw / 2 - 106, ch / 2 + 78, 212 * Math.min(1, this.plant / 1.6), 6);
       ctx.fillStyle = '#efe4d6'; ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.fillText('PLANTING CHARGE', cw / 2 - 106, ch / 2 + 73);
+    }
+    // a gantry is coming up from the right: warn at screen top-centre
+    if (this.kind === 'convoy' && this.p.dead <= 0 && this.hazards.some((h) => h.x > this.p.x - 40 && h.x - this.p.x < 1100) && Math.floor(time * 5) % 2 === 0) {
+      ctx.textAlign = 'center'; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.fillStyle = '#ffbe3c';
+      ctx.fillText('LOW GANTRY AHEAD  -  DUCK  [S]', cw / 2, 76); ctx.textAlign = 'left';
     }
     // banner
     if (this.msg) {

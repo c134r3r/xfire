@@ -201,7 +201,11 @@ const Music = {
   tick() {
     const ac = Snd.ac;
     if (!ac || !this.on || Snd.muted) { if (ac) this.next = ac.currentTime + 0.1; return; }
-    while (this.next < ac.currentTime + 0.25) { this.play(this.step, this.next); this.next += 60 / SONGS[this.mode].bpm / 4; this.step++; }
+    const dur = 60 / SONGS[this.mode].bpm / 4;
+    // a throttled background tab wakes up late: skip the steps it missed instead of
+    // firing hundreds of past-due notes at once (and keep the bar position)
+    if (this.next < ac.currentTime - 0.05) { const skip = Math.ceil((ac.currentTime - this.next) / dur); this.step += skip; this.next += skip * dur; }
+    while (this.next < ac.currentTime + 0.6) { this.play(this.step, this.next); this.next += dur; this.step++; }
   },
   play(st, t) {
     const S = SONGS[this.mode], beat = 60 / S.bpm, bar = beat * 4;

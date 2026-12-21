@@ -11,8 +11,8 @@ const MapView = {
   init() {
     this.buildTerrain();
     this.buildMasks();
-    this.ownKey = '';
-    this.anims = []; this.convoys = []; this.pings = [];
+    this.ownKey = ''; this.borders = null;   // both belong to the seed's raster: rebuild per campaign
+    this.anims = []; this.convoys = []; this.pings = []; this.hover = -1;
     if (!this.cloud) this.buildCloud();
     if (!this.dust.length) for (let i = 0; i < 70; i++) this.dust.push({ x: Math.random(), y: Math.random(), v: rand(0.004, 0.014), s: rand(0.6, 2.2), a: rand(0.1, 0.4) });
   },

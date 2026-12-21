@@ -10,7 +10,7 @@ let W = 0, H = 0;
 
 const game = {
   mode: 'menu',        // menu | map | ai | prompt | battle | over
-  paused: false, selArmy: null, time: 0, busy: false
+  paused: false, selArmy: null, time: 0, busy: false, epoch: 0
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const waitMap = async () => { while (MapView.busy()) await wait(50); };
@@ -35,7 +35,6 @@ function refreshSide() {
   const { inc, cut } = Camp.income(me);
   $('income').innerHTML = `<span style="color:var(--good)">+${inc}/turn</span>` + (cut ? `<br><span style="color:var(--bad)">−${cut} cut off</span>` : '');
   const can = Camp.canRecruit(me) && game.mode === 'map';
-  const capArmy = Camp.armyAt(Camp.capital(me));
   document.querySelectorAll('.rbtn').forEach((b) => {
     const t = b.dataset.type;
     b.innerHTML = `${F.units[t]}<small>${UNIT[t].cost} oil</small>`;
@@ -74,10 +73,9 @@ function refreshSide() {
 // ---------- map coach: a short walkthrough for the first campaign ----------
 function updateCoach() {
   const el = $('coach'), s = Camp.s;
-  if (!s || game.mode === 'menu' || game.mode === 'over' || store.get('coachMap', false)) { show('coach', false); return; }
+  if (!s || game.mode !== 'map' || store.get('coachMap', false)) { show('coach', false); return; }
   const me = s.player, moved = s.armies.some((a) => a.side === me && a.moved);
   let step, head, body;
-  if (game.mode === 'ai') { show('coach', false); return; }
   if (s.turn === 1 && game.selArmy) { step = 2; head = 'Choose a destination'; body = 'Glowing regions are in reach. <b>Gold</b>: march in or capture. <b>Red</b>: an enemy army - that means battle.'; }
   else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = 'Click one of your armies - the discs with the numbers <b>infantry · raiders · guns</b>.'; }
   else if (s.turn === 1) { step = 3; head = 'Spend and end the turn'; body = 'Every army moves once per turn. Recruit at your capital on the right, then <b>End turn</b> (Enter).'; }
@@ -115,6 +113,7 @@ function mapTip(mx, my, r) {
 
 // ---------- menu ----------
 function menu() {
+  game.epoch++;                     // any turn still awaiting timers must stop touching the game
   game.mode = 'menu'; game.selArmy = null;
   show('menuScreen', true); show('side', false); show('endScreen', false); setPhase(''); show('tip', false); show('coach', false);
   show('contBtn', !!store.get('save', null));
@@ -262,8 +261,7 @@ function finishStorm(m, res) {
   } else {
     a.moved = true;
     Camp.log(`The assault on ${RDEF[m.r].name} was beaten back.`, 'bad');
-    // a split-off detachment that failed rejoins its army
-    if (m.splitFrom && Camp.s.armies.includes(m.splitFrom)) { for (const t of TYPES) m.splitFrom[t] += a[t]; Camp.removeArmy(a); }
+    Camp.regroup(a.r);    // a split-off detachment that failed rejoins its army
   }
   MapView.ping(m.r, res.ok ? '#9be05a' : '#ff5a40');
   miniPending = null; game.mode = 'map'; game.selArmy = null;
@@ -365,7 +363,7 @@ function checkOver() {
 // ---------- turn flow ----------
 async function endTurn() {
   if (game.mode !== 'map') return;
-  const s = Camp.s;
+  const s = Camp.s, ep = game.epoch, gone = () => ep !== game.epoch;   // quitting to the menu cancels the turn
   game.selArmy = null; game.mode = 'ai'; game.aiTurn = true;
   refreshSide();
   // our convoys roll
@@ -374,6 +372,7 @@ async function endTurn() {
   if (mine.inc) { Snd.coins(); Camp.log(`Pipelines delivered ${mine.inc} oil.`); }
   setPhase('CONVOYS ROLLING');
   await wait(400); await waitMap();
+  if (gone()) return;
   // the enemy moves
   setPhase(`${FACTIONS[s.ai].name} ARE MOVING`);
   Camp.startTurnFor(s.ai);
@@ -388,8 +387,10 @@ async function endTurn() {
       MapView.ping(m.to, '#ff5a40');
       if (def.side === s.player) {
         await wait(300);
+        if (gone()) return;
         await promptBattle(m.a, def, null);
-        while (game.mode === 'battle' || game.mode === 'prompt') await wait(100);
+        while (!gone() && (game.mode === 'battle' || game.mode === 'prompt')) await wait(100);
+        if (gone()) return;
       } else {
         // AI against Series 9 drones: settled off-screen
         const r = Camp.simulate(m.a, def);
@@ -397,11 +398,13 @@ async function endTurn() {
         Camp.log(`${FACTIONS[s.ai].name} ${r.winner === s.ai ? 'cleared' : 'failed against'} the drones at ${RDEF[m.to].name}.`);
       }
       await wait(250);
+      if (gone()) return;
     } else {
       const from = m.a.r;
       Camp.doMove(m.a, m.to);
       if (m.a.r === m.to) MapView.animate(m.a, from, m.to);
       await wait(380);
+      if (gone()) return;
     }
     refreshSide();
     if (s.over) break;
@@ -411,6 +414,7 @@ async function endTurn() {
   Camp.aiRecruit();
   MapView.convoy(theirs.routes);
   await wait(300); await waitMap();
+  if (gone()) return;
   // a new round
   s.turn++;
   const ev = Camp.events();
@@ -435,7 +439,8 @@ Music.label();
 $('quitBtn').addEventListener('click', () => {
   setPaused(false);
   Battle.active = false; Battle.over = null; Mini.active = false; Mini.kind = null; miniPending = null; show('miniPrompt', false);
-  game.aiTurn = false; pending = null; show('battlePrompt', false);
+  game.aiTurn = false; show('battlePrompt', false);
+  if (pending) { const done = pending.done; pending = null; if (done) done(); }   // frees a turn waiting on this prompt
   menu();
 });
 
@@ -458,7 +463,7 @@ canvas.addEventListener('mousemove', (e) => {
     canvas.style.cursor = B.hoverEnemy && B.liveSel().length ? 'crosshair' : (ownAt(B.mouse.wx, B.mouse.wy) || cardAt(B.mouse.x, B.mouse.y)) ? 'pointer' : 'default';
     return;
   }
-  if (!Camp.s || game.mode === 'menu') return;
+  if (!Camp.s || game.mode === 'menu' || game.mode === 'mini') return;
   const r = canvas.getBoundingClientRect();
   const mx = (e.clientX - r.left) * DPR, my = (e.clientY - r.top) * DPR;
   const h = MapView.pick(mx, my);

@@ -7,6 +7,7 @@ const BattleView = {
   ground: null, back: null, z: 1, viewW: 1600, viewH: 900, scene: null, bloom: null, grain: null, props: [],
 
   prepare(cfg) {
+    this.camT = null; this.cardRects = {};   // card hit areas belong to one battle
     this.buildGround(cfg);
     this.buildBackdrop(cfg);
     if (!this.grain) {
@@ -233,7 +234,7 @@ const BattleView = {
   },
   // animated parts of the horizon: flare flames, beacons, cooling-tower steam
   drawSkyFx(g, bx, sc, time) {
-    const sk = this.sky, base = SKY - 22;
+    const sk = this.sky;
     const X = (x) => (x - bx) * sc, Y = (y) => y * sc;
     for (const it of sk.smoke) {
       for (let i = 0; i < 6; i++) {
@@ -292,8 +293,11 @@ const BattleView = {
     let v = ((k.d || k.arrowright) ? 1 : 0) - ((k.a || k.arrowleft) ? 1 : 0);
     if (B.mouse.in && !B.drag) { const ew = 24 * (typeof DPR !== 'undefined' ? DPR : 1); if (B.mouse.x < ew) v = -1; else if (B.mouse.x > w - ew) v = 1; }
     if (v) B.cam.target = null;
-    B.cam.x += v * this.viewW * 0.9 / 60;
-    if (B.cam.target !== null && B.cam.target !== undefined) { B.cam.x = lerp(B.cam.x, B.cam.target, 0.12); if (Math.abs(B.cam.x - B.cam.target) < 2) B.cam.target = null; }
+    // real time, not per frame: the same speed at 30, 60 or 144 Hz
+    const cdt = this.camT === undefined || this.camT === null ? 1 / 60 : clamp(time - this.camT, 0, 0.1);
+    this.camT = time;
+    B.cam.x += v * this.viewW * 0.9 * cdt;
+    if (B.cam.target !== null && B.cam.target !== undefined) { B.cam.x = lerp(B.cam.x, B.cam.target, 1 - Math.pow(1 - 0.12, cdt * 60)); if (Math.abs(B.cam.x - B.cam.target) < 2) B.cam.target = null; }
     B.cam.x = clamp(B.cam.x, 0, maxX);
     const shx = (Math.random() - 0.5) * B.shake, shy = (Math.random() - 0.5) * B.shake;
 
