@@ -3660,15 +3660,9 @@ function render() {
 
 // ----- Light over the day: a run starts in the afternoon and drives into the night -----
 // sun, sky fill on the ground, light on the vehicles, haze, night (headlights on)
-const HOURS = [
-  { sun: [1.95, 1.6, 1.16], gamb: [0.34, 0.38, 0.48], amb: [1.02, 0.98, 0.94], sky: [0.5, 0.6, 0.75], fog: 0.012, night: 0 },     // afternoon
-  { sun: [1.95, 1.22, 0.7], gamb: [0.32, 0.31, 0.42], amb: [1.04, 0.90, 0.76], sky: [0.7, 0.5, 0.45], fog: 0.02, night: 0 },      // low sun
-  { sun: [1.35, 0.58, 0.30], gamb: [0.25, 0.22, 0.36], amb: [0.76, 0.58, 0.58], sky: [0.7, 0.34, 0.3], fog: 0.035, night: 0.55 },   // dusk
-  { sun: [0.20, 0.26, 0.42], gamb: [0.085, 0.105, 0.19], amb: [0.30, 0.34, 0.50], sky: [0.1, 0.14, 0.26], fog: 0.055, night: 1 },  // night
-  { sun: [0.85, 0.62, 0.55], gamb: [0.21, 0.23, 0.33], amb: [0.62, 0.60, 0.68], sky: [0.5, 0.45, 0.5], fog: 0.045, night: 0.6 }     // dawn
-];
+const HOURS = ['afternoon', 'low', 'dusk', 'night', 'dawn'].map(h => window.Forge && Forge.hours[h]);
 function hourOf(wave) { return Math.floor(((Math.max(1, wave) - 1) % 10) / 2); }
-function mixLight(a, b, k) { const o = {}; for (const n in b) o[n] = Array.isArray(b[n]) ? b[n].map((v, i) => lerp(a[n][i], v, k)) : lerp(a[n], b[n], k); return o; }
+const mixLight = (a, b, k) => Forge.mixLight(a, b, k);
 
 const C_WARM = [1, 0.62, 0.28], C_LAMP = [1, 0.88, 0.66], C_RED = [1, 0.12, 0.06], C_RAIL = [0.44, 0.24, 1], C_LASER = [1, 0.05, 0.12], C_CYAN = [0.2, 0.8, 1];
 function forgeFrame(p) {

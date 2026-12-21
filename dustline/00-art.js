@@ -10,7 +10,7 @@ const FONT_UI = '"Barlow", "Segoe UI", system-ui, sans-serif';                  
 const Art = {
   props: {}, tiles: {},
   async load() {
-    const P = window.DUSTLINE_PROPS || {};
+    const P = { ...window.DESERT_PROPS, ...window.DUSTLINE_PROPS };
     const fonts = document.fonts ? ['600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"', '500 16px "Barlow Condensed"', '500 16px "Barlow"', '600 16px "Barlow"'].map((f) => document.fonts.load(f).catch(() => null)) : [];
     await Promise.all([...fonts, ...Object.entries(P).map(([k, m]) => new Promise((res) => {
       const i = new Image();

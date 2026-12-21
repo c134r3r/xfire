@@ -6,6 +6,9 @@ const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 // ============================================
 
 let canvas, ctx, minimapCanvas, minimapCtx;
+// Canvas size in CSS pixels. Cached, because reading offsetWidth in every
+// worldToScreen() made the browser lay the page out again mid-frame.
+let viewW = 800, viewH = 500;
 
 // Sound system: see sfx.js (SoundManager, VoiceManager)
 // Initialize sound system - audio trouble must never block the game
@@ -21,6 +24,7 @@ const dpr = window.matchMedia('(pointer: coarse)').matches
     ? Math.min(window.devicePixelRatio || 1, 2)
     : (window.devicePixelRatio || 1);
 
+let canvasDirty = false;
 // Resize canvas to match actual display size
 function resizeCanvas() {
     if (!canvas || !ctx) return;
@@ -29,16 +33,19 @@ function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const width = rect.width || canvas.clientWidth || 800;
     const height = rect.height || canvas.clientHeight || 500;
+    viewW = width;
+    viewH = height;
 
     // Set canvas internal dimensions for high DPI
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset transform
-    ctx.scale(dpr, dpr);
+    const c = canvas.getContext('2d'), scale = BattleFX.on ? BattleFX.layerScale(dpr) : dpr;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    c.setTransform(scale, 0, 0, scale, 0, 0);
 
     // Enable image smoothing
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    BattleFX.resize(width, height, dpr);
 
     console.log(`Canvas resized to ${width}x${height} (${canvas.width}x${canvas.height} internal)`);
 }
@@ -51,13 +58,17 @@ function initializeCanvases() {
         return false;
     }
 
-    ctx = canvas.getContext('2d', { alpha: false, antialias: true });
+    // transparent when Forge draws the ground underneath
+    ctx = canvas.getContext('2d', { alpha: typeof Forge !== 'undefined' && Forge.supported() });
     if (!ctx) {
         console.error('Could not get 2D context!');
         return false;
     }
 
-    // Canvas will be properly sized when game starts (when visible)
+    BattleFX.init(canvas, ctx);
+    BattleFX.loadProps();
+    // the layout can change without a window resize (sidebar, fullscreen)
+    if (window.ResizeObserver) new ResizeObserver(() => { canvasDirty = true; }).observe(canvas);
 
     minimapCanvas = document.getElementById('minimap');
     if (!minimapCanvas) {
@@ -362,15 +373,15 @@ function worldToScreen(x, y) {
     const isoX = (x - y) * (TILE_WIDTH / 2) * zoom;
     const isoY = (x + y) * (TILE_HEIGHT / 2) * zoom;
     return {
-        x: isoX - game.camera.x * zoom + canvas.offsetWidth / 2,
-        y: isoY - game.camera.y * zoom + canvas.offsetHeight / 2
+        x: isoX - game.camera.x * zoom + viewW / 2,
+        y: isoY - game.camera.y * zoom + viewH / 2
     };
 }
 
 function screenToWorld(sx, sy) {
     const zoom = getZoom();
-    const x = (sx - canvas.offsetWidth / 2) / zoom + game.camera.x;
-    const y = (sy - canvas.offsetHeight / 2) / zoom + game.camera.y;
+    const x = (sx - viewW / 2) / zoom + game.camera.x;
+    const y = (sy - viewH / 2) / zoom + game.camera.y;
     const worldX = (x / (TILE_WIDTH / 2) + y / (TILE_HEIGHT / 2)) / 2;
     const worldY = (y / (TILE_HEIGHT / 2) - x / (TILE_WIDTH / 2)) / 2;
     return { x: worldX, y: worldY };
@@ -401,37 +412,47 @@ function tileFog(tx, ty) {
 }
 function isVisible(tx, ty) { return tileFog(tx, ty) === 2; }
 
-// Bake the current fog state into a tiny canvas (one pixel per tile).
-// Rebuilt whenever updateFogOfWar runs; blitted with an affine transform.
+// The shroud is a tiny canvas with one pixel per tile, blitted with an affine
+// transform. updateFogCanvas() sets where it should go (whenever
+// updateFogOfWar runs), drawFog() eases it there so nothing pops.
+// Around the map lie FM extra pixels: one opaque one, or with the GPU
+// renderer a strip that fades its scenery into the dark.
+let fogGoal = null, fogNow = null, fogImage = null, fogMoving = false;
 function updateFogCanvas() {
-    const mapSize = getMapSize();
-    // one pixel per tile plus an opaque one-pixel border, so smoothing
-    // never lets the terrain edge bleed through the shroud
-    const N = mapSize + 2;
-    if (!fogCanvas || fogCanvas.width !== N) {
+    const mapSize = getMapSize(), gpu = BattleFX.on, FM = gpu ? 8 : 1, N = mapSize + 2 * FM;
+    const fresh = !fogCanvas || fogCanvas.width !== N;
+    if (fresh) {
         fogCanvas = document.createElement('canvas');
-        fogCanvas.width = N;
-        fogCanvas.height = N;
+        fogCanvas.width = fogCanvas.height = N;
+        fogGoal = new Float32Array(N * N); fogNow = new Float32Array(N * N);
+        fogImage = fogCanvas.getContext('2d').createImageData(N, N);
     }
-    const fctx = fogCanvas.getContext('2d');
-    const img = fctx.createImageData(N, N);
-    for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
-    for (let y = 0; y < mapSize; y++) {
-        const row = game.fogOfWar[y];
-        for (let x = 0; x < mapSize; x++) {
-            const fog = row ? (row[x] ?? 0) : 0;
-            img.data[((y + 1) * N + x + 1) * 4 + 3] = fog === 2 ? 0 : (fog === 1 ? 150 : 255);
-        }
+    const at = (x, y) => { const f = game.fogOfWar[y] ? (game.fogOfWar[y][x] ?? 0) : 0; return f === 2 ? 0 : f === 1 ? 150 : 255; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const tx = x - FM, ty = y - FM, ix = Math.max(0, Math.min(mapSize - 1, tx)), iy = Math.max(0, Math.min(mapSize - 1, ty));
+        const out = Math.max(Math.abs(tx - ix), Math.abs(ty - iy));
+        const v = at(ix, iy);
+        // the canyon rim behind the map carries its own fade to black
+        const behind = gpu && Math.max(tx, ty) < mapSize && Math.min(tx, ty) < 0;
+        fogGoal[y * N + x] = !out || behind ? v : gpu ? Math.max(v, Math.min(1, (out - 0.4) / BattleFX.MT) * 255) : 255;
     }
-    fctx.putImageData(img, 0, 0);
+    if (fresh || !game.tick) fogNow.set(fogGoal);
+    fogMoving = true;
 }
 
-// One smoothed drawImage covers the whole shroud: pixel (tx+1, ty+1)
-// maps onto tile [tx, tx+1) x [ty, ty+1) under the iso transform.
-function drawFog() {
+function drawFog(frameDt = 1 / 60) {
     if (!fogCanvas) return;
-    const zoom = getZoom();
-    const mapSize = getMapSize();
+    if (fogMoving) {
+        const k = 1 - Math.exp(-frameDt * 9), d = fogImage.data;
+        fogMoving = false;
+        for (let i = 0; i < fogNow.length; i++) {
+            const gap = fogGoal[i] - fogNow[i];
+            if (gap > 1 || gap < -1) { fogNow[i] += gap * k; fogMoving = true; } else fogNow[i] = fogGoal[i];
+            d[i * 4 + 3] = fogNow[i];
+        }
+        fogCanvas.getContext('2d').putImageData(fogImage, 0, 0);
+    }
+    const zoom = getZoom(), N = fogCanvas.width, FM = (N - getMapSize()) / 2;
     const o = worldToScreen(0, 0);
     const a = (TILE_WIDTH / 2) * zoom;
     const b = (TILE_HEIGHT / 2) * zoom;
@@ -439,7 +460,7 @@ function drawFog() {
     ctx.translate(o.x, o.y);
     ctx.transform(a, b, -a, b, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(fogCanvas, -1, -1, mapSize + 2, mapSize + 2);
+    ctx.drawImage(fogCanvas, -FM, -FM, N, N);
     ctx.restore();
 }
 // (the former #vignette overlay was removed - it read as a gray film
@@ -546,6 +567,7 @@ function resolveUnitCollisions() {
 
 function addDecal(decal) {
     if (!game.decals) game.decals = [];
+    if (BattleFX.decal(decal)) return;
     decal.maxLife = decal.life;
     game.decals.push(decal);
     if (game.decals.length > 110) game.decals.shift();
@@ -868,7 +890,7 @@ function renderMinimap() {
     }
 
     // Camera viewport: the screen rectangle projected onto the map
-    const corners = [[0, 0], [canvas.offsetWidth, 0], [canvas.offsetWidth, canvas.offsetHeight], [0, canvas.offsetHeight]]
+    const corners = [[0, 0], [viewW, 0], [viewW, viewH], [0, viewH]]
         .map(([x, y]) => { const w = screenToWorld(x, y); return worldToMinimap(w.x, w.y); });
     m.strokeStyle = 'rgba(255,255,255,0.9)';
     m.lineWidth = 1.2;
@@ -1407,7 +1429,9 @@ function updateUnits(dt) {
         }
 
         // Dust trail behind moving vehicles
-        if (unit._moving && type.category !== 'infantry' && Math.random() < 0.14) {
+        if (BattleFX.on) {
+            if (unit._moving && type.category !== 'infantry') BattleFX.tracks(unit, type);
+        } else if (unit._moving && type.category !== 'infantry' && Math.random() < 0.14) {
             game.particles.push({
                 x: unit.x - Math.cos(unit.angle) * unitRadius(type),
                 y: unit.y - Math.sin(unit.angle) * unitRadius(type),
@@ -1951,6 +1975,7 @@ function updateBuildings(dt) {
         // Death check
         if (building.hp <= 0 && !building.isUnderConstruction) {
             createExplosion(building.x, building.y, true);
+            if (BattleFX.on) BattleFX.collapse(building, type.size);
             SoundManager.play('building_collapse', { x: building.x, y: building.y });
             blockTilesFor(building, false);
             addDecal({
@@ -3521,6 +3546,27 @@ function addToProductionQueue(building, unitType) {
     return true;
 }
 
+// Canvas 2D muzzle flash and the smoke of heavy weapons
+function muzzleParticles(mx, my, mz, ang, weapon, faction) {
+    game.particles.push({
+        x: mx, y: my, z: mz, vx: 0, vy: 0, vz: 0,
+        color: faction === 'series9' ? '#9dffd0' : (weapon === 'flame' ? '#ffb347' : '#ffe08a'),
+        size: weapon === 'cannon' || weapon === 'arty' ? 9 : (weapon === 'mg' ? 4 : 6),
+        life: 0.25, type: 'muzzle', noGravity: true
+    });
+    if (weapon !== 'cannon' && weapon !== 'arty' && weapon !== 'rocket') return;
+    for (let k = 0; k < 4; k++) {
+        game.particles.push({
+            x: mx, y: my, z: mz,
+            vx: Math.cos(ang + (Math.random() - 0.5) * 0.9) * 0.03,
+            vy: Math.sin(ang + (Math.random() - 0.5) * 0.9) * 0.03,
+            vz: 0.12 + Math.random() * 0.1,
+            color: '#b8b0a0', size: 5 + Math.random() * 4,
+            life: 0.8, type: 'smoke', noGravity: true
+        });
+    }
+}
+
 function fireProjectile(source, target, customDamage) {
     const type = UNIT_TYPES[source.type] || BUILDING_TYPES[source.type];
     let damage = customDamage || type.damage;
@@ -3556,24 +3602,8 @@ function fireProjectile(source, target, customDamage) {
     const mx = source.x + Math.cos(ang) * muzzle;
     const my = source.y + Math.sin(ang) * muzzle;
     const mz = isUnit ? (type.category === 'infantry' ? 7 : 9 + type.size * 0.3) : (weapon === 'cannon' ? 26 : 22);
-    game.particles.push({
-        x: mx, y: my, z: mz, vx: 0, vy: 0, vz: 0,
-        color: faction === 'series9' ? '#9dffd0' : (weapon === 'flame' ? '#ffb347' : '#ffe08a'),
-        size: weapon === 'cannon' || weapon === 'arty' ? 9 : (weapon === 'mg' ? 4 : 6),
-        life: 0.25, type: 'muzzle', noGravity: true
-    });
-    if (weapon === 'cannon' || weapon === 'arty' || weapon === 'rocket') {
-        for (let k = 0; k < 4; k++) {
-            game.particles.push({
-                x: mx, y: my, z: mz,
-                vx: Math.cos(ang + (Math.random() - 0.5) * 0.9) * 0.03,
-                vy: Math.sin(ang + (Math.random() - 0.5) * 0.9) * 0.03,
-                vz: 0.12 + Math.random() * 0.1,
-                color: '#b8b0a0', size: 5 + Math.random() * 4,
-                life: 0.8, type: 'smoke', noGravity: true
-            });
-        }
-    }
+    if (BattleFX.on) BattleFX.muzzle(mx, my, mz, ang, weapon, faction);
+    else muzzleParticles(mx, my, mz, ang, weapon, faction);
     // recoil kick for the renderer
     source._recoil = 4;
 
@@ -3707,8 +3737,8 @@ function isHostileTo(ent, playerId) {
 
 function onScreen(ent, margin = 0) {
     const s = worldToScreen(ent.x, ent.y);
-    return s.x >= -margin && s.x <= canvas.offsetWidth + margin &&
-           s.y >= -margin && s.y <= canvas.offsetHeight + margin;
+    return s.x >= -margin && s.x <= viewW + margin &&
+           s.y >= -margin && s.y <= viewH + margin;
 }
 
 // Screen-space hit test that matches what the player sees: units are
@@ -4478,15 +4508,15 @@ window.requestMobileImmersion = function requestMobileImmersion() {
                 if (typeof cycleSidebarTab === 'function') cycleSidebarTab(e.shiftKey ? -1 : 1);
                 break;
             case '+': case '=':
-                zoomAt(canvas.offsetWidth / 2, canvas.offsetHeight / 2, gameSettings.zoom * 1.12);
+                zoomAt(viewW / 2, viewH / 2, gameSettings.zoom * 1.12);
                 e.preventDefault();
                 break;
             case '-': case '_':
-                zoomAt(canvas.offsetWidth / 2, canvas.offsetHeight / 2, gameSettings.zoom / 1.12);
+                zoomAt(viewW / 2, viewH / 2, gameSettings.zoom / 1.12);
                 e.preventDefault();
                 break;
             case '0':
-                zoomAt(canvas.offsetWidth / 2, canvas.offsetHeight / 2, 1);
+                zoomAt(viewW / 2, viewH / 2, 1);
                 break;
             default:
                 // sidebar hotkeys (shown on the buttons)
@@ -4554,8 +4584,8 @@ function updateCamera(frameDt = 1 / 60) {
     if (canvas && game.status === 'PLAYING' && !game.paused) {
         const mx = game.mouse.x;
         const my = game.mouse.y;
-        const cw = canvas.offsetWidth;
-        const ch = canvas.offsetHeight;
+        const cw = viewW;
+        const ch = viewH;
         const zoom = getZoom();
         const edgeSpeed = EDGE_SCROLL_SPEED * k / zoom;
 
@@ -5136,9 +5166,14 @@ function gameLoop(timestamp) {
     const frameDt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.25);
     lastTime = timestamp;
 
+    if (canvasDirty) { canvasDirty = false; const r = canvas.getBoundingClientRect(); if (r.width && (Math.abs(r.width - viewW) > 0.5 || Math.abs(r.height - viewH) > 0.5)) resizeCanvas(); }
     canvas.classList.toggle('placing-building', !!game.placingBuilding);
 
-    if (game.status === 'PLAYING') {
+    if (BattleFX.loading) {
+        // the map is still being baked; the battle has not begun
+        BattleFX.step();
+        simAccumulator = 0;
+    } else if (game.status === 'PLAYING') {
         updateCamera(frameDt);
         simAccumulator += frameDt;
         let steps = 0;

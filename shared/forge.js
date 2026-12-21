@@ -108,7 +108,7 @@ void main(){
 }`;
 
 FS.surface = HEAD + NOISE + `in vec2 v; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-uniform sampler2D uH; uniform vec2 uW; uniform vec2 uTx; uniform vec3 uSun; uniform float uSeed,uHk; uniform vec3 uC[8]; uniform vec2 uStrata;
+uniform sampler2D uH; uniform vec2 uW; uniform vec2 uTx; uniform vec3 uSun; uniform float uSeed,uHk; uniform vec3 uC[8]; uniform vec2 uStrata; uniform float uOil;
 float H(vec2 w){ return texture(uH,w/uW).r; }
 void main(){
   vec2 w=v*uW, s=w+uSeed*131.7; vec4 c=texelFetch(uH,ivec2(gl_FragCoord.xy),0); float h=c.r, e=uTx.x;
@@ -137,7 +137,8 @@ void main(){
   rk=mix(rk,mix(uC[4],uC[1],.45)*(.8+m3*.35),flat_*uStrata.y);
   rk*=.72+.5*fbm(s*.05+90.);
   vec3 col=mix(sand,rk,max(rock,blk*.85));
-  float rd=road*(.72+.4*m3);
+  // the road channel can hold oil instead: a stained rim and a black pool
+  float rd=uOil>0.?max(smoothstep(.0,.55,road)*(.35+.5*m3),smoothstep(.5,.62,road)):road*(.72+.4*m3);
   col=mix(col,uC[5]*(.86+m2*.3),clamp(rd,0.,1.));
   // drifted sand settles in sheltered corners of the rock
   col=mix(col,sand*1.02,rock*flat_*smoothstep(.93,.7,ao)*.7);
@@ -187,13 +188,14 @@ uniform sampler2D uSrc,uL0,uL1,uNoi; uniform vec2 uView; uniform vec4 uM; unifor
 uniform vec3 uAmb,uSunC,uSunD,uFog; uniform vec4 uK; // uK: relief, rim, lit gain, keep-bright
 uniform vec4 uCloud; uniform vec2 uWind;
 #ifdef GROUND
-uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit;
+uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil;
 #endif
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 vec3 hot(float t){ return vec3(1.,.32,.06)*t+vec3(.9,.7,.25)*max(0.,t-.8)+vec3(.4,.6,.9)*max(0.,t-2.); }
 void main(){
   vec2 px=vec2(v.x,1.-v.y)*uView; vec2 w=mat2(uInv.xy,uInv.zw)*(px-uO.xy);
-  vec4 l0=texture(uL0,v), l1=texture(uL1,v); vec3 ld=l1.w>1e-4?l1.xyz/l1.w:vec3(0.,0.,1.); float dirn=clamp(length(ld),0.,1.);
+  vec4 l0=texture(uL0,v), l1=texture(uL1,v); l0.rgb/=1.+.2*max(l0.r,max(l0.g,l0.b)); // many lamps on one spot do not burn it out
+  vec3 ld=l1.w>1e-4?l1.xyz/l1.w:vec3(0.,0.,1.); float dirn=clamp(length(ld),0.,1.);
   float cl=1.;
   if(uCloud.w>0.){ vec2 q=w*uCloud.z+uWind*uT*uCloud.x; cl=1.-uCloud.w*smoothstep(.44,.66,texture(uNoi,q).g*.62+texture(uNoi,q*2.3+.4).g*.38); }
   vec3 g=vec3(0.);
@@ -215,6 +217,8 @@ void main(){
   alb*=1.-clamp(dc.b,0.,1.)*.42;
   vec3 wv=vec3(0.);
   if(liq>0.01){ vec2 q=w*.012; wv.xy=vec2(texture(uNoi,q+uT*vec2(.012,.005)).g-texture(uNoi,q*1.7-uT*vec2(.009,.011)).g, texture(uNoi,q.yx*1.3+uT*.01).g-.5)*.32; N=normalize(mix(N,vec3(wv.xy,1.),liq)); }
+  float oil=uOil>0.?smoothstep(.5,.62,t2.g)*(1.-smoothstep(.35,.8,soot)):0.;
+  if(oil>.01){ vec2 q=w*.016; wv.xy=vec2(texture(uNoi,q+uT*.006).g-.5,texture(uNoi,q.yx-uT*.005).g-.5)*.2; N=mix(N,vec3(wv.xy,1.),oil); }
   N=normalize(N);
   float cav=mix(1.,smoothstep(.1,.6,det.a),.35);
   float ndl=max(dot(N,uSunD),0.)*t1.z;
@@ -222,8 +226,9 @@ void main(){
   float ll=max(dot(N,ld),0.)+(1.-dirn)*.55; light+=l0.rgb*ll*uK.z*(.6+.4*t0.a);
   g=alb*light;
   // wet and oily surfaces mirror the sky and the fires around them
-  vec3 V=vec3(0.,.35,.94); float sp=pow(max(dot(reflect(-uSunD,N),V),0.),60.)*t1.z*cl; float wet=max(liq,smoothstep(.03,.4,t2.b)*.4);
-  g+=wet*(uSky*(.16+.5*pow(1.-max(dot(N,V),0.),2.))+uSunC*sp*1.6+l0.rgb*pow(max(dot(N,normalize(ld+V)),0.),18.)*1.4);
+  vec3 V=vec3(0.,.35,.94); float sp=pow(max(dot(reflect(-uSunD,N),V),0.),60.)*t1.z*cl; float wet=max(max(liq,oil),smoothstep(.03,.4,t2.b)*.4);
+  g+=wet*(uSky*(1.-.78*oil)*(.16+.5*pow(1.-max(dot(N,V),0.),2.))+uSunC*sp*1.6+l0.rgb*pow(max(dot(N,normalize(ld+V)),0.),18.)*(1.4-.9*oil));
+  if(oil>.01){ float th=texture(uNoi,w*.0045+wv.xy*.5).g*3.+N.x*4.; g+=oil*(.5+.5*cos(6.283*(th+vec3(0.,.33,.67))))*(uSky+l0.rgb)*.05*smoothstep(.5,.7,texture(uNoi,w*.006+.3).g+N.y*1.5); }
   g+=hot(clamp(dc.a,0.,4.)*smoothstep(.25,.85,texture(uNoi,w*.02).r+.25*sin(uT*3.+w.x*.1)))*1.5;
 #ifndef LITE
   // sand smoking across the ground with the wind
@@ -381,6 +386,17 @@ Forge.supported = function () {
   if (want !== 'on' && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) return no('software renderer');
   return (support = true);
 };
+
+// Times of day, the same in every game: sun, ground ambient, what the sprites get, sky, haze, darkness
+Forge.hours = {
+  noon: { sun: [1.95, 1.72, 1.34], gamb: [.36, .41, .5], amb: [1.04, 1.02, .98], sky: [.5, .62, .8], fog: .008, night: 0 },
+  afternoon: { sun: [1.95, 1.6, 1.16], gamb: [.34, .38, .48], amb: [1.02, .98, .94], sky: [.5, .6, .75], fog: .012, night: 0 },
+  low: { sun: [1.95, 1.22, .7], gamb: [.32, .31, .42], amb: [1.04, .9, .76], sky: [.7, .5, .45], fog: .02, night: 0 },
+  dusk: { sun: [1.35, .58, .3], gamb: [.25, .22, .36], amb: [.76, .58, .58], sky: [.7, .34, .3], fog: .035, night: .55 },
+  night: { sun: [.2, .26, .42], gamb: [.085, .105, .19], amb: [.3, .34, .5], sky: [.1, .14, .26], fog: .055, night: 1 },
+  dawn: { sun: [.85, .62, .55], gamb: [.21, .23, .33], amb: [.62, .6, .68], sky: [.5, .45, .5], fog: .045, night: .6 }
+};
+Forge.mixLight = function (a, b, k) { const o = {}; for (const n in b) o[n] = Array.isArray(b[n]) ? b[n].map((v, i) => a[n][i] + (v - a[n][i]) * k) : a[n] + (b[n] - a[n]) * k; return o; };
 
 const PF = 20, MAXP = 8192, MAXI = 640, LF = 12, MAXL = 160, DF = 8, MAXD = 512;
 const lin = (r) => r * r;
@@ -666,7 +682,7 @@ Forge.create = function (opts) {
       f4('uP', s.dune, s.slope, s.warp, s.depth); f4('uR', s.ledges, s.crack, 0, s.plateau); tri(); }); });
     for (let i = 0; i < strips; i++) jobs.push(() => strip(i, () => {
       bind(sf, w, h); use(prog('surface', QUAD_VS, FS.surface)); tex(0, 'uH', hm); f2('uW', s.w, s.h); f2('uTx', 1 / k, 1 / k); f3('uSun', sun); f1('uSeed', s.seed); f1('uHk', hk);
-      f2('uStrata', s.strata, s.sandTop); gl.uniform3fv(cur.uC, new Float32Array(s.colors.flat())); tri(); }));
+      f2('uStrata', s.strata, s.sandTop); f1('uOil', s.oil ? 1 : 0); gl.uniform3fv(cur.uC, new Float32Array(s.colors.flat())); tri(); }));
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     for (const t of [t0, t1, t2]) jobs.push(() => { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
     jobs.push(() => { gl.deleteTexture(mask); gl.deleteFramebuffer(hf); gl.deleteFramebuffer(sf); if (!s.keepHeight) gl.deleteTexture(hm); });
@@ -804,7 +820,7 @@ Forge.create = function (opts) {
     f3('uAmb', L.amb); f3('uFog', L.fog); f4('uK', L.relief, L.rim, L.gain, L.keep); f4('uCloud', .012, 0, L.cloudScale, L.cloud); f2('uWind', L.wind[0], L.wind[1]);
     if (ground) {
       tex(4, 'uT0', G.t0); tex(5, 'uT1', G.t1); tex(6, 'uT2', G.t2); tex(7, 'uDec', G.dec); tex(8, 'uDet', detail, gl.TEXTURE_2D_ARRAY);
-      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail);
+      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail); f1('uOil', G.spec.oil ? 1 : 0);
     }
     tri();
 
@@ -860,7 +876,7 @@ Forge.create = function (opts) {
   };
   F.setLevel = (n) => { n = Math.max(0, Math.min(LV.length - 1, n)); if (n === F.level && T) return; F.level = n; dirty = true; if (F.onlevel) F.onlevel(n); };
   F.reset = function () { flashes.length = shocks.length = heats.length = 0; lightBuf.n = immBuf.n = decBuf.n = 0; for (let i = 0; i < MAXP; i++) partBuf.data[i * PF + 3] = -1e6; dirtyFrom = 0; dirtyN = MAXP; head = 0; F.clearDecals(); };
-  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get cur() { return cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
+  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, sync, get cur() { return cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
   return F;
 };
 

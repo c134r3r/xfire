@@ -494,6 +494,7 @@ const Terrain = (() => {
     function build() {
         const ms = getMapSize();
         SEED = (Math.random() * 100000) | 0;
+        if (BattleFX.on) { cache = null; walls = []; BattleFX.build(SEED); return; }
         const W = ms * TILE_WIDTH + PAD * 2;
         const H = ms * TILE_HEIGHT + PAD * 2 + 20;
         const cv = document.createElement('canvas');
@@ -604,6 +605,7 @@ const Terrain = (() => {
     }
 
     function paintOil(tx, ty) {
+        if (BattleFX.on) { BattleFX.oilSpent(tx, ty); return; }
         if (!cache) return;
         const tile = game.map[ty]?.[tx];
         if (!tile || !tile.oil) return;
@@ -614,9 +616,10 @@ const Terrain = (() => {
 
     // Blit the visible part of the cache
     function draw() {
+        if (BattleFX.on) { BattleFX.drawProps(); return; }
         if (!cache) return;
         const zoom = getZoom();
-        const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+        const cw = viewW, ch = viewH;
         const o = worldToScreen(0, 0);
         const ox = o.x - cache.x0 * zoom, oy = o.y - PAD * zoom;   // screen pos of cache (0,0)
         let sx = -ox / zoom, sy = -oy / zoom, sw = cw / zoom, sh = ch / zoom;
@@ -629,6 +632,7 @@ const Terrain = (() => {
     }
 
     function drawWall(w) {
+        if (w.img) { BattleFX.drawWall(w); return; }
         if (!w.sprite) w.sprite = makeWallSprite(w.tx, w.ty);
         const zoom = getZoom();
         const s = worldToScreen(w.x, w.y);
@@ -640,7 +644,7 @@ const Terrain = (() => {
     function drawOilAnimations() {
         if (!game.oilTiles) return;
         const zoom = getZoom();
-        const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+        const cw = viewW, ch = viewH;
         const now = Date.now();
         for (const t of game.oilTiles) {
             const tile = game.map[t.y]?.[t.x];
@@ -661,9 +665,9 @@ const Terrain = (() => {
     }
 
     function visibleWalls(out) {
-        const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+        const cw = viewW, ch = viewH;
         const zoom = getZoom();
-        for (const w of walls) {
+        for (const w of BattleFX.on ? BattleFX.walls : walls) {
             if (tileFog(w.tx, w.ty) === 0) continue;
             const s = worldToScreen(w.x, w.y);
             if (s.x < -60 * zoom || s.x > cw + 60 * zoom || s.y < -20 * zoom || s.y > ch + 90 * zoom) continue;
@@ -679,7 +683,10 @@ const Terrain = (() => {
         drawOilAnimations,
         visibleWalls,
         repaintOil: paintOil,
-        reset() { cache = null; walls = []; },
-        get ready() { return !!cache; }
+        // noise and brushes for battle-fx.js, which plants the same props
+        hash, fbm, seededRnd,
+        paint: { tuft, deadBush, bones },
+        reset() { cache = null; walls = []; BattleFX.reset(); },
+        get ready() { return BattleFX.on ? BattleFX.ready : !!cache; }
     };
 })();
