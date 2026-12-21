@@ -87,12 +87,14 @@ const armyPower = (a) => a.inf * 1 + a.veh * 2.3 + a.art * 3.1;
 // mask is tinted per side. Screen-angle -> sheet column: the pack is baked
 // for the isometric XFire camera, where column 14 faces screen-right.
 const Sprites = {
-  entries: new Map(), cache: new Map(), loaded: false, OUT: 2,
+  entries: new Map(), cache: new Map(), cacheBytes: 0, CACHE_MAX: 160e6, loaded: false, OUT: 2,
   async load() {
-    const all = window.XFIRE_ASSETS || {};
+    // 4 px per logical px where DUSTLINE's own HQ bake exists, else the shared 2x pack
+    const std = window.XFIRE_ASSETS || {}, hq = window.XFIRE_ASSETS_HQ || {};
     const img = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-    const jobs = [];
-    for (const fac of Object.keys(all)) for (const [key, e] of Object.entries(all[fac])) {
+    const jobs = [], merged = {};
+    for (const src of [std, hq]) for (const fac of Object.keys(src)) merged[fac] = { ...(merged[fac] || {}), ...src[fac] };
+    for (const fac of Object.keys(merged)) for (const [key, e] of Object.entries(merged[fac])) {
       if (!/^(unit\|(trooper|bike|artillery|buggy|tank)|building\|(hq|derrick|factory|bunker|tower|barracks|powerStation))\|/.test(key)) continue;
       jobs.push((async () => {
         const [color, mask] = await Promise.all([img(e.color), img(e.mask)]);
@@ -106,22 +108,37 @@ const Sprites = {
           for (let i = 0; i < d.data.length; i += 4) { const v = d.data[i]; d.data[i + 3] = v > 8 ? v : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
           mc.putImageData(d, 0, 0);
         }
-        this.entries.set(key, { ...e, colorImg: color, maskA });
+        this.entries.set(key, { ...e, O: e.out || this.OUT, colorImg: color, maskA });
       })());
     }
     await Promise.all(jobs);
     this.loaded = true;
   },
   dirFromAngle(a) { return ((Math.round(14 + a / TAU * 16) % 16) + 16) % 16; },
+  // LRU cache capped by pixel memory: the 4x sheets hold ~230 KB per cell
+  // (and a third more for the mips), so a long campaign must not keep them all
+  lru(key) {
+    const c = this.cache.get(key);
+    if (c) { this.cache.delete(key); this.cache.set(key, c); }
+    return c;
+  },
+  put(key, c) {
+    const size = (cv) => cv.width * cv.height * 4;
+    this.cache.set(key, c); this.cacheBytes += size(c) * (4 / 3);
+    for (const [k, v] of this.cache) {
+      if (this.cacheBytes <= this.CACHE_MAX || k === key) break;
+      this.cache.delete(k); this.cacheBytes -= size(v) * (4 / 3); v.mips = null;
+    }
+  },
   // one tinted cell, cached; returns canvas with anchor info or null
   cell(kind, role, fac, dir, frame) {
     const e = this.entries.get(`${kind}|${role}|${fac}`);
     if (!e) return null;
     frame = Math.min(frame, e.frames - 1); dir = dir % e.dirs;
     const key = `${kind}|${role}|${fac}|${dir}|${frame}`;
-    let c = this.cache.get(key);
+    let c = this.lru(key);
     if (c) return c;
-    const O = this.OUT, cw = e.w * O, ch = e.h * O, sx = dir * cw, sy = frame * ch;
+    const O = e.O, cw = e.w * O, ch = e.h * O, sx = dir * cw, sy = frame * ch;
     c = mkCanvas(cw, ch);
     const cc = c.getContext('2d');
     cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
@@ -135,21 +152,41 @@ const Sprites = {
       cc.globalCompositeOperation = 'source-over';
     }
     c.w = e.w; c.h = e.h; c.ax = e.ax; c.ay = e.ay; c.frames = e.frames;
-    this.cache.set(key, c);
+    this.put(key, c);
     return c;
   },
   frames(kind, role, fac) { const e = this.entries.get(`${kind}|${role}|${fac}`); return e ? e.frames : 1; },
   // draw at (x, y) = ground point, scale s
+  // Pre-filtered half-size copies: the browser's bilinear filter only looks at
+  // 2x2 texels, so shrinking a 4x sheet by more than 2x shimmers. Each level is
+  // a properly box-filtered halving of the one before.
+  mip(c, lvl) {
+    if (!c.mips) c.mips = [c];
+    while (c.mips.length <= lvl) {
+      const src = c.mips[c.mips.length - 1];
+      const m = mkCanvas(Math.max(1, Math.ceil(src.width / 2)), Math.max(1, Math.ceil(src.height / 2)));
+      const g = m.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src, 0, 0, m.width, m.height);
+      c.mips.push(m);
+    }
+    return c.mips[lvl];
+  },
+  // draw at (x, y) = ground point, scale s
   draw(ctx, kind, role, fac, dir, frame, x, y, s) {
     const c = this.cell(kind, role, fac, dir, frame);
     if (!c) return false;
-    ctx.drawImage(c, x - c.ax * s, y - c.ay * s, c.w * s, c.h * s);
+    // device pixels the sprite lands on per stored pixel
+    const t = ctx.getTransform(), k = Math.hypot(t.a, t.b) * s * c.w / c.width;
+    const lvl = k < 0.7 ? Math.min(3, Math.floor(Math.log2(1 / k) + 0.35)) : 0;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(lvl ? this.mip(c, lvl) : c, x - c.ax * s, y - c.ay * s, c.w * s, c.h * s);
     return true;
   },
   // burnt wreck: darkened silhouette of the unit
   wreck(role, fac, dir) {
     const key = `wreck|${role}|${fac}|${dir}`;
-    let c = this.cache.get(key);
+    let c = this.lru(key);
     if (c) return c;
     const base = this.cell('unit', role, fac, dir, 0);
     if (!base) return null;
@@ -158,7 +195,7 @@ const Sprites = {
     cc.filter = 'brightness(0.32) saturate(0.2) sepia(0.4)';
     cc.drawImage(base, 0, 0);
     c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay;
-    this.cache.set(key, c);
+    this.put(key, c);
     return c;
   }
 };

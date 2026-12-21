@@ -44,6 +44,9 @@ function refreshSide() {
   });
   $('recruitLbl').textContent = `Recruit at ${F.capital}`;
   $('endTurn').disabled = game.mode !== 'map';
+  const rt = game.mode === 'map' ? Camp.raidTarget(game.selArmy) : -1;
+  show('raidBtn', rt >= 0);
+  if (rt >= 0) $('raidBtn').textContent = `Raid convoy at ${RDEF[rt].name}`;
   // info: selected army or hovered region
   const a = game.selArmy, r = a ? a.r : MapView.hover;
   let html = '';
@@ -146,6 +149,9 @@ function clickRegion(r, shift) {
       let mover = a;
       if (shift) { mover = Camp.splitOff(a); if (!mover) { Snd.deny(); return; } }
       if (it.kind === 'battle') { promptBattle(mover, it.other, mover !== a ? a : null); return; }
+      if (it.kind === 'capture' && s.regions[r].owner === s.ai && ['town', 'capital'].includes(RDEF[r].type) && mover.inf > 0) {
+        promptStorm(mover, r, mover !== a ? a : null); return;
+      }
       const from = mover.r;
       Camp.doMove(mover, r);
       if (mover.r === r) MapView.animate(mover, from, r);
@@ -169,6 +175,101 @@ document.querySelectorAll('.rbtn').forEach((b) => b.addEventListener('click', ()
   refreshSide();
 }));
 $('endTurn').addEventListener('click', () => endTurn());
+
+// ---------- minigames: convoy raid + bunker assault ----------
+let miniPending = null;
+function openMini(cfg) {
+  miniPending = cfg;
+  game.mode = 'prompt';
+  $('mpEye').textContent = cfg.eye; $('mpTitle').textContent = cfg.title;
+  $('mpSub').textContent = cfg.sub; $('mpOdds').textContent = cfg.odds;
+  show('miniPrompt', true); Snd.radio();
+  refreshSide();
+}
+function closeMini(back = true) {
+  show('miniPrompt', false);
+  if (back) { game.mode = 'map'; game.selArmy = null; }
+}
+function stormChance(a, r) { return clamp(0.3 + 0.07 * a.inf + 0.05 * a.veh + 0.04 * a.art - (RDEF[r].type === 'capital' ? 0.25 : 0), 0.1, 0.9); }
+function promptStorm(a, r, splitFrom) {
+  const s = Camp.s, chance = stormChance(a, r);
+  openMini({
+    kind: 'bunker', a, r, splitFrom,
+    eye: 'Fortified ' + RDEF[r].type, title: `STORM ${RDEF[r].name}`,
+    sub: `${FACTIONS[s.ai].name} have dug in. Lead the assault yourself - every soldier you lose costs one infantry. Plant a charge on the blast door.`,
+    odds: `${Math.min(5, a.inf)} lives · auto-resolve: ${Math.round(chance * 100)}% success, costs 1-3 infantry`
+  });
+}
+function promptRaid() {
+  const s = Camp.s, a = game.selArmy, r = Camp.raidTarget(a);
+  if (r < 0) return;
+  openMini({
+    kind: 'convoy', a, r,
+    eye: 'Pipeline raid', title: `RAID AT ${RDEF[r].name}`,
+    sub: `An oil convoy of ${FACTIONS[s.ai].name} is rolling through. Jump aboard, fight your way to the cab and the load is yours. The army counts as moved.`,
+    odds: `3 lives · haul up to ${Math.min(s.oil[s.ai], 120)} oil + 15 per drum · auto-resolve: 55% chance for half`
+  });
+}
+$('raidBtn').addEventListener('click', () => { if (game.mode === 'map') promptRaid(); });
+$('mpCancel').addEventListener('click', () => {
+  const m = miniPending; if (!m) return;
+  if (m.splitFrom) { for (const t of TYPES) m.splitFrom[t] += m.a[t]; Camp.removeArmy(m.a); }
+  miniPending = null; closeMini(); refreshSide();
+});
+$('mpAuto').addEventListener('click', () => {
+  const m = miniPending; if (!m) return;
+  closeMini();
+  if (m.kind === 'convoy') finishRaid(m, { ok: Math.random() < 0.55, oil: 0 }, 0.5);
+  else finishStorm(m, { ok: Math.random() < stormChance(m.a, m.r), deaths: Math.floor(rand(1, 4)) });
+});
+$('mpGo').addEventListener('click', () => {
+  const m = miniPending; if (!m) return;
+  closeMini(false);
+  const s = Camp.s;
+  game.mode = 'mini'; show('side', false); setPhase(''); show('tip', false); show('coach', false);
+  Music.setMode('battle');
+  Mini.start({
+    kind: m.kind, fac: s.player, foe: s.ai, lives: m.kind === 'convoy' ? 3 : Math.min(5, m.a.inf),
+    title: RDEF[m.r].name,
+    onEnd: (res) => {
+      show('side', true); Music.setMode('map');
+      game.mode = 'map';
+      if (m.kind === 'convoy') finishRaid(m, res, 1); else finishStorm(m, res);
+    }
+  });
+});
+function finishRaid(m, res, share) {
+  const s = Camp.s;
+  s.raided = s.turn; m.a.moved = true;
+  const loot = res.ok ? Math.round(Math.min(s.oil[s.ai], 120) * share) : 0;
+  s.oil[s.ai] -= loot; s.oil[s.player] += loot + res.oil;
+  if (loot + res.oil) { Snd.coins(); MapView.ping(m.r, '#ffcf6a'); }
+  Camp.log(res.ok ? `Convoy raided at ${RDEF[m.r].name}: +${loot + res.oil} oil.` : `The raid at ${RDEF[m.r].name} failed${res.oil ? ` (+${res.oil} oil in drums)` : ''}.`, res.ok ? 'good' : 'bad');
+  miniPending = null; game.mode = 'map'; game.selArmy = null;
+  Camp.save(); refreshSide();
+}
+function finishStorm(m, res) {
+  const a = m.a;
+  a.inf = Math.max(0, a.inf - (res.deaths || 0));
+  if (armySize(a) === 0) {
+    Camp.removeArmy(a);
+    Camp.log(`The assault on ${RDEF[m.r].name} was wiped out.`, 'bad');
+  } else if (res.ok) {
+    const from = a.r;
+    Camp.doMove(a, m.r);
+    if (a.r === m.r) MapView.animate(a, from, m.r);
+    Snd.march();
+  } else {
+    a.moved = true;
+    Camp.log(`The assault on ${RDEF[m.r].name} was beaten back.`, 'bad');
+    // a split-off detachment that failed rejoins its army
+    if (m.splitFrom && Camp.s.armies.includes(m.splitFrom)) { for (const t of TYPES) m.splitFrom[t] += a[t]; Camp.removeArmy(a); }
+  }
+  MapView.ping(m.r, res.ok ? '#9be05a' : '#ff5a40');
+  miniPending = null; game.mode = 'map'; game.selArmy = null;
+  Camp.save(); refreshSide();
+  checkOver();
+}
 
 // ---------- battles ----------
 let pending = null;
@@ -326,14 +427,14 @@ async function endTurn() {
 function setPaused(p) {
   if (game.mode === 'menu' || game.mode === 'over') return;
   game.paused = p; show('pauseScreen', p);
-  $('pauseSub').textContent = game.mode === 'battle' ? 'Quitting now abandons the battle - the campaign resumes from the start of this turn' : 'The campaign is saved each turn';
+  $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'Quitting now abandons the battle - the campaign resumes from the start of this turn' : 'The campaign is saved each turn';
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
 $('musicToggleBtn').addEventListener('click', () => Music.toggle());
 Music.label();
 $('quitBtn').addEventListener('click', () => {
   setPaused(false);
-  Battle.active = false; Battle.over = null;
+  Battle.active = false; Battle.over = null; Mini.active = false; Mini.kind = null; miniPending = null; show('miniPrompt', false);
   game.aiTurn = false; pending = null; show('battlePrompt', false);
   menu();
 });
@@ -405,6 +506,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (k === 'm') { Snd.setMuted(!Snd.muted); return; }
   if (game.paused) return;
+  if (game.mode === 'mini') {
+    Mini.keys[e.code] = true;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+    return;
+  }
   if (game.mode === 'battle') {
     Battle.keys[k] = true;
     if (e.repeat) { if ([' ', 'tab'].includes(k)) e.preventDefault(); return; }
@@ -419,8 +525,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (game.mode === 'map' && k === 'enter') { e.preventDefault(); endTurn(); }
 });
-window.addEventListener('keyup', (e) => { Battle.keys[e.key.toLowerCase()] = false; });
-window.addEventListener('blur', () => { Battle.keys = {}; });
+window.addEventListener('keyup', (e) => { Battle.keys[e.key.toLowerCase()] = false; Mini.keys[e.code] = false; });
+window.addEventListener('blur', () => { Battle.keys = {}; Mini.keys = {}; });
 
 // ---------- loop ----------
 let last = performance.now(), acc = 0;
@@ -431,9 +537,11 @@ function frame(now) {
     if (game.mode === 'battle' || (Battle.active && Battle.over)) {
       acc += dt;
       while (acc >= TICK) { Battle.update(TICK); acc -= TICK; }
-    } else MapView.update(dt);
+    } else if (game.mode === 'mini') Mini.update(dt);
+    else MapView.update(dt);
   }
-  if (game.mode === 'battle' && Battle.groups) BattleView.draw(ctx, W, H, game.time);
+  if (game.mode === 'mini' && Mini.kind) Mini.draw(ctx, W, H, game.time);
+  else if (game.mode === 'battle' && Battle.groups) BattleView.draw(ctx, W, H, game.time);
   else if (Camp.s && game.mode !== 'menu') {
     MapView.layout(W, H, PANEL * DPR);
     MapView.draw(ctx, W, H, game.time, { selArmy: game.selArmy });

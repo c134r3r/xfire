@@ -68,18 +68,46 @@ const MapView = {
       g.strokeStyle = 'rgba(210,170,120,0.14)'; g.lineWidth = 1.5; g.setLineDash([6, 9]);
       g.stroke(); g.setLineDash([]);
     }));
-    // oil channels through river regions
+    // oil channels through river regions: banks, a dark oil body, a sheen
     RDEF.forEach((dd, i) => {
       if (!dd.river) return;
-      g.strokeStyle = 'rgba(12,8,6,0.75)'; g.lineWidth = 5;
-      g.beginPath();
-      for (let k = -6; k <= 6; k++) {
-        const y = dd.y + k * 16, x = dd.x + 22 + Math.sin(k * 0.8 + i) * 14;
-        if (MapGeo.regionAt(x, y) !== i) continue;
-        g.lineTo(x, y);
+      const pts = [];
+      for (let k = -14; k <= 14; k++) {
+        const y = dd.y + k * 8, x = dd.x + 22 + Math.sin(k * 0.22 + i) * 10 + (fbm(i * 3, k * 0.15) - 0.5) * 12;
+        if (MapGeo.regionAt(x, y) !== i) { if (pts.length) break; continue; }
+        pts.push([x, y]);
       }
-      g.stroke();
-      g.strokeStyle = 'rgba(150,140,170,0.3)'; g.lineWidth = 1.2; g.stroke();
+      if (pts.length < 3) return;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      // tapering: draw the bed in segments of falling width toward the ends
+      // Catmull-Rom densify into a smooth polyline
+      const sm = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const p0 = pts[Math.max(0, k - 1)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[Math.min(pts.length - 1, k + 2)];
+        for (let u = 0; u < 1; u += 0.2) {
+          const u2 = u * u, u3 = u2 * u;
+          sm.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3)));
+        }
+      }
+      sm.push(pts[pts.length - 1]);
+      // drawn on its own layer, then laid into the ground semi-transparent
+      const L = this.chanL || (this.chanL = mkCanvas(BOARD_W * 2, BOARD_H * 2)), lg = L.getContext('2d');
+      lg.setTransform(2, 0, 0, 2, 0, 0); lg.clearRect(0, 0, BOARD_W, BOARD_H); lg.lineCap = 'round';
+      const n = sm.length, seg = (w, style, dx = 0, dy = 0) => {
+        const g = lg;
+        g.strokeStyle = style;
+        for (let k = 0; k < n - 1; k++) {
+          const t = Math.sin(Math.PI * (k + 0.5) / (n - 1));
+          g.lineWidth = w * (0.3 + 0.7 * Math.sqrt(t));
+          g.beginPath(); g.moveTo(sm[k][0] + dx, sm[k][1] + dy); g.lineTo(sm[k + 1][0] + dx, sm[k + 1][1] + dy); g.stroke();
+        }
+      };
+      seg(10, 'rgb(112,80,54)');            // damp banks
+      seg(6.5, 'rgb(64,44,30)', 0, 0.8);    // cut
+      seg(4.2, 'rgb(22,16,16)');            // oil
+      seg(2.2, 'rgb(40,32,40)');
+      seg(0.7, 'rgb(150,132,150)', -0.6, -0.7);  // sheen
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.8; g.drawImage(L, 0, 0); g.restore();
     });
     // oil seeps around the fields
     RDEF.forEach((dd) => {
@@ -122,25 +150,111 @@ const MapView = {
     g.putImageData(img, 0, 0);
   },
   // territory tint + borders, rebuilt when ownership changes
+  // region borders as smooth vector lines: trace the raster edges between
+  // two regions into chains, then relax the staircase away
+  buildBorders() {
+    const { RW, RH, own } = MapGeo, VW = RW + 1;
+    const groups = new Map();
+    const add = (ra, rb, x0, y0, x1, y1) => {
+      if (ra === rb || (ra < 0 && rb < 0)) return;
+      const key = Math.min(ra, rb) + ':' + Math.max(ra, rb);
+      let gr = groups.get(key);
+      if (!gr) groups.set(key, gr = { a: Math.min(ra, rb), b: Math.max(ra, rb), adj: new Map() });
+      const u = y0 * VW + x0, v = y1 * VW + x1;
+      (gr.adj.get(u) || gr.adj.set(u, []).get(u)).push(v);
+      (gr.adj.get(v) || gr.adj.set(v, []).get(v)).push(u);
+    };
+    const at = (x, y) => (x < 0 || y < 0 || x >= RW || y >= RH) ? -1 : own[y * RW + x];
+    for (let y = -1; y < RH; y++) for (let x = -1; x < RW; x++) {
+      const c = at(x, y);
+      if (y >= 0) add(c, at(x + 1, y), x + 1, y, x + 1, y + 1);
+      if (x >= 0) add(c, at(x, y + 1), x, y + 1, x + 1, y + 1);
+    }
+    const S = MapGeo.RS, chains = [];
+    for (const gr of groups.values()) {
+      const seen = new Set(), ek = (u, v) => u < v ? u + ',' + v : v + ',' + u;
+      const walk = (start) => {
+        const pts = [start];
+        let prev = -1, cur = start;
+        for (;;) {
+          const nx = (gr.adj.get(cur) || []).find((n) => n !== prev && !seen.has(ek(cur, n)));
+          if (nx === undefined) break;
+          seen.add(ek(cur, nx)); pts.push(nx); prev = cur; cur = nx;
+          if (gr.adj.get(cur).length !== 2) break;
+        }
+        return pts;
+      };
+      // open chains start at junctions, the rest are loops
+      const starts = [...gr.adj.keys()].sort((u, v) => (gr.adj.get(u).length === 2) - (gr.adj.get(v).length === 2));
+      for (const st of starts) {
+        while ((gr.adj.get(st) || []).some((n) => !seen.has(ek(st, n)))) {
+          const ids = walk(st);
+          if (ids.length < 2) break;
+          let pts = ids.map((id) => [(id % VW) * S, ((id / VW) | 0) * S]);
+          // relax: moving average with fixed ends, a few passes
+          for (let pass = 0; pass < 6; pass++) {
+            const q = pts.map((p) => p.slice());
+            for (let i = 1; i < pts.length - 1; i++) {
+              q[i][0] = (pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4;
+              q[i][1] = (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4;
+            }
+            pts = q;
+          }
+          // thin out
+          const out = [pts[0]];
+          for (let i = 1; i < pts.length - 1; i++) if (i % 2 === 0) out.push(pts[i]);
+          out.push(pts[pts.length - 1]);
+          chains.push({ a: gr.a, b: gr.b, pts: out });
+        }
+      }
+    }
+    this.borders = chains;
+  },
   buildOwnership() {
     const s = Camp.s, key = s.regions.map((r) => r.owner || '-').join(',');
     if (key === this.ownKey) return;
     this.ownKey = key;
+    if (!this.borders) this.buildBorders();
     const { RW, RH, own } = MapGeo;
-    const c = this.ownC = mkCanvas(RW, RH), g = c.getContext('2d'), img = g.createImageData(RW, RH);
+    // soft territory tint at raster resolution
+    const fill = this.ownFill || (this.ownFill = mkCanvas(RW, RH)), fg = fill.getContext('2d'), img = fg.createImageData(RW, RH);
     for (let p = 0; p < RW * RH; p++) {
       const r = own[p];
       if (r < 0) continue;
       const o = s.regions[r].owner;
-      const x = p % RW, y = (p / RW) | 0;
-      const border = (x > 0 && own[p - 1] !== r) || (x < RW - 1 && own[p + 1] !== r) || (y > 0 && own[p - RW] !== r) || (y < RH - 1 && own[p + RW] !== r);
-      const i = p * 4;
-      if (o) {
-        const n = parseInt(FACTIONS[o].team.slice(1), 16);
-        img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = border ? 230 : 70;
-      } else if (border) { img.data[i] = 30; img.data[i + 1] = 20; img.data[i + 2] = 12; img.data[i + 3] = 130; }
+      if (!o) continue;
+      const n = parseInt(FACTIONS[o].team.slice(1), 16), i = p * 4;
+      img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 62;
     }
-    g.putImageData(img, 0, 0);
+    fg.putImageData(img, 0, 0);
+    // composite at twice board resolution with vector borders on top
+    const K = 2, c = this.ownC = this.ownC && this.ownC.width === BOARD_W * K ? this.ownC : mkCanvas(BOARD_W * K, BOARD_H * K), g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.filter = 'blur(1.5px)'; g.drawImage(fill, 0, 0, c.width, c.height); g.filter = 'none';
+    g.scale(K, K);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const path = (pts) => {
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) g.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+      g.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+    };
+    const col = (o, a) => { const n = parseInt(FACTIONS[o].team.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+    for (const ch of this.borders) {
+      const oa = ch.a >= 0 ? s.regions[ch.a].owner : null, ob = s.regions[ch.b].owner;
+      path(ch.pts);
+      if (ch.a < 0) {
+        // plateau rim: only owned land gets a coloured edge
+        if (ob) { g.strokeStyle = col(ob, 0.85); g.lineWidth = 1.6; g.stroke(); }
+        continue;
+      }
+      g.strokeStyle = 'rgba(22,14,9,0.5)'; g.lineWidth = 2.4; g.stroke();
+      if (oa && oa === ob) { g.strokeStyle = col(oa, 0.35); g.lineWidth = 1; g.stroke(); }
+      else if (oa || ob) {
+        if (oa && ob) { g.strokeStyle = col(oa, 0.95); g.lineWidth = 3; g.stroke(); g.strokeStyle = col(ob, 0.95); g.lineWidth = 1.3; g.stroke(); }
+        else { g.strokeStyle = col(oa || ob, 0.9); g.lineWidth = 1.8; g.stroke(); }
+      } else { g.strokeStyle = 'rgba(230,200,160,0.16)'; g.lineWidth = 0.8; g.stroke(); }
+    }
   },
 
   layout(w, h, panelW) {

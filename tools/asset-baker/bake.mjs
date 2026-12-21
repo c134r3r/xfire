@@ -23,7 +23,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
-const OUTDIR = path.join(ROOT, 'assets/sprites');
+// BAKE_DIR redirects the output (e.g. assets/sprites-hq for an OUT=4 bake)
+const OUTDIR = path.join(ROOT, process.env.BAKE_DIR || 'assets/sprites');
 
 let chromium;
 try { ({ chromium } = require('playwright')); }
@@ -75,7 +76,8 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage();
 page.on('pageerror', e => console.error('page error:', e.message));
 page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
-await page.goto(`http://127.0.0.1:${port}/tools/asset-baker/bake.html${process.env.NOSHADOW ? "#noshadow" : ""}`);
+const flags = [process.env.NOSHADOW && 'noshadow', process.env.BAKE_OUT && 'out' + process.env.BAKE_OUT].filter(Boolean);
+await page.goto(`http://127.0.0.1:${port}/tools/asset-baker/bake.html${flags.length ? '#' + flags.join('&') : ''}`);
 await page.waitForFunction(() => window.bakerReady === true, null, { timeout: 30000 });
 
 const test = opt('--test');
@@ -142,7 +144,7 @@ if (test) {
 } else {
     const list = jobs();
     const manifestPath = path.join(OUTDIR, 'manifest.json');
-    const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { version: 1, out: 2, sprites: {} };
+    const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { version: 1, out: +(process.env.BAKE_OUT || 2), sprites: {} };
     let n = 0;
     for (const job of list) {
         const t0 = Date.now();

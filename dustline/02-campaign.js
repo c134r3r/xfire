@@ -153,6 +153,26 @@ const Camp = {
     if (side === this.s.ai && this.s.diff === 'hard') inc = Math.round(inc * 1.3);
     return { inc, cut };
   },
+  // every region a side's oil convoys pass through this turn
+  pipeRegions(side) {
+    const sup = this.supplied(side), set = new Set();
+    this.s.regions.forEach((r, i) => {
+      if (r.owner !== side || RDEF[i].type !== 'field' || !sup.has(i)) return;
+      const p = this.route(side, i);
+      if (p) p.forEach((v) => set.add(v));
+    });
+    return set;
+  },
+  // convoy raid: an unmoved player army next to (or on) an enemy pipeline, once a turn
+  raidTarget(a) {
+    const s = this.s;
+    if (!a || a.side !== s.player || a.moved || s.raided === s.turn || !a.inf) return -1;
+    if (s.regions[a.r].storm > 0) return -1;
+    const pipe = this.pipeRegions(s.ai);
+    if (pipe.has(a.r)) return a.r;
+    for (const v of MapGeo.adj[a.r]) if (pipe.has(v)) return v;
+    return -1;
+  },
   canRecruit(side) {
     const cap = this.capital(side), a = this.armyAt(cap);
     if (this.s.regions[cap].owner !== side) return false;
@@ -327,6 +347,7 @@ const Camp = {
     const cap = this.capital(side), foeCap = this.capital(foe);
     const threat = MapGeo.adj[cap].some((v) => { const b = this.armyAt(v); return b && b.side === foe; });
     let best = null;
+    const foePipe = this.pipeRegions(foe);
     for (const a of s.armies) {
       if (a.side !== side || a.moved || s.regions[a.r].storm > 0 || armySize(a) === 0) continue;
       const mine = armyPower(a);
@@ -340,8 +361,8 @@ const Camp = {
         const val = rd.type === 'capital' && rd.home === foe ? 260 : RVALUE[rd.type] + (rd.type === 'waste' ? 14 : 0);
         if (b && b.side !== side) {
           const ratio = mine / (armyPower(b) * 1.1);
-          const need = s.diff === 'hard' ? 1.12 : 1.3;
-          if (ratio > need) sc = 90 + val + ratio * 10;
+          const need = s.diff === 'hard' ? 0.92 : 1.05;
+          if (ratio > need) sc = 90 + val + ratio * 10 + (foePipe.has(to) ? 35 : 0);
           kind = 'battle';
         } else if (b && b.side === side) {
           sc = (to === cap && threat) ? 150 : -5;
@@ -349,6 +370,7 @@ const Camp = {
           sc = 40 + val + (s.regions[to].cache ? 50 : 0);
           // capturing a player region also cuts his pipeline
           if (s.regions[to].owner === foe) sc += 25;
+          if (foePipe.has(to)) sc += 45;
         } else {
           sc = 12 - MapGeo.dists[to][foeCap] * 3 + (s.regions[to].cache ? 50 : 0);
         }

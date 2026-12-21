@@ -157,6 +157,7 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
       <button class="rbtn" data-type="veh"></button>
       <button class="rbtn" data-type="art"></button>
     </div>
+    <button class="btn secondary hidden" id="raidBtn" style="margin-top:14px">Raid convoy</button>
     <button class="btn" id="endTurn" style="margin-top:14px">End turn</button>
   </section>
   <div id="log"></div>
@@ -212,6 +213,20 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
   </div>
 </div>
 
+<div class="overlay hidden" id="miniPrompt">
+  <div class="panel" style="max-width:520px">
+    <div class="eyebrow" id="mpEye">Operation</div>
+    <div class="title" style="font-size:34px" id="mpTitle">OPERATION</div>
+    <div class="subtitle" id="mpSub"></div>
+    <div class="odds" id="mpOdds"></div>
+    <div class="actions">
+      <button class="btn" id="mpGo">Lead it</button>
+      <button class="btn secondary" id="mpAuto">Auto-resolve</button>
+      <button class="btn secondary" id="mpCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay hidden" id="pauseScreen">
   <div class="panel" style="max-width:440px">
     <div class="eyebrow">Paused</div>
@@ -238,15 +253,14 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
   </div>
 </div>
 
-<script src="assets/sprites/survivors.bundle.js?v=20261221a"></script>
-<script src="assets/sprites/evolved.bundle.js?v=20261221a"></script>
-<script src="assets/sprites/series9.bundle.js?v=20261221a"></script>
-<script src="dustline/00-core.js?v=20261221a"></script>
-<script src="dustline/01-audio.js?v=20261221a"></script>
-<script src="dustline/02-campaign.js?v=20261221a"></script>
-<script src="dustline/03-map.js?v=20261221a"></script>
-<script src="dustline/04-battle.js?v=20261221a"></script>
-<script src="dustline/05-battle-view.js?v=20261221a"></script>
-<script src="dustline/06-main.js?v=20261221a"></script>
+<script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221c"></script>
+<script src="dustline/00-core.js?v=20261221c"></script>
+<script src="dustline/01-audio.js?v=20261221c"></script>
+<script src="dustline/02-campaign.js?v=20261221c"></script>
+<script src="dustline/03-map.js?v=20261221c"></script>
+<script src="dustline/04-battle.js?v=20261221c"></script>
+<script src="dustline/05-battle-view.js?v=20261221c"></script>
+<script src="dustline/07-minigames.js?v=20261221c"></script>
+<script src="dustline/06-main.js?v=20261221c"></script>
 </body>
 </html>

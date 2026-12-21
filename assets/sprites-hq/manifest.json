@@ -1,0 +1,195 @@
+{
+ "version": 1,
+ "out": 4,
+ "sprites": {
+  "unit|bike|survivors": {
+   "file": "survivors/unit-bike",
+   "w": 76,
+   "h": 66,
+   "ax": 38,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 1
+  },
+  "unit|bike|evolved": {
+   "file": "evolved/unit-bike",
+   "w": 76,
+   "h": 66,
+   "ax": 38,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 4
+  },
+  "unit|bike|series9": {
+   "file": "series9/unit-bike",
+   "w": 76,
+   "h": 66,
+   "ax": 38,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 1
+  },
+  "unit|buggy|survivors": {
+   "file": "survivors/unit-buggy",
+   "w": 86,
+   "h": 74,
+   "ax": 43,
+   "ay": 48,
+   "dirs": 16,
+   "frames": 1
+  },
+  "unit|buggy|evolved": {
+   "file": "evolved/unit-buggy",
+   "w": 86,
+   "h": 74,
+   "ax": 43,
+   "ay": 48,
+   "dirs": 16,
+   "frames": 4
+  },
+  "unit|buggy|series9": {
+   "file": "series9/unit-buggy",
+   "w": 86,
+   "h": 74,
+   "ax": 43,
+   "ay": 48,
+   "dirs": 16,
+   "frames": 1
+  },
+  "unit|artillery|survivors": {
+   "file": "survivors/unit-artillery",
+   "w": 116,
+   "h": 104,
+   "ax": 58,
+   "ay": 64,
+   "dirs": 16,
+   "frames": 1
+  },
+  "unit|artillery|evolved": {
+   "file": "evolved/unit-artillery",
+   "w": 116,
+   "h": 104,
+   "ax": 58,
+   "ay": 64,
+   "dirs": 16,
+   "frames": 4
+  },
+  "unit|artillery|series9": {
+   "file": "series9/unit-artillery",
+   "w": 116,
+   "h": 104,
+   "ax": 58,
+   "ay": 64,
+   "dirs": 16,
+   "frames": 1
+  },
+  "building|hq|survivors": {
+   "file": "survivors/building-hq",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|hq|evolved": {
+   "file": "evolved/building-hq",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|hq|series9": {
+   "file": "series9/building-hq",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|derrick|survivors": {
+   "file": "survivors/building-derrick",
+   "w": 168,
+   "h": 160,
+   "ax": 84,
+   "ay": 116,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|derrick|evolved": {
+   "file": "evolved/building-derrick",
+   "w": 168,
+   "h": 160,
+   "ax": 84,
+   "ay": 116,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|derrick|series9": {
+   "file": "series9/building-derrick",
+   "w": 168,
+   "h": 160,
+   "ax": 84,
+   "ay": 116,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|factory|survivors": {
+   "file": "survivors/building-factory",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|factory|evolved": {
+   "file": "evolved/building-factory",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "building|factory|series9": {
+   "file": "series9/building-factory",
+   "w": 232,
+   "h": 192,
+   "ax": 116,
+   "ay": 132,
+   "dirs": 1,
+   "frames": 6
+  },
+  "unit|trooper|survivors": {
+   "file": "survivors/unit-trooper",
+   "w": 60,
+   "h": 60,
+   "ax": 30,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 5
+  },
+  "unit|trooper|evolved": {
+   "file": "evolved/unit-trooper",
+   "w": 60,
+   "h": 60,
+   "ax": 30,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 5
+  },
+  "unit|trooper|series9": {
+   "file": "series9/unit-trooper",
+   "w": 60,
+   "h": 60,
+   "ax": 30,
+   "ay": 44,
+   "dirs": 16,
+   "frames": 5
+  }
+ }
+}
