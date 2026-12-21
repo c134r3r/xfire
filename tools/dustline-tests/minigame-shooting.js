@@ -33,6 +33,14 @@ suite(async ({ ok, open }) => {
     }, kind);
     for (const [fps, bad] of Object.entries(r.missed)) ok(`${kind}: every guard can be shot at ${fps} fps`, bad.length === 0, bad.length ? { misses: bad.length, sample: bad.slice(0, 6) } : undefined);
   }
+  // no oil drum stuck inside a wall, where nobody can reach it
+  for (const kind of ['convoy', 'bunker']) {
+    const stuck = await p.evaluate((kind) => {
+      Math.random = mulberry(7); Mini.start({ kind, fac: 'survivors', foe: 'evolved', lives: 3, title: 't', onEnd() {} }); game.mode = 'mini';
+      return Mini.pick.filter((q) => Mini.solids.some((s) => s.h > 30 && q.x > s.x - 8 && q.x < s.x + s.w + 8 && q.y > s.y && q.y < s.y + s.h)).map((q) => Math.round(q.x));
+    }, kind);
+    ok(`${kind}: every oil drum can be picked up`, stuck.length === 0, stuck);
+  }
   // bunker: a guard standing higher up can also be taken from the ground with a jumping shot
   const high = await p.evaluate(() => {
     const res = [];

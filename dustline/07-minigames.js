@@ -64,7 +64,7 @@ const Mini = {
     this.enemies.push(this.guard(520, 400, 'rifle'), this.guard(880, 360, 'rifle'), this.guard(1110, 400, 'mg'),
       this.guard(1450, 330, 'rifle'), this.guard(1250, this.road, 'rifle'), this.guard(1750, 410, 'mg'),
       this.guard(1990, 340, 'rifle'), this.guard(2080, this.road, 'rifle'));
-    for (let k = 0; k < 5; k++) this.pick.push({ x: 300 + k * 420, y: this.road - 16, kind: 'drum', got: false });
+    for (const x of [300, 720, 1000, 1560, 1980]) this.pick.push({ x, y: this.road - 16, kind: 'drum', got: false });
     this.door = { x: 2130, y: this.road };
     this.spawn = { x: 120, y: this.road };
     this.checkpoints = [120, 1000, 1600];
