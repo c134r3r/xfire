@@ -167,7 +167,7 @@ const Music = {
     const v = (!this.on || Snd.muted) ? 0 : this.mode === 'battle' ? 0.5 : 0.42;
     this.bus.gain.setTargetAtTime(v, Snd.ac.currentTime, 0.6);
   },
-  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); },
   send(node, wet = 1) { node.connect(this.dry); if (wet) node.connect(this.rev); },
   env(t, a, h, r, v) { const g = Snd.ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + a + h); g.gain.exponentialRampToValueAtTime(0.0001, t + a + h + r); return g; },
@@ -201,7 +201,11 @@ const Music = {
   tick() {
     const ac = Snd.ac;
     if (!ac || !this.on || Snd.muted) { if (ac) this.next = ac.currentTime + 0.1; return; }
-    while (this.next < ac.currentTime + 0.25) { this.play(this.step, this.next); this.next += 60 / SONGS[this.mode].bpm / 4; this.step++; }
+    const dur = 60 / SONGS[this.mode].bpm / 4;
+    // a throttled background tab wakes up late: skip the steps it missed instead of
+    // firing hundreds of past-due notes at once (and keep the bar position)
+    if (this.next < ac.currentTime - 0.05) { const skip = Math.ceil((ac.currentTime - this.next) / dur); this.step += skip; this.next += skip * dur; }
+    while (this.next < ac.currentTime + 0.6) { this.play(this.step, this.next); this.next += dur; this.step++; }
   },
   play(st, t) {
     const S = SONGS[this.mode], beat = 60 / S.bpm, bar = beat * 4;

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#120c0a">
-<title>DUSTLINE - War for the Pipelines</title>
+<title>DUSTLINE: War for the Pipelines</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><path d='M14 70 L40 40 L58 56 L86 26' stroke='%23ff7a2e' stroke-width='10' fill='none' stroke-linecap='round'/></svg>">
 <!--
   DUSTLINE - War for the Pipelines. A turn-based campaign over the
@@ -14,154 +14,175 @@
   Built for laptop/desktop (mouse + keyboard).
 -->
 <style>
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("assets/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("assets/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("assets/fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("assets/fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("assets/fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("assets/fonts/barlow-latin-700-normal.woff2") format("woff2"); }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
-  --accent: #ff7a2e; --accent-2: #ffb36b; --ink: #0d0a09; --surface: rgba(16, 12, 11, 0.78); --surface-2: rgba(255, 255, 255, 0.035);
-  --hair: rgba(255, 255, 255, 0.09); --hair-2: rgba(255, 255, 255, 0.16);
-  --text: #f3ebe1; --muted: rgba(243, 235, 225, 0.56); --dim: rgba(243, 235, 225, 0.34);
-  --good: #9be05a; --bad: #ff5a40; --warn: #ffcf6a;
-  --font: "Inter", "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --accent: #ff7a2e; --accent-2: #ff9a55; --ink: #100b09; --plate: #17110e; --plate-2: #211915; --plate-3: #2c221c;
+  --line: rgba(255, 236, 214, 0.12); --line-2: rgba(255, 236, 214, 0.26);
+  --text: #f6ede2; --muted: #b9aa9b; --dim: #8f8175;
+  --good: #a8d95f; --bad: #ff7a5c; --warn: #ffcf6a;
+  --hd: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --ui: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-html, body { height: 100%; background: var(--ink); color: var(--text); font-family: var(--font); overflow: hidden; user-select: none; -webkit-user-select: none;
-  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "ss01" 1; }
+html, body { height: 100%; background: var(--ink); color: var(--text); font: 400 15px/1.5 var(--ui); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden { display: none !important; }
 
 /* ---------- overlays ---------- */
-.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 100; padding: 24px;
-  background: rgba(8, 6, 5, 0.62); backdrop-filter: blur(10px) saturate(1.1); animation: fade 0.35s var(--ease); }
+.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 100; padding: 24px; background: rgba(12, 8, 6, 0.66); animation: fade 0.25s var(--ease); }
 @keyframes fade { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-#menuScreen { justify-content: flex-start; padding: 0 0 0 7vw; backdrop-filter: none;
-  background: linear-gradient(90deg, rgba(8,6,5,0.94) 0%, rgba(8,6,5,0.78) 34%, rgba(8,6,5,0.1) 70%), url('assets/collection/dustline.jpg') center / cover no-repeat, var(--ink); }
-.panel { position: relative; background: var(--surface); border: 1px solid var(--hair); border-radius: 4px; padding: 32px 36px; text-align: left; max-width: 600px; width: 100%;
-  max-height: 94vh; overflow-y: auto; box-shadow: 0 40px 80px -20px rgba(0,0,0,0.7); animation: rise 0.45s var(--ease); }
-.panel::before, .panel::after { content: ''; position: absolute; width: 10px; height: 10px; border: 1px solid var(--accent); pointer-events: none; }
-.panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
-.panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
-#menuScreen .panel { background: transparent; border: 0; box-shadow: none; padding: 0; max-width: 520px; }
-#menuScreen .panel::before, #menuScreen .panel::after { display: none; }
-.eyebrow { font: 600 11px var(--font); letter-spacing: 0.32em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
-.eyebrow::before { content: ''; width: 28px; height: 1px; background: var(--accent); }
-.title { font: 800 64px/0.92 var(--font); letter-spacing: 0.02em; color: var(--text); text-transform: uppercase; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.panel { position: relative; width: 100%; max-width: 640px; max-height: 94vh; overflow-y: auto; padding: 30px 34px 34px; background: var(--plate); border-top: 3px solid var(--accent); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); animation: rise 0.35s var(--ease); }
+.title { font: 700 46px/0.96 var(--hd); color: var(--text); text-transform: uppercase; letter-spacing: 0.005em; }
 .title em { font-style: normal; color: var(--accent); }
-.subtitle { color: var(--muted); font-size: 15px; line-height: 1.55; margin: 16px 0 26px; max-width: 46ch; }
-.controls { display: grid; gap: 14px; font-size: 13px; line-height: 1.55; color: var(--muted); padding: 18px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
-.controls b { color: var(--text); font-weight: 600; display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 2px; }
-.key { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; margin: 0 2px; border: 1px solid var(--hair-2); border-radius: 3px;
-  font: 600 10px var(--mono); color: var(--text); background: var(--surface-2); vertical-align: 1px; }
-.field { margin-top: 22px; }
-.field > span { display: block; font: 600 10px var(--font); letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; margin-bottom: 8px; }
-.choice { display: inline-flex; border: 1px solid var(--hair-2); border-radius: 4px; padding: 3px; gap: 3px; background: rgba(0,0,0,0.25); }
-.choice label { cursor: pointer; }
-.choice input { position: absolute; opacity: 0; pointer-events: none; }
-.choice span { display: block; padding: 9px 16px; border-radius: 2px; font: 600 12px var(--font); letter-spacing: 0.08em; color: var(--muted); transition: background 0.2s var(--ease), color 0.2s; min-width: 120px; }
-.choice span small { display: block; font-weight: 400; letter-spacing: 0; font-size: 11px; color: var(--dim); margin-top: 1px; }
+.kind { font: 600 17px var(--hd); color: var(--accent-2); margin-bottom: 6px; }
+.subtitle { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 12px 0 0; max-width: 52ch; }
+.key { display: inline-block; min-width: 22px; padding: 1px 7px 0; margin-right: 6px; border-bottom: 2px solid var(--line-2); font: 600 14px/19px var(--hd); color: var(--text); background: var(--plate-3); text-align: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 26px 1px; cursor: pointer; text-decoration: none; border: 0; clip-path: var(--cut); font: 700 20px var(--hd); letter-spacing: 0.01em; color: #1c0e05; background: var(--accent); transition: background 0.15s, color 0.15s; }
+.btn:hover { background: #ff9450; }
+.btn:active { background: #e8661b; }
+.btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
+.btn:disabled { background: var(--plate-3); color: var(--dim); cursor: default; }
+.btn.secondary { background: var(--plate-3); color: var(--text); font-weight: 600; }
+.btn.secondary:hover { background: #40322a; }
+
+/* ---------- main menu ---------- */
+#menuScreen { justify-content: flex-start; padding: 0; background: linear-gradient(90deg, rgba(14,9,7,0.97) 0%, rgba(14,9,7,0.93) 30%, rgba(14,9,7,0.5) 47%, rgba(14,9,7,0) 66%), url('assets/collection/dustline.jpg') 70% center / cover no-repeat, var(--ink); }
+#menuScreen .panel { background: none; border: 0; clip-path: none; width: 620px; max-width: 94vw; max-height: 100vh; padding: 28px 0 28px 6vw; box-sizing: content-box; }
+#menuScreen .title { font-size: clamp(76px, 13.5vh, 132px); line-height: 0.82; letter-spacing: -0.012em; margin-left: -4px; }
+#menuScreen .subtitle { font-size: 18px; color: #d9cbbb; margin: 18px 0 clamp(16px, 3vh, 30px); max-width: 44ch; }
+.field > span { display: block; font: 600 17px var(--hd); color: var(--muted); margin: 0 0 7px; }
+.field + .field { margin-top: 18px; }
+.facs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facs label, .choice label { cursor: pointer; }
+.facs input, .choice input { position: absolute; opacity: 0; pointer-events: none; }
+.fac { --c: #ff9a3c; position: relative; display: block; height: 128px; padding: 13px 16px; background: rgba(36, 27, 22, 0.9); clip-path: var(--cut); overflow: hidden; transition: background 0.2s; }
+.evolved .fac { --c: #a8e04a; }
+.fac b { display: block; font: 700 26px/1 var(--hd); text-transform: uppercase; color: var(--text); }
+.fac small { display: block; font-size: 14px; line-height: 1.3; color: var(--muted); margin-top: 3px; }
+.fac::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--c); opacity: 0.28; transition: opacity 0.2s; }
+.fac::after { content: ''; position: absolute; right: -20px; bottom: -54px; width: 240px; height: 130px; background: radial-gradient(closest-side, var(--c), transparent); opacity: 0.13; transition: opacity 0.2s; }
+.fac .crew { position: absolute; right: 14px; bottom: 12px; z-index: 1; display: flex; align-items: flex-end; gap: 3px; opacity: 0.62; filter: saturate(0.5); transition: opacity 0.2s, filter 0.2s; }
+.fac .crew img { display: block; }
+.facs label:hover .fac { background: rgba(50, 38, 31, 0.92); }
+.facs input:checked + .fac { background: #35271f; }
+.facs input:checked + .fac::before { opacity: 1; } .facs input:checked + .fac::after { opacity: 0.36; }
+.facs input:checked + .fac .crew { opacity: 1; filter: none; }
+.facs input:focus-visible + .fac, .choice input:focus-visible + span { box-shadow: inset 0 0 0 2px #fff3e0; }
+.choice { display: inline-flex; gap: 2px; background: rgba(36, 27, 22, 0.9); clip-path: var(--cut); }
+.choice span { display: block; padding: 9px 22px 10px 16px; min-width: 172px; font: 600 19px/1.1 var(--hd); color: var(--muted); box-shadow: inset 0 -3px 0 transparent; transition: background 0.15s, color 0.15s; }
+.choice span small { display: block; font: 400 14px/1.3 var(--ui); color: var(--dim); }
 .choice label:hover span { color: var(--text); }
-.choice input:checked + span { background: rgba(255,255,255,0.08); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.choice .s.evolved input:checked + span { box-shadow: inset 0 -2px 0 #a8e04a; }
-.choice input:focus-visible + span { outline: 1px solid var(--accent); outline-offset: 2px; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 3px; cursor: pointer; text-decoration: none;
-  font: 600 12px var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: #1a0d05; background: var(--accent); border: 1px solid var(--accent);
-  transition: background 0.2s var(--ease), color 0.2s, border-color 0.2s, transform 0.2s var(--ease); overflow: hidden; }
-.btn::after { content: '→'; font-family: var(--mono); letter-spacing: 0; transition: transform 0.25s var(--ease); }
-.btn:hover { background: var(--accent-2); border-color: var(--accent-2); }
-.btn:hover::after { transform: translateX(3px); }
-.btn:active { transform: translateY(1px); }
-.btn:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; }
-.btn:disabled { background: transparent; color: var(--dim); border-color: var(--hair); cursor: default; }
-.btn:disabled::after { content: ''; }
-.btn.secondary { background: transparent; color: var(--text); border-color: var(--hair-2); }
-.btn.secondary::after { content: none; }
-.btn.secondary:hover { border-color: var(--text); background: rgba(255,255,255,0.04); }
-a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spacing: 0; }
-.vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 14px; margin: 22px 0 10px; }
-.vs .side { padding: 14px 16px; border: 1px solid var(--hair); border-radius: 3px; background: var(--surface-2); }
-.vs .side h3 { font: 700 11px var(--font); letter-spacing: 0.2em; margin-bottom: 10px; }
-.vs .side div { font-size: 13px; color: var(--muted); line-height: 1.8; display: flex; gap: 10px; }
-.vs .side div b { font: 500 13px var(--mono); color: var(--text); min-width: 20px; text-align: right; }
-.vs .x { align-self: center; font: 600 11px var(--mono); color: var(--dim); letter-spacing: 0.2em; }
-.odds { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
-.odds::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 1px; }
-.loading { color: var(--dim); font: 500 11px var(--mono); letter-spacing: 0.14em; margin-top: 16px; }
-.loading:not(:empty)::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border: 1px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; }
+.choice input:checked + span { background: #35271f; color: var(--text); box-shadow: inset 0 -4px 0 var(--accent); }
+.choice input:checked + span small { color: var(--muted); }
+.brief { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: clamp(18px, 3.4vh, 34px); font-size: 14.5px; line-height: 1.42; color: var(--muted); }
+.brief b { display: block; font: 600 17px var(--hd); color: var(--text); }
+.loading { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.loading:not(:empty)::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--hair); border: 1px solid var(--hair); margin-top: 10px; }
-.stat div { background: rgba(14,11,10,0.92); padding: 14px; font-size: 10px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
-.stat div b { display: block; font: 500 24px var(--mono); color: var(--text); letter-spacing: 0; margin-top: 6px; }
+@media (max-height: 800px) { .brief { display: none; } .fac { height: 112px; } .fac .crew { transform: scale(0.82); transform-origin: 100% 100%; } #menuScreen .title { font-size: 84px; } }
+
+/* ---------- battle and raid prompts ---------- */
+.forces { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 22px; }
+.force { background: var(--plate-2); padding: 14px 18px 6px; }
+.force h3 { display: flex; justify-content: space-between; font: 700 19px var(--hd); text-transform: uppercase; }
+.force.foe { text-align: right; } .force.foe h3 { flex-direction: row-reverse; }
+.force ul { list-style: none; margin-top: 4px; }
+.force li { display: grid; grid-template-columns: 74px 38px 1fr; align-items: center; height: 58px; color: var(--muted); font-size: 15px; }
+.force li + li { border-top: 1px solid var(--line); }
+.force.foe li { grid-template-columns: 1fr 38px 74px; } .force.foe li > :nth-child(1) { order: 3; } .force.foe li > :nth-child(2) { order: 2; }
+.force li img { display: block; margin: 0 auto; } .force li b { font: 600 27px var(--hd); color: var(--text); text-align: center; }
+.force li.none { opacity: 0.32; } .force li.none img { filter: grayscale(1); }
+.balance { display: flex; height: 10px; margin-top: 3px; } .balance i { display: block; height: 100%; } .balance i + i { border-left: 3px solid #fff4e2; }
+.odds { margin-top: 14px; font-size: 16px; color: var(--text); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 22px; }
+.facts div { background: var(--plate-2); padding: 12px 16px 13px; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.facts b { display: block; font: 600 30px/1.1 var(--hd); color: var(--text); }
+.stat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 24px; }
+.stat div { background: var(--plate-2); padding: 12px 16px 13px; font-size: 14px; color: var(--muted); }
+.stat div b { display: block; font: 600 38px/1.05 var(--hd); color: var(--text); }
+#endScreen .title { font-size: 96px; line-height: 0.88; }
 
 /* ---------- campaign side panel ---------- */
-#side { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 10; display: flex; flex-direction: column;
-  background: rgba(13, 10, 9, 0.9); backdrop-filter: blur(16px); border-left: 1px solid var(--hair); }
-#side > section { padding: 18px 22px; border-bottom: 1px solid var(--hair); }
-#side h1 { font: 800 15px var(--font); letter-spacing: 0.34em; color: var(--text); }
+#side { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 10; display: flex; flex-direction: column; background: var(--plate); box-shadow: -1px 0 0 #000, -2px 0 0 var(--line); }
+#side > section { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+#side h1 { font: 700 27px/1 var(--hd); text-transform: uppercase; }
 #side h1 em { font-style: normal; color: var(--accent); }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.lbl { font: 600 10px var(--font); letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
-.big { font: 500 34px/1 var(--mono); color: var(--text); letter-spacing: -0.02em; }
-.big small { font-size: 12px; color: var(--dim); margin-left: 4px; letter-spacing: 0; }
-#income { font: 500 12px var(--mono); }
-.box { }
-#info { font-size: 13px; line-height: 1.6; color: var(--muted); min-height: 118px; }
-#info b { color: var(--text); font-weight: 600; }
-#info .num { font-family: var(--mono); color: var(--text); }
-#info .fac { font-weight: 700; letter-spacing: 0.14em; font-size: 11px; }
-#info .tag { font: 600 9px var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--hair-2); border-radius: 2px; padding: 2px 6px; }
-.recruit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--hair); border: 1px solid var(--hair); border-radius: 3px; overflow: hidden; }
-.rbtn { padding: 12px 8px 11px; border: 0; background: rgba(13,10,9,0.95); color: var(--text); cursor: pointer; font: 600 11px/1.35 var(--font); text-align: left; transition: background 0.15s; }
-.rbtn small { display: block; font: 500 11px var(--mono); color: var(--accent-2); margin-top: 6px; }
-.rbtn:hover:not(:disabled) { background: rgba(255,122,46,0.12); }
-.rbtn:disabled { color: var(--dim); cursor: default; }
-.rbtn:disabled small { color: var(--dim); }
-#endTurn { width: 100%; }
-#log { flex: 1; overflow-y: auto; font-size: 12px; line-height: 1.5; color: var(--muted); padding: 10px 22px; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; }
-#log div { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.04); display: grid; grid-template-columns: 34px 1fr; animation: rise 0.3s var(--ease); }
+.lbl { font: 600 16px var(--hd); color: var(--muted); }
+.big { font: 600 50px/0.9 var(--hd); color: var(--text); }
+.big small { font: 500 18px var(--hd); color: var(--muted); margin-left: 7px; }
+#income { font: 600 18px/1.2 var(--hd); text-align: right; }
+#info { font-size: 15px; line-height: 1.45; color: var(--muted); min-height: 128px; }
+#info h2 { font: 700 25px/1 var(--hd); color: var(--text); text-transform: uppercase; }
+#info .fac-n { font: 700 16px var(--hd); }
+#info .tag { font: 500 16px var(--hd); color: var(--muted); }
+#info .army { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 10px; }
+#info .army div { background: var(--plate-2); height: 62px; position: relative; padding: 5px 9px; }
+#info .army b { font: 600 27px/1 var(--hd); color: var(--text); } #info .army img { position: absolute; right: 6px; bottom: 5px; }
+#info .army .none { opacity: 0.35; }
+.recruit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.rbtn { position: relative; height: 112px; padding: 9px 9px 8px; border: 0; background: var(--plate-3); color: var(--text); cursor: pointer; font: 600 16px/1.05 var(--hd); text-align: left; display: flex; flex-direction: column; transition: background 0.15s; }
+.rbtn img { display: block; margin: auto auto 0; min-height: 0; object-fit: contain; object-position: 50% 100%; }
+.rbtn small { display: block; font: 600 17px/1 var(--hd); color: var(--warn); margin-top: 6px; }
+.rbtn:hover:not(:disabled) { background: #46362c; }
+.rbtn:active:not(:disabled) { background: #1f1713; }
+.rbtn:focus-visible { outline: 2px solid #fff3e0; outline-offset: -2px; }
+.rbtn:disabled { background: var(--plate-2); color: var(--dim); cursor: default; } .rbtn:disabled img { filter: grayscale(1); opacity: 0.4; } .rbtn:disabled small { color: var(--dim); }
+#endTurn, #raidBtn { width: 100%; margin-top: 12px; }
+#raidBtn { height: 42px; font-size: 18px; background: #55301b; color: #ffd9b8; } #raidBtn:hover { background: #6b3d22; }
+#log { flex: 1; min-height: 60px; overflow-y: auto; font-size: 14.5px; line-height: 1.4; color: var(--muted); padding: 8px 20px; scrollbar-width: thin; scrollbar-color: var(--plate-3) transparent; }
+#log div { padding: 6px 0; display: grid; grid-template-columns: 30px 1fr; }
+#log div + div { border-top: 1px solid rgba(255,236,214,0.06); }
 #log .good { color: var(--good); } #log .bad { color: var(--bad); } #log .warn { color: var(--warn); }
-#log i { font: 500 10px/1.9 var(--mono); font-style: normal; color: var(--dim); }
-.help { font-size: 11px; color: var(--dim); line-height: 1.9; padding: 12px 22px 16px; border-top: 1px solid var(--hair); }
-#phase { position: fixed; left: calc((100% - 340px) / 2); top: 22px; transform: translateX(-50%); z-index: 9; font: 600 11px var(--font); letter-spacing: 0.3em;
-  padding: 10px 18px 10px 30px; border-radius: 3px; background: rgba(13,10,9,0.82); backdrop-filter: blur(10px); border: 1px solid var(--hair); color: var(--text); pointer-events: none; }
-#coach { position: fixed; left: 24px; bottom: 24px; z-index: 9; width: min(420px, calc(100% - 400px)); padding: 16px 18px; border-radius: 3px;
-  background: rgba(13,10,9,0.88); backdrop-filter: blur(12px); border: 1px solid var(--hair); border-left: 2px solid var(--accent); animation: rise 0.35s var(--ease); }
-#coach .ch { display: flex; justify-content: space-between; align-items: center; font: 600 10px var(--font); letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
-#coach .ch button { background: none; border: 0; color: var(--dim); font: 500 11px var(--font); cursor: pointer; letter-spacing: 0.04em; text-transform: none; }
-#coach .ch button:hover { color: var(--text); }
-#coach p { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+#log i { font: 600 15px/1.35 var(--hd); font-style: normal; color: var(--dim); }
+.help { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-size: 14px; color: var(--muted); padding: 12px 20px 14px; border-top: 1px solid var(--line); }
+#phase { position: fixed; left: calc((100% - 340px) / 2); top: 0; transform: translateX(-50%); z-index: 9; font: 700 21px var(--hd); padding: 9px 34px 10px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%); background: var(--plate); color: var(--text); pointer-events: none; }
+#coach { position: fixed; left: 24px; bottom: 24px; z-index: 9; width: min(440px, calc(100% - 400px)); padding: 15px 20px 18px; background: var(--plate); border-left: 4px solid var(--accent); clip-path: var(--cut); animation: rise 0.3s var(--ease); }
+#coach .ch { display: flex; justify-content: space-between; align-items: center; font: 700 20px var(--hd); color: var(--text); }
+#coach .ch em { font-style: normal; color: var(--accent-2); margin-right: 8px; }
+#coach .ch button { background: none; border: 0; color: var(--dim); font: 500 14px var(--ui); cursor: pointer; } #coach .ch button:hover { color: var(--text); }
+#coach p { margin-top: 4px; font-size: 15.5px; line-height: 1.45; color: var(--muted); }
 #coach p b { color: var(--text); font-weight: 600; }
-#tip { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; padding: 8px 11px; border-radius: 3px; background: rgba(13,10,9,0.92);
-  border: 1px solid var(--hair-2); font-size: 12px; line-height: 1.45; display: flex; flex-direction: column; gap: 1px; min-width: 150px; }
-#tip b { font-weight: 600; letter-spacing: 0.06em; }
+#tip { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; padding: 8px 13px 9px; background: var(--plate); box-shadow: 0 0 0 1px var(--line-2), 0 8px 20px rgba(0,0,0,0.5); font-size: 15px; line-height: 1.35; display: flex; flex-direction: column; min-width: 160px; }
+#tip b { font: 700 18px/1.2 var(--hd); }
 #tip span { color: var(--muted); } #tip span.good { color: var(--good); } #tip span.bad { color: var(--bad); }
-#tip small { display: block; color: var(--dim); font-size: 10px; margin-top: 2px; }
-#phase::before { content: ''; position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255,122,46,0.2); animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,122,46,0); } }
+#tip small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+@media (max-height: 760px) { .rbtn { height: 98px; padding-bottom: 7px; } .rbtn img { max-height: 32px; } .rbtn small { margin-top: 4px; } #info { min-height: 104px; } #side > section { padding: 11px 20px; } }
+@media (prefers-reduced-motion: reduce) { .panel, .overlay, #coach { animation: none; } }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="side" class="hidden">
-  <section class="row"><h1>DUST<em>LINE</em></h1><span class="lbl" id="turnLbl">TURN 1</span></section>
+  <section class="row"><h1>DUST<em>LINE</em></h1><span class="lbl" id="turnLbl">Turn 1</span></section>
   <section>
-    <div class="lbl" style="margin-bottom:10px">Oil reserve</div>
+    <div class="lbl" style="margin-bottom:4px">Oil reserve</div>
     <div class="row"><span class="big" id="oil">0</span><span id="income"></span></div>
   </section>
   <section><div id="info"></div></section>
   <section>
-    <div class="lbl" style="margin-bottom:10px" id="recruitLbl">Recruit at the capital</div>
+    <div class="lbl" style="margin-bottom:8px" id="recruitLbl">Recruit at the capital</div>
     <div class="recruit">
       <button class="rbtn" data-type="inf"></button>
       <button class="rbtn" data-type="veh"></button>
       <button class="rbtn" data-type="art"></button>
     </div>
-    <button class="btn secondary hidden" id="raidBtn" style="margin-top:14px">Raid convoy</button>
-    <button class="btn" id="endTurn" style="margin-top:14px">End turn</button>
+    <button class="btn secondary hidden" id="raidBtn">Raid convoy</button>
+    <button class="btn" id="endTurn">End turn</button>
   </section>
   <div id="log"></div>
-  <div class="help"><span class="key">LMB</span> army, then a neighbour region &nbsp;<span class="key">SHIFT</span> send half<br><span class="key">ENTER</span> end turn &nbsp;<span class="key">P</span> menu &nbsp;<span class="key">M</span> mute</div>
+  <div class="help"><span><span class="key">Click</span>Select, move</span><span><span class="key">Shift</span>Send half</span><span><span class="key">Enter</span>End turn</span><span><span class="key">P</span>Menu <span class="key" style="margin-left:8px">M</span>Mute</span></div>
 </div>
 <div id="phase" class="hidden"></div>
 <div id="coach" class="hidden"></div>
@@ -169,41 +190,35 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
 
 <div class="overlay" id="menuScreen">
   <div class="panel">
-    <div class="eyebrow">The XFire Collection</div>
     <div class="title">Dust<em>line</em></div>
-    <div class="subtitle">The war for the pipelines. Take the oil regions turn by turn - and fight every clash out on the field.</div>
-    <div class="controls">
-      <div><b>Campaign</b>Oil only pays while your own regions link a field to your capital. Cut their lines, guard yours.</div>
-      <div><b>Battle</b>Infantry holds the line, raiders run down guns and riflemen, artillery breaks formations - and bridges.</div>
-      <div><span class="key">LMB</span> select / drag a box <span class="key">RMB</span> move · on an enemy: attack <span class="key">1</span><span class="key">2</span><span class="key">3</span> squads <span class="key">SPACE</span> volley</div>
-    </div>
-    <div class="field"><span>Faction</span><div class="choice" id="facChoice">
-      <label class="s survivors"><input type="radio" name="fac" value="survivors" checked><span>SURVIVORS<small>Fort Hammer, the west</small></span></label>
-      <label class="s evolved"><input type="radio" name="fac" value="evolved"><span>EVOLVED<small>The Hive, the east</small></span></label>
+    <div class="subtitle">The war for the pipelines. Take the oil regions turn by turn, and fight out every clash in the field.</div>
+    <div class="field"><span>Your side</span><div class="facs" id="facChoice">
+      <label class="survivors"><input type="radio" name="fac" value="survivors" checked><span class="fac"><b>Survivors</b><small>Fort Hammer, west</small><span class="crew" data-fac="survivors"></span></span></label>
+      <label class="evolved"><input type="radio" name="fac" value="evolved"><span class="fac"><b>Evolved</b><small>The Hive, east</small><span class="crew" data-fac="evolved"></span></span></label>
     </div></div>
     <div class="field"><span>Difficulty</span><div class="choice" id="diffChoice">
-      <label><input type="radio" name="diff" value="normal" checked><span>NORMAL<small>for a first campaign</small></span></label>
-      <label><input type="radio" name="diff" value="hard"><span>HARD<small>richer, sharper enemy</small></span></label>
+      <label><input type="radio" name="diff" value="normal" checked><span>Normal<small>For a first campaign</small></span></label>
+      <label><input type="radio" name="diff" value="hard"><span>Hard<small>Richer, sharper enemy</small></span></label>
     </div></div>
     <div class="actions">
+      <button class="btn hidden" id="contBtn">Continue campaign</button>
       <button class="btn" id="newBtn" disabled>New campaign</button>
-      <button class="btn secondary hidden" id="contBtn">Continue</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
     </div>
     <div class="loading" id="loadLbl">Loading units</div>
+    <div class="brief">
+      <div><b>On the map</b>Oil only pays while your own regions link a field to your capital. Cut their lines, guard yours.</div>
+      <div><b>In battle</b>Infantry holds the line, raiders run down guns and riflemen, artillery breaks formations and bridges.</div>
+    </div>
   </div>
 </div>
 
 <div class="overlay hidden" id="battlePrompt">
-  <div class="panel" style="max-width:560px">
-    <div class="eyebrow">Contact</div>
-    <div class="title" style="font-size:34px" id="bpTitle">BATTLE</div>
-    <div class="subtitle" id="bpSub" style="margin-bottom:0"></div>
-    <div class="vs">
-      <div class="side" id="bpL"></div>
-      <div class="x">VS</div>
-      <div class="side" id="bpR"></div>
-    </div>
+  <div class="panel" style="max-width:680px">
+    <div class="title" id="bpTitle">Battle</div>
+    <div class="subtitle" id="bpSub"></div>
+    <div class="forces"><div class="force" id="bpL"></div><div class="force foe" id="bpR"></div></div>
+    <div class="balance" id="bpBar"></div>
     <div class="odds" id="bpOdds"></div>
     <div class="actions">
       <button class="btn" id="bpFight">Fight it out</button>
@@ -214,13 +229,13 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
 </div>
 
 <div class="overlay hidden" id="miniPrompt">
-  <div class="panel" style="max-width:520px">
-    <div class="eyebrow" id="mpEye">Operation</div>
-    <div class="title" style="font-size:34px" id="mpTitle">OPERATION</div>
+  <div class="panel" style="max-width:600px">
+    <div class="kind" id="mpEye">Operation</div>
+    <div class="title" id="mpTitle">Operation</div>
     <div class="subtitle" id="mpSub"></div>
-    <div class="odds" id="mpOdds"></div>
+    <div class="facts" id="mpOdds"></div>
     <div class="actions">
-      <button class="btn" id="mpGo">Lead it</button>
+      <button class="btn" id="mpGo">Lead it yourself</button>
       <button class="btn secondary" id="mpAuto">Auto-resolve</button>
       <button class="btn secondary" id="mpCancel">Cancel</button>
     </div>
@@ -228,13 +243,12 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
 </div>
 
 <div class="overlay hidden" id="pauseScreen">
-  <div class="panel" style="max-width:440px">
-    <div class="eyebrow">Paused</div>
-    <div class="title" style="font-size:40px">Hold fire</div>
-    <div class="subtitle" id="pauseSub">The campaign is saved each turn</div>
+  <div class="panel" style="max-width:420px">
+    <div class="title">Hold fire</div>
+    <div class="subtitle" id="pauseSub">The campaign is saved each turn.</div>
     <div class="actions" style="flex-direction:column;align-items:stretch">
       <button class="btn" id="resumeBtn">Resume</button>
-      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
+      <button class="btn secondary" id="musicToggleBtn">Music: on</button>
       <button class="btn secondary" id="quitBtn">Quit to menu</button>
     </div>
   </div>
@@ -242,25 +256,26 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
 
 <div class="overlay hidden" id="endScreen">
   <div class="panel">
-    <div class="eyebrow">Campaign over</div>
-    <div class="title" id="endTitle">VICTORY</div>
+    <div class="title" id="endTitle">Victory</div>
     <div class="subtitle" id="endSub"></div>
     <div class="stat" id="endStats"></div>
     <div class="actions">
       <button class="btn" id="againBtn">New campaign</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
     </div>
   </div>
 </div>
 
-<script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221c"></script>
-<script src="dustline/00-core.js?v=20261221c"></script>
-<script src="dustline/01-audio.js?v=20261221c"></script>
-<script src="dustline/02-campaign.js?v=20261221c"></script>
-<script src="dustline/03-map.js?v=20261221c"></script>
-<script src="dustline/04-battle.js?v=20261221c"></script>
-<script src="dustline/05-battle-view.js?v=20261221c"></script>
-<script src="dustline/07-minigames.js?v=20261221c"></script>
-<script src="dustline/06-main.js?v=20261221c"></script>
+<script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221d"></script>
+<script src="assets/sprites-hq/dustline-props.bundle.js?v=20261221d"></script>
+<script src="dustline/00-core.js?v=20261221d"></script>
+<script src="dustline/00-art.js?v=20261221d"></script>
+<script src="dustline/01-audio.js?v=20261221d"></script>
+<script src="dustline/02-campaign.js?v=20261221d"></script>
+<script src="dustline/03-map.js?v=20261221d"></script>
+<script src="dustline/04-battle.js?v=20261221d"></script>
+<script src="dustline/05-battle-view.js?v=20261221d"></script>
+<script src="dustline/07-minigames.js?v=20261221d"></script>
+<script src="dustline/06-main.js?v=20261221d"></script>
 </body>
 </html>

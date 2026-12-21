@@ -54,6 +54,18 @@ const MapGeo = {
       }
       own[py * RW + px] = (edge < 34 || bd > 255 * 255) ? -1 : best;
     }
+    // warping leaves small enclaves cut off from their region: hand them to whoever surrounds them
+    const seen = new Uint8Array(RW * RH), home = RDEF.map((d) => Math.floor(d.y / RS) * RW + Math.floor(d.x / RS));
+    const flood = (start, visit) => { const v = own[start], st = [start]; seen[start] = 1; while (st.length) { const p = st.pop(), px = p % RW; visit(p); for (const q of [px ? p - 1 : -1, px < RW - 1 ? p + 1 : -1, p - RW, p + RW]) if (q >= 0 && q < own.length && !seen[q] && own[q] === v) { seen[q] = 1; st.push(q); } } };
+    home.forEach((p, i) => { if (own[p] === i && !seen[p]) flood(p, () => {}); });
+    for (let p = 0; p < own.length; p++) {
+      if (seen[p] || own[p] < 0) continue;
+      const part = [], cnt = {}, v = own[p];
+      flood(p, (q) => part.push(q));
+      for (const q of part) for (const o of [q - 1, q + 1, q - RW, q + RW]) if (o >= 0 && o < own.length && own[o] !== v) cnt[own[o]] = (cnt[own[o]] || 0) + 1;
+      const best2 = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      if (best2 !== undefined) for (const q of part) own[q] = +best2;
+    }
     // adjacency: shared border length in raster cells
     const n = RDEF.length, cnt = Array.from({ length: n }, () => new Int32Array(n));
     for (let py = 0; py < RH - 1; py++) for (let px = 0; px < RW - 1; px++) {
@@ -99,13 +111,15 @@ const Camp = {
       this.addArmy(side, cap, 6, 2, 1);
       this.addArmy(side, near[0], 4, 1, 0);
     }
-    this.log(`Turn 1. ${FACTIONS[player].capital} stands. Take the oil fields - and keep the pipelines open.`);
+    this.log(`${FACTIONS[player].capital} stands. Take the oil fields and keep the pipelines open.`);
     this.save();
   },
   load() {
     const s = store.get('save', null);
     if (!s || !s.regions || s.regions.length !== RDEF.length) return false;
-    this.s = s; MapGeo.build(s.seed); return true;
+    this.s = s; MapGeo.build(s.seed);
+    for (const r of new Set(s.armies.map((a) => a.r))) this.regroup(r);   // heal saves with split-off ghosts
+    return true;
   },
   save() { if (this.s && !this.s.over) store.set('save', this.s); else store.del('save'); },
   log(msg, kind = '') { this.s.log.unshift({ t: this.s.turn, msg, kind }); this.s.log.length = Math.min(this.s.log.length, 40); },
@@ -116,6 +130,19 @@ const Camp = {
     this.s.armies.push(a); return a;
   },
   armyAt(r) { return this.s.armies.find((a) => a.r === r) || null; },
+  // Two armies of one side must never share a region: a split-off part that
+  // could not move on (full target army) or survived a lost attack rejoins its
+  // parent, which is the oldest army standing there.
+  regroup(r) {
+    const here = this.s.armies.filter((a) => a.r === r);
+    if (here.length < 2) return;
+    const base = here[0];
+    for (const x of here.slice(1)) {
+      if (x.side !== base.side) continue;
+      for (const t of TYPES) { const m = Math.min(ARMY_MAX[t] - base[t], x[t]); base[t] += m; x[t] -= m; }
+      if (armySize(x) === 0) this.removeArmy(x);
+    }
+  },
   removeArmy(a) { const i = this.s.armies.indexOf(a); if (i >= 0) this.s.armies.splice(i, 1); },
 
   // regions linked to the capital through friendly ground: only their oil arrives
@@ -218,13 +245,13 @@ const Camp = {
   },
   // peaceful move / capture / merge. Battles go through resolve*.
   doMove(a, to) {
-    const s = this.s, it = this.intent(a, to);
+    const it = this.intent(a, to);
     if (!it || it.kind === 'battle') return false;
     if (it.kind === 'merge') {
       const b = it.other;
       for (const t of TYPES) { const room = ARMY_MAX[t] - b[t], m = Math.min(room, a[t]); b[t] += m; a[t] -= m; }
       b.moved = true;
-      if (armySize(a) === 0) this.removeArmy(a); else a.moved = true;
+      if (armySize(a) === 0) this.removeArmy(a); else { a.moved = true; this.regroup(a.r); }
       return true;
     }
     a.r = to; a.moved = true;
@@ -272,6 +299,7 @@ const Camp = {
     if (att.side === s.player || def.side === s.player) {
       if (winner === s.player) s.stats.won++; else s.stats.lost++;
     }
+    this.regroup(from);   // survivors of a lost split-off attack rejoin their parent
   },
   // quick result without fighting it out
   simulate(att, def) {
@@ -377,7 +405,6 @@ const Camp = {
         if (to === cap && threat) sc += 100;
         if (sc > stay && (!best || sc > best.sc)) best = { a, to, sc, kind };
       }
-      if (!best || best.a !== a) a._skip = true;
     }
     return best;
   }

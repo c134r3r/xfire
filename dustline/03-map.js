@@ -3,130 +3,113 @@
 // DUSTLINE - strategic map view: a lit diorama of the wasteland,
 // faction-tinted territory, pipelines, armies, convoys
 // ============================================================
+const CLIFF = 64;             // room under the plateau for its rock face (board units)
 const MapView = {
-  terrain: null, ownC: null, ownKey: '', masks: [], scene: null, blurC: null, cloud: null,
+  terrain: null, ownC: null, ownKey: '', masks: [], scene: null, cloud: null,
   view: { s: 1, ox: 0, oy: 0 },
   hover: -1, sel: null, anims: [], convoys: [], pings: [], dust: [],
 
   init() {
     this.buildTerrain();
     this.buildMasks();
-    this.ownKey = '';
-    this.anims = []; this.convoys = []; this.pings = [];
+    this.ownKey = ''; this.borders = null; this.shade = null;   // both belong to the seed's raster: rebuild per campaign
+    this.anims = []; this.convoys = []; this.pings = []; this.hover = -1;
     if (!this.cloud) this.buildCloud();
     if (!this.dust.length) for (let i = 0; i < 70; i++) this.dust.push({ x: Math.random(), y: Math.random(), v: rand(0.004, 0.014), s: rand(0.6, 2.2), a: rand(0.1, 0.4) });
   },
 
-  // ---- static board: sand, cracked flats, canyons, oil seeps, roads, channels ----
+  // ---- static board: a mesa seen from above, with a rock face to the south ----
   buildTerrain() {
-    const W = BOARD_W, H = BOARD_H, c = this.terrain = mkCanvas(W * 2, H * 2), g = c.getContext('2d');
-    g.scale(2, 2);   // kept at twice board resolution for sharp roads and labels
-    // the noise field is computed at half resolution, then scaled up
-    const HW = W / 2, HH = H / 2, half = mkCanvas(HW, HH), hg = half.getContext('2d');
-    const fbm = MapGeo.noise, img = hg.createImageData(HW, HH), d = img.data;
-    const { RW } = MapGeo;
-    const RS = MapGeo.RS, own = (x, y) => MapGeo.own[(Math.min(MapGeo.RH - 1, Math.max(0, (y / RS) | 0))) * RW + Math.min(RW - 1, Math.max(0, (x / RS) | 0))];
-    // distance-to-void approximation for cliff shading
-    for (let hy = 0; hy < HH; hy++) for (let hx = 0; hx < HW; hx++) {
-      const x = hx * 2, y = hy * 2, i = (hy * HW + hx) * 4;
-      const n = fbm(x / 260, y / 260, 4), m = fbm(x / 38 + 7, y / 38 + 3, 3), r = Math.abs(fbm(x / 120 + 30, y / 120, 3) - 0.5);
-      let R, G, B;
-      if (own(x, y) < 0) {
-        // canyons around the playable plateau
-        const depth = fbm(x / 60 + 90, y / 60, 3);
-        R = 26 + depth * 30; G = 18 + depth * 20; B = 16 + depth * 14;
-        const up = own(x, y - 6) >= 0 ? 1 : 0;
-        if (up) { R += 40; G += 26; B += 16; }
-      } else {
-        const t = n * 0.7 + m * 0.3;
-        R = 150 + t * 70; G = 112 + t * 52; B = 74 + t * 34;
-        // dry washes
-        if (r < 0.025) { const k = 1 - r / 0.025; R -= 34 * k; G -= 28 * k; B -= 20 * k; }
-        // salt crust and scorched patches
-        const sc = fbm(x / 70 + 200, y / 70, 3);
-        if (sc > 0.66) { const k = (sc - 0.66) * 3; R += 30 * k; G += 28 * k; B += 24 * k; }
-        if (sc < 0.3) { const k = (0.3 - sc) * 2.6; R -= 60 * k; G -= 50 * k; B -= 40 * k; }
-        // shading from a low sun in the west
-        const sh = (fbm((x + 3) / 260, y / 260, 4) - n) * 900;
-        R += sh; G += sh * 0.85; B += sh * 0.7;
-        // cliff lip toward the canyon
-        if (own(x, y + 5) < 0) { R -= 50; G -= 42; B -= 34; }
-      }
-      const gr = (Math.random() - 0.5) * 10;
-      d[i] = clamp(R + gr, 0, 255); d[i + 1] = clamp(G + gr, 0, 255); d[i + 2] = clamp(B + gr, 0, 255); d[i + 3] = 255;
+    const W = BOARD_W, H = BOARD_H + CLIFF, fbm = MapGeo.noise, { RW, RH, own } = MapGeo;
+    // smooth plateau outline: the region raster, blurred and cut at half height
+    const m0 = mkCanvas(RW, RH), mg = m0.getContext('2d'), mi = mg.createImageData(RW, RH);
+    for (let p = 0; p < RW * RH; p++) if (own[p] >= 0) mi.data[p * 4 + 3] = 255;
+    mg.putImageData(mi, 0, 0);
+    const soft = (blur) => { const c = mkCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.filter = `blur(${blur}px)`; g.drawImage(m0, 0, 0, BOARD_W, BOARD_H); return g.getImageData(0, 0, W, H).data; };
+    const near = soft(3), wide = soft(16);
+    // height field: rolling ground, ridged ranges, terraced tops
+    const hgt = new Float32Array(W * H);
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+      const rid = 1 - Math.abs(fbm(x / 210 + 30, y / 170 + 12, 5) - 0.5) * 2, up = clamp((fbm(x / 330 + 80, y / 330, 2) - 0.46) * 4, 0, 1);
+      const q = Math.pow(rid, 5) * up, ter = Math.floor(q * 5) + clamp((q * 5 % 1) * 3 - 1, 0, 1);
+      hgt[y * W + x] = fbm(x / 150, y / 120, 5) * 17 + ter * 3.1 + q * 7;
     }
-    hg.putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = true; g.drawImage(half, 0, 0, W, H);
-    // dirt roads between neighbouring regions
-    g.save();
+    // fill the odd samples
+    for (let y = 0; y < H; y += 2) for (let x = 1; x < W; x += 2) hgt[y * W + x] = (hgt[y * W + x - 1] + hgt[y * W + Math.min(W - 2, x + 1)]) / 2;
+    for (let y = 1; y < H; y += 2) { const b = Math.min(H - 2, y + 1); for (let x = 0; x < W; x++) hgt[y * W + x] = (hgt[(y - 1) * W + x] + hgt[b * W + x]) / 2; }
+    const c1 = mkCanvas(W, H), g1 = c1.getContext('2d'), img = g1.createImageData(W, H), d = img.data;
+    const last = new Int32Array(W).fill(-9999);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x, i = p * 4, k = near[i + 3] / 255;
+      if (k > 0.5) {
+        last[x] = y;
+        const h = hgt[p], t = h / 24, sl = (h - hgt[p - (x ? 1 : 0)]) * 0.75 + (h - hgt[p - (y ? W : 0)]);
+        const sh = clamp(sl * 34, -62, 52), rough = h - Math.floor(h / 2.2) * 2.2 < 0.35 ? -4 : 0;
+        const rim = wide[i + 3] / 255, worn = clamp((0.86 - rim) * 2.6, 0, 1);      // bare, paler rock toward the edge
+        let R = 121 + t * 58 + sh + rough, G = 99 + t * 47 + sh * 0.86 + rough, B = 78 + t * 36 + sh * 0.7 + rough;
+        R = lerp(R, 168, worn * 0.4); G = lerp(G, 138, worn * 0.4); B = lerp(B, 108, worn * 0.4);
+        d[i] = clamp(R, 0, 255); d[i + 1] = clamp(G, 0, 255); d[i + 2] = clamp(B, 0, 255); d[i + 3] = clamp((k - 0.5) * 9, 0, 1) * 255;
+        if (d[i + 3] < 255) { d[i + 3] = 255; const e = clamp((k - 0.5) * 9, 0, 1); d[i] = lerp(214, d[i], e); d[i + 1] = lerp(172, d[i + 1], e); d[i + 2] = lerp(128, d[i + 2], e); }
+      } else {
+        // below the edge: strata, vertical flutes, scree fading into the dark
+        const t = y - last[x], cl = 30 + (fbm(x / 26, 7, 3) - 0.5) * 22;
+        if (t < 0 || t > cl + 26) continue;
+        const fl = fbm(x / 6.5, y / 46 + 20, 3), st = Math.sin((t + fbm(x / 60, 3, 3) * 14) * 0.62) * 0.5 + 0.5, k2 = t / cl;
+        if (k2 < 1) { const v = (0.82 - k2 * 0.62) * (0.5 + fl * 0.8) * (0.8 + st * 0.26); d[i] = 176 * v; d[i + 1] = 116 * v; d[i + 2] = 78 * v; d[i + 3] = 255; }
+        else { const a = 1 - (t - cl) / 26; d[i] = 32; d[i + 1] = 21; d[i + 2] = 16; d[i + 3] = 255 * a * a * (0.55 + fl * 0.5); }
+      }
+    }
+    g1.putImageData(img, 0, 0);
+    const c = this.terrain = mkCanvas(W * 2, H * 2), g = c.getContext('2d');
+    g.scale(2, 2); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c1, 0, 0, W, H);
+    // everything below is painted onto the plateau only
+    g.save(); g.globalCompositeOperation = 'source-atop';
+    // tracks between neighbouring regions: two ruts
+    this.links = {};
     g.lineCap = 'round';
     RDEF.forEach((a, i) => MapGeo.adj[i].forEach((j) => {
       if (j < i) return;
-      const b = RDEF[j], mx = (a.x + b.x) / 2 + (fbm(i, j) - 0.5) * 80, my = (a.y + b.y) / 2 + (fbm(j, i) - 0.5) * 80;
-      g.strokeStyle = 'rgba(60,38,22,0.2)'; g.lineWidth = 5;
-      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(mx, my, b.x, b.y); g.stroke();
-      g.strokeStyle = 'rgba(210,170,120,0.14)'; g.lineWidth = 1.5; g.setLineDash([6, 9]);
-      g.stroke(); g.setLineDash([]);
+      const b = RDEF[j], mx = (a.x + b.x) / 2 + (fbm(i * 7.3, j * 3.1, 2) - 0.5) * 120, my = (a.y + b.y) / 2 + (fbm(j * 5.7, i * 2.3, 2) - 0.5) * 120;
+      this.links[i + ':' + j] = [mx, my];
+      const run = (col, w, off, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(a.x, a.y + off); g.quadraticCurveTo(mx, my + off, b.x, b.y + off); g.stroke(); };
+      run('rgba(214,180,136,0.2)', 7, 0); run('rgba(52,34,22,0.3)', 1.7, -2.2); run('rgba(52,34,22,0.3)', 1.7, 2.2); run('rgba(40,26,17,0.22)', 1.7, 0, [1.5, 7]);
+      g.setLineDash([]);
     }));
-    // oil channels through river regions: banks, a dark oil body, a sheen
-    RDEF.forEach((dd, i) => {
-      if (!dd.river) return;
-      const pts = [];
-      for (let k = -14; k <= 14; k++) {
-        const y = dd.y + k * 8, x = dd.x + 22 + Math.sin(k * 0.22 + i) * 10 + (fbm(i * 3, k * 0.15) - 0.5) * 12;
-        if (MapGeo.regionAt(x, y) !== i) { if (pts.length) break; continue; }
-        pts.push([x, y]);
-      }
-      if (pts.length < 3) return;
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      // tapering: draw the bed in segments of falling width toward the ends
-      // Catmull-Rom densify into a smooth polyline
-      const sm = [];
-      for (let k = 0; k < pts.length - 1; k++) {
-        const p0 = pts[Math.max(0, k - 1)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[Math.min(pts.length - 1, k + 2)];
-        for (let u = 0; u < 1; u += 0.2) {
-          const u2 = u * u, u3 = u2 * u;
-          sm.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3)));
-        }
-      }
-      sm.push(pts[pts.length - 1]);
-      // drawn on its own layer, then laid into the ground semi-transparent
-      const L = this.chanL || (this.chanL = mkCanvas(BOARD_W * 2, BOARD_H * 2)), lg = L.getContext('2d');
-      lg.setTransform(2, 0, 0, 2, 0, 0); lg.clearRect(0, 0, BOARD_W, BOARD_H); lg.lineCap = 'round';
-      const n = sm.length, seg = (w, style, dx = 0, dy = 0) => {
-        const g = lg;
-        g.strokeStyle = style;
-        for (let k = 0; k < n - 1; k++) {
-          const t = Math.sin(Math.PI * (k + 0.5) / (n - 1));
-          g.lineWidth = w * (0.3 + 0.7 * Math.sqrt(t));
-          g.beginPath(); g.moveTo(sm[k][0] + dx, sm[k][1] + dy); g.lineTo(sm[k + 1][0] + dx, sm[k + 1][1] + dy); g.stroke();
-        }
-      };
-      seg(10, 'rgb(112,80,54)');            // damp banks
-      seg(6.5, 'rgb(64,44,30)', 0, 0.8);    // cut
-      seg(4.2, 'rgb(22,16,16)');            // oil
-      seg(2.2, 'rgb(40,32,40)');
-      seg(0.7, 'rgb(150,132,150)', -0.6, -0.7);  // sheen
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.8; g.drawImage(L, 0, 0); g.restore();
-    });
-    // oil seeps around the fields
+    RDEF.forEach((dd, i) => { if (dd.river) this.paintChannel(g, dd, i); });
+    // oil seeps around the fields, kept clear of the derrick
+    const rng = mulberry(Camp.s.seed || 1);
     RDEF.forEach((dd) => {
       if (dd.type !== 'field') return;
-      for (let k = 0; k < 6; k++) {
-        const x = dd.x + rand(-55, 55), y = dd.y + rand(-30, 40), rr = rand(4, 10);
-        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
-        gr.addColorStop(0, 'rgba(8,6,6,0.85)'); gr.addColorStop(0.7, 'rgba(20,14,12,0.55)'); gr.addColorStop(1, 'rgba(20,14,12,0)');
-        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rr * 1.4, rr, 0, 0, TAU); g.fill();
-      }
+      for (let k = 0; k < 5; k++) { const a = rng() * TAU, q = 46 + rng() * 26; Art.stamp(g, Art.pool(5 + rng() * 7, rng(), 3), dd.x - 26 + Math.cos(a) * q, dd.y + Math.sin(a) * q * 0.55 + 4); }
     });
-    // craters
-    for (let k = 0; k < 140; k++) {
-      const x = rand(0, W), y = rand(0, H);
-      if (MapGeo.regionAt(x, y) < 0) continue;
-      const rr = rand(3, 11);
-      g.fillStyle = 'rgba(40,26,16,0.35)'; g.beginPath(); g.ellipse(x, y, rr, rr * 0.7, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(230,200,150,0.18)'; g.beginPath(); g.ellipse(x + 1, y + rr * 0.5, rr, rr * 0.3, 0, 0, Math.PI); g.fill();
+    for (let k = 0; k < 26; k++) Art.stamp(g, Art.crater(k % 4), rng() * BOARD_W, rng() * BOARD_H, 0.12 + rng() * 0.2);
+    for (let k = 0; k < 150; k++) {
+      const x = rng() * BOARD_W, y = rng() * BOARD_H, r = MapGeo.regionAt(x, y);
+      if (r >= 0 && dist(x, y, RDEF[r].x, RDEF[r].y) > 70) Art.draw(g, 'rock' + (k % 6), x, y, 0.09 + rng() * rng() * 0.3, rng() < 0.5);
     }
+    Art.roughen(g, 0, 0, W, H, 0.5, 0.55); Art.roughen(g, 0, 0, W, H, 1.5, 0.3, 'soft-light');
+    g.restore();
+    // blending modes other than source-atop also paint outside the plateau: cut back to its shape
+    g.save(); g.globalCompositeOperation = 'destination-in'; g.drawImage(c1, 0, 0, W, H); g.restore();
+  },
+  // a small cut with oil in it, tapering at both ends
+  paintChannel(g, dd, i) {
+    const fbm = MapGeo.noise, pts = [];
+    for (let k = -56; k <= 56; k++) {
+      const y = dd.y + k * 2, x = dd.x + 46 + Math.sin(k * 0.055 + i) * 13 + (fbm(i * 3, k * 0.05, 3) - 0.5) * 22;
+      if (MapGeo.regionAt(x, y) !== i) { if (pts.length) break; continue; }
+      pts.push([x, y]);
+    }
+    if (pts.length < 12) return;
+    const n = pts.length, edge = (w, dx, dy, j) => {   // one closed outline, so no segment seams
+      const at = (k, s) => { const t = Math.sin(Math.PI * k / (n - 1)), q = w * Math.pow(t, 0.55) * (0.82 + fbm(k * 0.16 + j, s * 5 + i, 3) * 0.4); return [pts[k][0] + s * q + dx, pts[k][1] + dy]; };
+      g.beginPath(); for (let k = 0; k < n; k++) { const [x, y] = at(k, -1); k ? g.lineTo(x, y) : g.moveTo(x, y); } for (let k = n - 1; k >= 0; k--) g.lineTo(...at(k, 1)); g.closePath();
+    };
+    g.fillStyle = 'rgba(58,38,26,0.4)'; edge(9.5, 0, 0, 1); g.fill();
+    g.fillStyle = '#a3744d'; edge(7, 0.6, 0.6, 2); g.fill();
+    g.fillStyle = '#3b271b'; edge(6.6, -0.5, -0.4, 2); g.fill();
+    g.fillStyle = '#0e0b0d'; edge(4.8, 0.5, 0.6, 3); g.fill();
+    g.fillStyle = 'rgba(196,120,92,0.42)'; edge(1, 1.6, 0, 4); g.fill();
   },
   buildMasks() {
     const { RW, RH, own } = MapGeo;
@@ -141,9 +124,10 @@ const MapView = {
     const c = this.cloud = mkCanvas(256, 256), g = c.getContext('2d'), img = g.createImageData(256, 256);
     const fbm = makeNoise(mulberry(77));
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      // tileable: blend four samples
+      // tileable: blend four samples that meet at the tile edge
       const fx = x / 256, fy = y / 256;
-      const v = fbm(x / 50, y / 50) * (1 - fx) * (1 - fy) + fbm((x + 256) / 50, y / 50) * fx * (1 - fy) + fbm(x / 50, (y + 256) / 50) * (1 - fx) * fy + fbm((x + 256) / 50, (y + 256) / 50) * fx * fy;
+      const n = (a, b) => fbm((x + 256 + a) / 50, (y + 256 + b) / 50);   // fades into the sample one tile to the left / above
+      const v = n(0, 0) * (1 - fx) * (1 - fy) + n(-256, 0) * fx * (1 - fy) + n(0, -256) * (1 - fx) * fy + n(-256, -256) * fx * fy;
       const a = clamp((v - 0.5) * 3, 0, 1);
       const i = (y * 256 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 0; img.data[i + 3] = a * 255;
     }
@@ -216,22 +200,22 @@ const MapView = {
     this.ownKey = key;
     if (!this.borders) this.buildBorders();
     const { RW, RH, own } = MapGeo;
-    // soft territory tint at raster resolution
-    const fill = this.ownFill || (this.ownFill = mkCanvas(RW, RH)), fg = fill.getContext('2d'), img = fg.createImageData(RW, RH);
-    for (let p = 0; p < RW * RH; p++) {
-      const r = own[p];
-      if (r < 0) continue;
-      const o = s.regions[r].owner;
-      if (!o) continue;
-      const n = parseInt(FACTIONS[o].team.slice(1), 16), i = p * 4;
-      img.data[i] = n >> 16; img.data[i + 1] = (n >> 8) & 255; img.data[i + 2] = n & 255; img.data[i + 3] = 62;
-    }
-    fg.putImageData(img, 0, 0);
-    // composite at twice board resolution with vector borders on top
+    // territory: a light wash plus a glow along the inside of the border
     const K = 2, c = this.ownC = this.ownC && this.ownC.width === BOARD_W * K ? this.ownC : mkCanvas(BOARD_W * K, BOARD_H * K), g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    g.filter = 'blur(1.5px)'; g.drawImage(fill, 0, 0, c.width, c.height); g.filter = 'none';
+    const T = mkCanvas(BOARD_W, BOARD_H), tg = T.getContext('2d');
+    for (const o of Object.keys(FACTIONS)) {
+      const fill = mkCanvas(RW, RH), fg = fill.getContext('2d'), img = fg.createImageData(RW, RH), col = parseInt(FACTIONS[o].team.slice(1), 16);
+      let any = false;
+      for (let p = 0; p < RW * RH; p++) if (own[p] >= 0 && s.regions[own[p]].owner === o) { any = true; const i = p * 4; img.data[i] = col >> 16; img.data[i + 1] = (col >> 8) & 255; img.data[i + 2] = col & 255; img.data[i + 3] = 255; }
+      if (!any) continue;
+      fg.putImageData(img, 0, 0);
+      tg.globalCompositeOperation = 'copy'; tg.filter = 'blur(1.2px)'; tg.drawImage(fill, 0, 0, BOARD_W, BOARD_H);
+      g.globalAlpha = 0.2; g.drawImage(T, 0, 0, c.width, c.height);
+      tg.globalCompositeOperation = 'destination-out'; tg.filter = 'blur(13px)'; tg.drawImage(fill, 0, 0, BOARD_W, BOARD_H); tg.filter = 'none';
+      g.globalAlpha = 0.95; g.drawImage(T, 0, 0, c.width, c.height); g.globalAlpha = 1;
+    }
     g.scale(K, K);
     g.lineCap = 'round'; g.lineJoin = 'round';
     const path = (pts) => {
@@ -245,32 +229,39 @@ const MapView = {
       path(ch.pts);
       if (ch.a < 0) {
         // plateau rim: only owned land gets a coloured edge
-        if (ob) { g.strokeStyle = col(ob, 0.85); g.lineWidth = 1.6; g.stroke(); }
+        if (ob) { g.strokeStyle = col(ob, 0.9); g.lineWidth = 2; g.stroke(); }
         continue;
       }
-      g.strokeStyle = 'rgba(22,14,9,0.5)'; g.lineWidth = 2.4; g.stroke();
-      if (oa && oa === ob) { g.strokeStyle = col(oa, 0.35); g.lineWidth = 1; g.stroke(); }
+      g.strokeStyle = oa && oa === ob ? 'rgba(22,14,9,0.4)' : 'rgba(18,11,7,0.72)'; g.lineWidth = oa && oa === ob ? 1.8 : 3.4; g.stroke();
+      if (oa && oa === ob) { /* inner border: the dark line is enough */ }
       else if (oa || ob) {
         if (oa && ob) { g.strokeStyle = col(oa, 0.95); g.lineWidth = 3; g.stroke(); g.strokeStyle = col(ob, 0.95); g.lineWidth = 1.3; g.stroke(); }
         else { g.strokeStyle = col(oa || ob, 0.9); g.lineWidth = 1.8; g.stroke(); }
-      } else { g.strokeStyle = 'rgba(230,200,160,0.16)'; g.lineWidth = 0.8; g.stroke(); }
+      } else { g.strokeStyle = 'rgba(236,208,170,0.3)'; g.lineWidth = 0.9; g.stroke(); }
     }
   },
 
   layout(w, h, panelW) {
-    const aw = w - panelW, s = Math.min(aw / BOARD_W, h / BOARD_H) * 0.96;
-    this.view = { s, ox: (aw - BOARD_W * s) / 2, oy: (h - BOARD_H * s) / 2 };
+    const aw = w - panelW, s = Math.min(aw / BOARD_W, h / (BOARD_H + CLIFF)) * 0.99;
+    this.view = { s, ox: (aw - BOARD_W * s) / 2, oy: (h - (BOARD_H + CLIFF) * s) / 2 };
   },
   toBoard(mx, my) { const v = this.view; return [(mx - v.ox) / v.s, (my - v.oy) / v.s]; },
   pick(mx, my) { const [x, y] = this.toBoard(mx, my); return MapGeo.regionAt(x, y); },
 
+  // a point on the track between two neighbouring regions; straight if there is none
+  linkPt(i, j, t) {
+    const a = RDEF[i], b = RDEF[j], m = (this.links || {})[Math.min(i, j) + ':' + Math.max(i, j)];
+    if (!m) return [lerp(a.x, b.x, t), lerp(a.y, b.y, t)];
+    const u = 1 - t;
+    return [u * u * a.x + 2 * u * t * m[0] + t * t * b.x, u * u * a.y + 2 * u * t * m[1] + t * t * b.y];
+  },
   // army screen position (animated)
   armyPos(a) {
     const an = this.anims.find((q) => q.a === a);
     const d = RDEF[a.r];
     if (an) {
-      const f = RDEF[an.from], t = RDEF[an.to], k = clamp(an.t / an.dur, 0, 1), e = k * k * (3 - 2 * k);
-      return [lerp(f.x, t.x, e), lerp(f.y + 30, t.y + 30, e) - Math.sin(k * Math.PI) * 8];
+      const k = clamp(an.t / an.dur, 0, 1), e = k * k * (3 - 2 * k);
+      const [x, y] = this.linkPt(an.from, an.to, e); return [x, y + 30];
     }
     return [d.x, d.y + 30];
   },
@@ -292,20 +283,43 @@ const MapView = {
   draw(ctx, w, h, time, ui) {
     const s = Camp.s, v = this.view;
     this.buildOwnership();
-    if (!this.scene || this.scene.width !== w || this.scene.height !== h) { this.scene = mkCanvas(w, h); this.blurC = mkCanvas(Math.ceil(w / 3), Math.ceil(h / 3)); }
+    if (!this.scene || this.scene.width !== w || this.scene.height !== h) this.scene = mkCanvas(w, h);
     const g = this.scene.getContext('2d');
-    // backdrop: dark canyon floor beyond the board
-    const bg = g.createRadialGradient(w * 0.42, h * 0.45, 50, w * 0.42, h * 0.5, Math.max(w, h) * 0.8);
-    bg.addColorStop(0, '#2a1c14'); bg.addColorStop(1, '#0b0706');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-
-    g.save();
+    // backdrop: the canyon floor far below, out of the light
+    if (!this.floor || this.floor.width !== w || this.floor.height !== h) {
+      const f = this.floor = mkCanvas(w, h), fg = f.getContext('2d'), k = DPR;
+      const bg = fg.createRadialGradient(w * 0.36, h * 0.4, 50, w * 0.4, h * 0.5, Math.max(w, h) * 0.75);
+      bg.addColorStop(0, '#3a281d'); bg.addColorStop(0.6, '#20150f'); bg.addColorStop(1, '#0d0807');
+      fg.fillStyle = bg; fg.fillRect(0, 0, w, h);
+      Art.roughen(fg, 0, 0, w, h, 2.6 * k, 0.4); Art.roughen(fg, 0, 0, w, h, 0.8 * k, 0.32);
+    }
+    // Ground and structures only change with ownership or window size: both are kept as
+    // ready-made pictures, so a frame draws just what moves.
+    const sup2 = { survivors: Camp.supplied('survivors'), evolved: Camp.supplied('evolved') };
+    const view = [w, h, v.s, v.ox, v.oy].join(), state = s.regions.map((r, i) => (r.owner || '-') + (sup2[r.owner] && !sup2[r.owner].has(i) ? '!' : '')).join();
+    const layer = (name, key, paint) => {
+      const L = this.layers || (this.layers = {}); let q = L[name];
+      if (!q || q.key !== key || q.t !== this.terrain) {
+        const c = q && q.c.width === w && q.c.height === h ? q.c : mkCanvas(w, h), lg = c.getContext('2d');
+        lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, w, h);
+        lg.save(); paint(lg); lg.restore(); q = L[name] = { key, c, t: this.terrain };
+      }
+      return q.c;
+    };
+    const main = g;
+    g.drawImage(layer('ground', view + state, (g) => {
+    g.drawImage(this.floor, 0, 0);
     g.translate(v.ox, v.oy); g.scale(v.s, v.s);
-    // drop shadow of the plateau
-    g.save(); g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 40 * v.s; g.shadowOffsetY = 18 * v.s;
-    g.drawImage(this.terrain, 0, 0, BOARD_W, BOARD_H); g.restore();
+    // the plateau throws a long shadow to the east
+    const BH = BOARD_H + CLIFF;
+    if (!this.shade) { const c = this.shade = mkCanvas(BOARD_W / 4, BH / 4), q = c.getContext('2d'); q.drawImage(this.terrain, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#050302'; q.fillRect(0, 0, c.width, c.height); const b = mkCanvas(c.width + 40, c.height + 40), bq = b.getContext('2d'); bq.filter = 'blur(7px)'; bq.drawImage(c, 20, 20); this.shade = b; }
+    g.globalAlpha = 0.72; g.drawImage(this.shade, -80 + 26, -80 + 30, BOARD_W + 160, BH + 160); g.globalAlpha = 1;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(this.terrain, 0, 0, BOARD_W, BH);
     g.drawImage(this.ownC, 0, 0, BOARD_W, BOARD_H);
+    }), 0, 0);
+    g.save(); g.translate(v.ox, v.oy); g.scale(v.s, v.s);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
 
     // reachable / hover highlights
     const sel = ui.selArmy;
@@ -328,31 +342,58 @@ const MapView = {
     // storms: brown haze over the region
     s.regions.forEach((r, i) => { if (r.storm > 0) tint(i, '#7a5a30', 0.25 + 0.1 * Math.sin(time * 2 + i)); });
 
-    // pipelines: supplied fields glow along their route to the capital
+    // pipelines: steel along the tracks, oil pulsing toward the capital
     for (const side of ['survivors', 'evolved']) {
-      const sup = Camp.supplied(side);
+      const sup = Camp.supplied(side), done = new Set();
       g.lineCap = 'round'; g.lineJoin = 'round';
       s.regions.forEach((r, i) => {
-        if (r.owner !== side || RDEF[i].type !== 'field') return;
-        const p = sup.has(i) ? Camp.route(side, i) : null;
-        if (p) {
-          g.strokeStyle = rgba(FACTIONS[side].ui, 0.28); g.lineWidth = 4; g.setLineDash([14, 8]); g.lineDashOffset = -time * 30;
-          g.beginPath(); p.forEach((k, j) => j ? g.lineTo(RDEF[k].x, RDEF[k].y) : g.moveTo(RDEF[k].x, RDEF[k].y)); g.stroke(); g.setLineDash([]);
+        if (r.owner !== side || RDEF[i].type !== 'field' || !sup.has(i)) return;
+        const p = Camp.route(side, i);
+        if (!p) return;
+        for (let j = 0; j < p.length - 1; j++) {
+          const key = p[j] + '>' + p[j + 1];
+          if (done.has(key)) continue;
+          done.add(key);
+          const line = (col, lw, dy = 0) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); for (let q = 0; q <= 16; q++) { const [x, y] = this.linkPt(p[j], p[j + 1], q / 16); q ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy); } g.stroke(); };
+          line('rgba(14,8,5,0.5)', 5.5, 3); line('#2a211c', 5.4); line('#8d7f72', 3.2); line('rgba(255,236,210,0.5)', 0.9, -0.9);
+          g.setLineDash([7, 21]); g.lineDashOffset = -time * 34; line(FACTIONS[side].ui, 2.6); g.setLineDash([]);
         }
       });
     }
 
-    // structures: capitals, derricks, towns
+    // structures: capitals, derricks, towns, two animation frames; the names lie on top of them
+    const fr = Math.floor(time * 4) % 2, px = DPR / v.s;
+    const top = layer('top' + fr, view + state, (g) => {
+    g.translate(v.ox, v.oy); g.scale(v.s, v.s);
     s.regions.forEach((r, i) => {
       const d = RDEF[i], fac = r.owner || 'survivors';
       const role = d.type === 'capital' ? 'hq' : d.type === 'field' ? 'derrick' : d.type === 'town' ? 'factory' : null;
       if (!role) return;
-      const sc = d.type === 'capital' ? 0.42 : 0.34;
+      const sc = d.type === 'capital' ? 0.62 : 0.48;
       if (!r.owner) g.filter = 'grayscale(0.85) brightness(0.8)';
-      const fr = Math.floor(time * 4) % 2;
-      Sprites.draw(g, 'building', role, fac === 'series9' ? 'series9' : fac, 0, fr, d.x - 34, d.y - 8, sc);
+      Sprites.draw(g, 'building', role, fac === 'series9' ? 'series9' : fac, 0, fr, d.x - (d.type === 'capital' ? 0 : 26), d.y - 6, sc);
       g.filter = 'none';
     });
+    // labels: set in screen pixels, always light on a dark halo; ownership is the coloured bar
+    const sp = (n) => { if (g.letterSpacing !== undefined) g.letterSpacing = n + 'px'; };
+    g.lineJoin = 'round';
+    const halo = (txt, x, y, col) => { g.strokeStyle = 'rgba(18,11,7,0.78)'; g.lineWidth = 3.4 * px; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+    s.regions.forEach((r, i) => {
+      const d = RDEF[i], cap = d.type === 'capital', val = RVALUE[d.type];
+      const size = (cap ? 19 : 15) * px, y = d.y - (cap ? 68 : d.type === 'waste' ? 30 : 58);
+      g.textAlign = 'center'; g.font = `${cap ? 700 : 600} ${size}px ${FONT_HD}`; sp(0.5 * px);
+      // name, then what it pays, on one line
+      const sup = !val || !r.owner || !FACTIONS[r.owner].capital || Camp.supplied(r.owner).has(i), pay = val ? (sup ? '+' + val : 'Cut off') : '';
+      const nw = g.measureText(d.name).width, tw = nw + (pay ? 6 * px + g.measureText(pay).width : 0);
+      g.textAlign = 'left';
+      halo(d.name, d.x - tw / 2, y, r.owner || val ? '#fff3e2' : 'rgba(244,226,202,0.78)');
+      if (pay) halo(pay, d.x - tw / 2 + nw + 6 * px, y, sup ? '#ffcf7a' : '#ff7a5c');
+      if (r.owner) { g.fillStyle = 'rgba(18,11,7,0.78)'; g.fillRect(d.x - tw / 2 - px, y + 3.2 * px, tw + 2 * px, 4 * px); g.fillStyle = FACTIONS[r.owner].ui; g.fillRect(d.x - tw / 2, y + 4.2 * px, tw, 2 * px); }
+      sp(0);
+    });
+
+    });
+    main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(top, 0, 0); main.restore();
     // supply caches
     s.regions.forEach((r, i) => {
       if (!r.cache) return;
@@ -363,24 +404,6 @@ const MapView = {
       g.beginPath(); g.moveTo(d.x + 40, y - 7); g.lineTo(d.x + 40, y + 7); g.stroke();
     });
 
-    // labels
-    g.textAlign = 'center';
-    s.regions.forEach((r, i) => {
-      const d = RDEF[i], cap = d.type === 'capital';
-      g.font = `${cap ? 800 : 700} ${cap ? 21 : 16}px "Inter", "Segoe UI", system-ui, sans-serif`;
-      const y = d.y - (cap ? 62 : 50);
-      g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillText(d.name, d.x + 1, y + 2);
-      g.fillStyle = r.owner ? FACTIONS[r.owner].ui : '#e8d8c0';
-      g.fillText(d.name, d.x, y);
-      const val = RVALUE[d.type];
-      if (val) {
-        const sup = r.owner && (r.owner === 'survivors' || r.owner === 'evolved') ? Camp.supplied(r.owner).has(i) : true;
-        g.font = '700 13px "Inter", "Segoe UI", system-ui, sans-serif';
-        g.fillStyle = sup ? 'rgba(255,220,150,0.85)' : 'rgba(255,90,70,0.95)';
-        g.fillText(sup ? `+${val} OIL` : `CUT OFF`, d.x, y + 16);
-      }
-    });
-
     // armies
     const armies = s.armies.slice().sort((a, b) => this.armyPos(a)[1] - this.armyPos(b)[1]);
     for (const a of armies) this.drawArmy(g, a, time, a === sel);
@@ -389,11 +412,10 @@ const MapView = {
     for (const c of this.convoys) {
       if (c.t < 0) continue;
       const segs = c.p.length - 1, f = c.t * segs, k = Math.min(segs - 1, Math.floor(f)), e = f - k;
-      const A = RDEF[c.p[k]], B = RDEF[c.p[k + 1]];
-      const x = lerp(A.x, B.x, e), y = lerp(A.y, B.y, e);
+      const [x, y] = this.linkPt(c.p[k], c.p[k + 1], e), [x2, y2] = this.linkPt(c.p[k], c.p[k + 1], Math.min(1, e + 0.03));
       const side = s.regions[c.p[0]].owner;
-      g.fillStyle = rgba(FACTIONS[side].ui, 0.35); g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill();
-      Sprites.draw(g, 'unit', 'buggy', side, Sprites.dirFromAngle(Math.atan2(B.y - A.y, B.x - A.x)), 0, x, y + 6, 0.36);
+      g.fillStyle = rgba(FACTIONS[side].ui, 0.35); g.beginPath(); g.ellipse(x, y + 6, 26, 12, 0, 0, TAU); g.fill();
+      Sprites.draw(g, 'unit', 'buggy', side, Sprites.dirFromAngle(Math.atan2(y2 - y, x2 - x || 0.01)), 0, x, y + 6, 0.62);
     }
     // pings
     for (const p of this.pings) {
@@ -413,52 +435,60 @@ const MapView = {
     g.restore();
     // warm evening light from the west, cold shade in the east
     const lg = g.createLinearGradient(0, 0, w, h);
-    lg.addColorStop(0, 'rgba(255,150,60,0.16)'); lg.addColorStop(0.6, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(20,30,60,0.22)');
+    lg.addColorStop(0, 'rgba(255,150,70,0.13)'); lg.addColorStop(0.6, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(20,30,60,0.22)');
     g.fillStyle = lg; g.fillRect(0, 0, w, h);
 
-    // composite with a tilt-shift blur at top and bottom edges
     ctx.drawImage(this.scene, 0, 0);
-    const bc = this.blurC, bg2 = bc.getContext('2d');
-    bg2.globalCompositeOperation = 'copy';
-    bg2.filter = 'blur(3px)'; bg2.drawImage(this.scene, 0, 0, bc.width, bc.height); bg2.filter = 'none';
-    bg2.globalCompositeOperation = 'destination-in';
-    const tg = bg2.createLinearGradient(0, 0, 0, bc.height);
-    tg.addColorStop(0, 'rgba(0,0,0,1)'); tg.addColorStop(0.2, 'rgba(0,0,0,0)'); tg.addColorStop(0.82, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,0,1)');
-    bg2.fillStyle = tg; bg2.fillRect(0, 0, bc.width, bc.height);
-    bg2.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bc, 0, 0, w, h);
     // drifting dust
     for (const q of this.dust) { ctx.fillStyle = `rgba(255,220,170,${q.a * 0.5})`; ctx.fillRect(q.x * w, q.y * h, q.s, q.s); }
     // vignette
     const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
   },
 
   drawArmy(g, a, time, selected) {
     const [x, y] = this.armyPos(a), fac = a.side, col = FACTIONS[fac].ui;
     const moving = this.anims.some((q) => q.a === a);
-    // base disc
-    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x, y + 6, 34, 12, 0, 0, TAU); g.fill();
-    g.strokeStyle = rgba(col, selected ? 0.95 : 0.55); g.lineWidth = selected ? 3 : 2;
-    g.beginPath(); g.ellipse(x, y + 6, 34 + (selected ? Math.sin(time * 6) * 2 : 0), 12, 0, 0, TAU); g.stroke();
-    const face = a.side === Camp.s.player ? 0 : Math.PI;
-    const dir = Sprites.dirFromAngle(face + (face ? -0.35 : 0.35));
-    const fr = moving ? Math.floor(time * 10) % 5 : 0;
-    if (a.art) Sprites.draw(g, 'unit', 'artillery', fac, dir, 0, x + (face ? 14 : -14), y - 2, 0.42);
-    if (a.veh) Sprites.draw(g, 'unit', 'bike', fac, dir, Math.floor(time * 8) % 4, x + (face ? -18 : 18), y + 4, 0.48);
+    const mine = a.side === Camp.s.player, spent = a.moved && mine, px = DPR / this.view.s;
+    // the squad stands in a ring of its colour, big enough to be read as men and machines
+    const rx = 54, ry = 21, cy = y + 16;
+    const gr = g.createRadialGradient(0, 0, 4, 0, 0, rx); gr.addColorStop(0, rgba(col, 0.3)); gr.addColorStop(0.75, rgba(col, 0.2)); gr.addColorStop(1, rgba(col, 0.36));
+    g.save(); g.translate(x, cy); g.scale(1, ry / rx);
+    g.fillStyle = 'rgba(20,11,6,0.45)'; g.beginPath(); g.arc(0, 0, rx + 3, 0, TAU); g.fill();
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+    g.strokeStyle = spent ? rgba(col, 0.4) : col; g.lineWidth = 2.4; g.beginPath(); g.ellipse(x, cy, rx, ry, 0, 0, TAU); g.stroke();
+    if (selected) { const k = Math.sin(time * 5) * 2.5; g.strokeStyle = '#fff3dc'; g.lineWidth = 2.6; g.beginPath(); g.ellipse(x, cy, rx + 7 + k, ry + 4 + k * 0.45, 0, 0, TAU); g.stroke(); }
+    const f = fac !== 'evolved' ? 1 : -1;   // the Survivors come from the west
+    const dir = Sprites.dirFromAngle(f > 0 ? 0.35 : Math.PI - 0.35);
+    const fr = moving ? 1 + Math.floor(time * 10) % 4 : 0;
+    if (spent) g.globalAlpha = 0.72;
+    if (a.art) Sprites.draw(g, 'unit', 'artillery', fac, dir, 0, x - (a.veh ? 20 : 8) * f, cy - 6, 1.05);
+    if (a.veh) Sprites.draw(g, 'unit', 'bike', fac, dir, moving ? Math.floor(time * 8) % 4 : 0, x + 25 * f, cy + 1, 1.25);
     if (a.inf) {
-      Sprites.draw(g, 'unit', 'trooper', fac, dir, fr, x - 6, y + 2, 0.55);
-      if (a.inf > 3) Sprites.draw(g, 'unit', 'trooper', fac, dir, (fr + 2) % 5, x + 6, y + 8, 0.55);
+      Sprites.draw(g, 'unit', 'trooper', fac, dir, fr, x - (a.veh || a.art ? 10 : 6) * f, cy + 9, 1.4);
+      if (a.inf > 7 || !a.veh) Sprites.draw(g, 'unit', 'trooper', fac, dir, moving ? 1 + (fr + 1) % 4 : 0, x + 9 * f, cy + 13, 1.4);
     }
-    // strength plate
-    const txt = `${a.inf} · ${a.veh} · ${a.art}`;
-    g.font = '700 11px "Inter", "Segoe UI", system-ui, sans-serif';
-    const tw = g.measureText(txt).width + 12;
-    g.fillStyle = 'rgba(12,8,6,0.82)'; g.fillRect(x - tw / 2, y + 16, tw, 16);
-    g.fillStyle = col; g.fillRect(x - tw / 2, y + 16, 3, 16);
-    g.fillStyle = '#f3e9dc'; g.textAlign = 'center'; g.fillText(txt, x + 1, y + 28);
-    if (a.moved && a.side === Camp.s.player) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x - tw / 2, y + 16, tw, 16); }
+    g.globalAlpha = 1;
+    // strength plate: a pictogram and a number per arm
+    const parts = TYPES.filter((t) => a[t] > 0), size = 14 * px;
+    g.font = `700 ${size}px ${FONT_HD}`; g.textAlign = 'left';
+    const ic = 11 * px, gap = 3 * px, sep = 8 * px, ws = parts.map((t) => ic + gap + g.measureText(a[t]).width);
+    const tw = ws.reduce((q, n) => q + n, 0) + sep * (parts.length - 1) + 14 * px, ph = 19 * px, x0 = x - tw / 2, y0 = cy + ry + 2;
+    g.fillStyle = 'rgba(16,11,8,0.92)'; g.fillRect(x0, y0, tw, ph); g.fillStyle = spent ? rgba(col, 0.45) : col; g.fillRect(x0, y0, tw, 2 * px);
+    let cx = x0 + 7 * px;
+    parts.forEach((t, i) => {
+      this.icon(g, t, cx, y0 + 5 * px, ic, rgba(col, spent ? 0.5 : 0.95));
+      g.fillStyle = spent ? 'rgba(248,238,224,0.55)' : '#f8eee0'; g.fillText(a[t], cx + ic + gap, y0 + 15.4 * px); cx += ws[i] + sep;
+    });
+  },
+  // pictograms on a 12-unit grid: helmet and shoulders, wheel, shell
+  icon(g, t, x, y, s, col) {
+    g.save(); g.translate(x, y); g.scale(s / 12, s / 12); g.fillStyle = g.strokeStyle = col;
+    g.beginPath();
+    if (t === 'inf') { g.arc(6, 4.2, 3.4, Math.PI, 0); g.lineTo(10.6, 4.2); g.lineTo(10.6, 5.6); g.lineTo(1.4, 5.6); g.lineTo(1.4, 4.2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(1, 12); g.quadraticCurveTo(1.2, 7, 6, 7); g.quadraticCurveTo(10.8, 7, 11, 12); g.fill(); }
+    else if (t === 'veh') { g.lineWidth = 2.4; g.arc(6, 6.4, 4.4, 0, TAU); g.stroke(); g.beginPath(); g.arc(6, 6.4, 1.5, 0, TAU); g.fill(); }
+    else { g.moveTo(3, 12); g.lineTo(3, 5.6); g.quadraticCurveTo(3.4, 2, 6, 0); g.quadraticCurveTo(8.6, 2, 9, 5.6); g.lineTo(9, 12); g.closePath(); g.fill(); g.fillStyle = '#100b08'; g.fillRect(2.6, 8.4, 6.8, 1.1); }
+    g.restore();
   }
 };

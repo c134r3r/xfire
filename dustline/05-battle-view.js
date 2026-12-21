@@ -7,6 +7,7 @@ const BattleView = {
   ground: null, back: null, z: 1, viewW: 1600, viewH: 900, scene: null, bloom: null, grain: null, props: [],
 
   prepare(cfg) {
+    this.camT = null; this.cardRects = {}; this.mapRect = null; this.miniC = null;   // card hit areas belong to one battle
     this.buildGround(cfg);
     this.buildBackdrop(cfg);
     if (!this.grain) {
@@ -19,66 +20,84 @@ const BattleView = {
   buildGround(cfg) {
     const c = this.ground = mkCanvas(FW * 2, FH * 2), g = c.getContext('2d');
     g.scale(2, 2);   // ground kept at twice world resolution
-    const fbm = makeNoise(mulberry((Math.random() * 1e9) | 0));
-    const HW = FW / 2, HH = FH / 2, h = mkCanvas(HW, HH), hg = h.getContext('2d'), img = hg.createImageData(HW, HH), d = img.data;
-    const scorched = cfg.kind === 'field' ? 0.15 : 0;
+    const seed = (Math.random() * 1e9) | 0, fbm = makeNoise(mulberry(seed));
+    // broad forms: soft dunes and scoured flats, lit from the upper left
+    const HW = FW / 4, HH = FH / 4, hgt = new Float32Array((HW + 1) * (HH + 1)), h = mkCanvas(HW, HH), hg = h.getContext('2d'), img = hg.createImageData(HW, HH), d = img.data;
+    for (let y = 0; y <= HH; y++) for (let x = 0; x <= HW; x++) {
+      const wx = x * 4, wy = y * 4, warp = fbm(wx / 210, wy / 120, 3) * 9;
+      hgt[y * (HW + 1) + x] = fbm(wx / 230, wy / 120, 4) * 34 + Math.sin(wx / 31 + wy / 15 + warp * 2.1) * 0.75 * fbm(wx / 160 + 70, wy / 90, 2);
+    }
+    const scorched = cfg.kind === 'field' ? 0.1 : 0;
     for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) {
-      const n = fbm(x / 120, y / 120, 4), m = fbm(x / 14 + 50, y / 14, 3), r = Math.abs(fbm(x / 80 + 20, y / 80 + 70, 3) - 0.5);
-      const t = n * 0.65 + m * 0.35;
-      let R = 126 + t * 66, G = 102 + t * 52, B = 78 + t * 38;
-      if (r < 0.02) { R -= 30; G -= 26; B -= 18; }
-      const s = fbm(x / 60 + 300, y / 60, 3);
-      if (s < 0.28 + scorched) { const k = (0.28 + scorched - s) * 2; R -= 40 * k; G -= 36 * k; B -= 30 * k; }
-      // nearer rows a little darker and warmer
-      const dep = y / HH; R += -10 + dep * 8; G += -8 + dep * 2; B += -4 - dep * 6;
-      const i = (y * HW + x) * 4; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
+      const i = y * (HW + 1) + x, wx = x * 4, wy = y * 4, t = hgt[i] / 34;
+      const sh = ((hgt[i + 1] - hgt[i]) * 0.7 + (hgt[i + HW + 1] - hgt[i])) * 15;
+      const crust = clamp((fbm(wx / 95 + 300, wy / 60, 4) - 0.56) * 5, 0, 1), soot = clamp((0.4 + scorched - fbm(wx / 260 + 90, wy / 130 + 40, 3)) * 3, 0, 1);
+      let R = 132 + t * 50 + sh, G = 104 + t * 41 + sh * 0.84, B = 79 + t * 31 + sh * 0.66;
+      R = lerp(R, 178, crust * 0.34); G = lerp(G, 152, crust * 0.34); B = lerp(B, 124, crust * 0.34);
+      R = lerp(R, 62, soot * 0.36); G = lerp(G, 47, soot * 0.36); B = lerp(B, 38, soot * 0.36);
+      const o = (y * HW + x) * 4; d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255;
     }
     hg.putImageData(img, 0, 0);
-    g.imageSmoothingEnabled = true; g.drawImage(h, 0, 0, FW, FH);
-    // fine grit
-    for (let i = 0; i < 9000; i++) {
-      const x = rand(0, FW), y = rand(0, FH), s = rand(1, 3);
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(60,40,24,0.35)' : 'rgba(235,205,160,0.25)';
-      g.fillRect(x, y, s, s * 0.6);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(h, 0, 0, FW, FH);
+    // vehicle tracks: two ruts with a pressed-up edge
+    for (let k = 0; k < 4; k++) {
+      let x = rand(-100, FW), y = rand(60, FH - 40), a = rand(-0.35, 0.35) + (Math.random() < 0.5 ? Math.PI : 0);
+      const L = [[], []];
+      for (let q = 0; q < 46; q++) { a += rand(-0.09, 0.09); x += Math.cos(a) * 24; y += Math.sin(a) * 13; const nx = -Math.sin(a) * 6, ny = Math.cos(a) * 9; L[0].push([x + nx, y + ny * 0.7]); L[1].push([x - nx, y - ny * 0.7]); }
+      for (const pts of L) for (const [col, w, o, dash] of [['rgba(232,202,160,0.16)', 4.6, 1, null], ['rgba(46,30,20,0.2)', 3.8, 0, null], ['rgba(36,22,14,0.22)', 3.4, 0, [1.6, 2.6]]]) {
+        g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; g.setLineDash(dash || []);
+        g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1] + o) : g.moveTo(q[0], q[1] + o)); g.stroke();
+      }
     }
-    // old tracks
-    g.strokeStyle = 'rgba(50,32,20,0.18)'; g.lineWidth = 5;
-    for (let k = 0; k < 6; k++) {
-      let x = rand(0, FW), y = rand(0, FH), a = rand(0, TAU);
-      g.beginPath(); g.moveTo(x, y);
-      for (let s = 0; s < 40; s++) { a += rand(-0.15, 0.15); x += Math.cos(a) * 40; y += Math.sin(a) * 20; g.lineTo(x, y); }
-      g.stroke();
+    g.setLineDash([]);
+    // two scales of grit: gravel close up, coarse unevenness further out
+    Art.roughen(g, 0, 0, FW, FH, 0.5, 0.75);
+    Art.roughen(g, 0, 0, FW, FH, 1.7, 0.3, 'soft-light');
+    // oil pools keep clear of rocks and the channel
+    const free = (x, y, r) => !Battle.rocks.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r * 1.7) && !(Battle.river && Math.abs(x - CH_X) < CH_W / 2 + r * 1.9);
+    for (let k = 0, left = cfg.kind === 'field' ? 8 : 3; k < 60 && left > 0; k++) {
+      const x = rand(300, FW - 300), y = rand(80, FH - 60), r = rand(14, 34);
+      if (!free(x, y, r)) continue;
+      Art.stamp(g, Art.pool(r, Math.random()), x, y); left--;
     }
-    // oil pools
-    for (let k = 0; k < (cfg.kind === 'field' ? 8 : 3); k++) {
-      const x = rand(300, FW - 300), y = rand(60, FH - 60), r = rand(12, 30);
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, 'rgba(6,5,6,0.9)'); gr.addColorStop(0.75, 'rgba(16,12,12,0.7)'); gr.addColorStop(1, 'rgba(16,12,12,0)');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(160,150,190,0.12)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.18, -0.2, 0, TAU); g.fill();
-    }
-    // the oil channel
-    if (Battle.river) {
-      const x0 = CH_X - CH_W / 2, x1 = CH_X + CH_W / 2;
-      g.fillStyle = 'rgba(40,26,16,0.6)'; g.fillRect(x0 - 26, 0, CH_W + 52, FH);
-      const gr = g.createLinearGradient(x0, 0, x1, 0);
-      gr.addColorStop(0, '#0a0707'); gr.addColorStop(0.5, '#17121a'); gr.addColorStop(1, '#0a0707');
-      g.fillStyle = gr; g.fillRect(x0, 0, CH_W, FH);
-      g.fillStyle = 'rgba(90,70,40,0.7)'; g.fillRect(x0 - 6, 0, 8, FH); g.fillRect(x1 - 2, 0, 8, FH);
-    }
-    // rocks, baked into the ground with their shadows
-    for (const r of Battle.rocks) this.rock(g, r);
+    for (let k = 0; k < 7; k++) { const x = rand(200, FW - 200), y = rand(70, FH - 40), q = rand(0.35, 0.8); if (free(x, y, 30)) Art.stamp(g, Art.crater(k % 3), x, y, q); }
+    if (Battle.river) this.channel(g, seed);
+    this.rubble(g);
     this.props = [];
   },
-  rock(g, r) {
-    g.fillStyle = 'rgba(20,12,8,0.4)'; g.beginPath(); g.ellipse(r.x + 10, r.y + r.r * 0.35, r.r * 1.15, r.r * 0.5, 0, 0, TAU); g.fill();
-    const pts = [], n = 9;
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, rr = r.r * (0.75 + 0.25 * Math.sin(r.seed + i * 2.1)); pts.push([r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr * 0.62 - r.r * 0.3]); }
-    const gr = g.createLinearGradient(r.x - r.r, r.y - r.r, r.x + r.r, r.y + r.r);
-    gr.addColorStop(0, '#b89470'); gr.addColorStop(0.5, '#7a5a40'); gr.addColorStop(1, '#3a2618');
-    g.fillStyle = gr; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(30,18,10,0.6)'; g.lineWidth = 2; g.stroke();
-    g.strokeStyle = 'rgba(255,230,190,0.25)'; g.beginPath(); g.moveTo(pts[5][0], pts[5][1]); g.lineTo(pts[6][0], pts[6][1]); g.lineTo(pts[7][0], pts[7][1]); g.stroke();
+  // loose stones, scattered without covering anything important
+  rubble(g) {
+    for (let k = 0; k < 46; k++) {
+      const x = rand(0, FW), y = rand(50, FH - 6);
+      if (Battle.river && Math.abs(x - CH_X) < CH_W / 2 + 40) continue;
+      Art.draw(g, 'rock' + randi(0, 5), x, y, rand(0.07, 0.2), Math.random() < 0.5);
+    }
+  },
+  // the oil channel: crumbling banks, a cut wall on each side, black oil below
+  channel(g, seed) {
+    const n = makeNoise(mulberry(seed + 77)), W = CH_W + 90, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+    const c = Art.paint(W, FH, 2, (x, y) => {
+      const side = x < W / 2 ? -1 : 1, wob = (n(side * 9 + 20, y / 34, 4) - 0.5) * 17 + (n(side * 5 + 40, y / 7, 3) - 0.5) * 5;
+      const e = CH_W / 2 + 1 + wob - Math.abs(x - W / 2);          // > 0 inside the cut, in units from the lip
+      if (e < -34) return null;
+      const g1 = n(x / 9, y / 9, 3), g2 = n(x / 2.2, y / 2.2, 2);
+      if (e < 0) {                                                    // trodden, oil-soaked shoulder
+        const a = sm(-34, -2, e), lip = sm(-6, -1, e) * (side < 0 ? 34 : 10);
+        return [70 + lip + g2 * 26, 50 + lip * 0.8 + g2 * 19, 36 + lip * 0.6 + g2 * 14, a * (0.45 + g1 * 0.45)];
+      }
+      const wallW = 17 + (n(side + 60, y / 20, 3) - 0.5) * 9;
+      if (e < wallW) {                                                // the wall: strata and flutes; the right one catches the sun
+        const t = e / wallW, fl = n(side * 3 + e / 14, y / 3.4, 3), st = Math.sin(e * 1.5 + g1 * 5) * 0.5 + 0.5;
+        const v = (side > 0 ? 0.92 - t * 0.55 : 0.36 - t * 0.2) * (0.62 + fl * 0.62) * (0.84 + st * 0.2);
+        return [182 * v, 124 * v, 82 * v, 1];
+      }
+      // oil: sky mirrored toward the far end, wind streaks, a shadow under the sunless left bank
+      const far = sm(0.62, 0, y / FH), rip = n(x / 26, y / 5 + 30, 4), streak = sm(0.6, 0.72, n(x / 15 + 80, y / 70, 4));
+      const shade = side < 0 ? sm(0, 34, e - wallW) : 1, edge = 1 - sm(0, 5, e - wallW);
+      const v = (0.05 + far * 0.4 * (0.4 + rip) + streak * 0.13) * (0.3 + shade * 0.7);
+      return [15 + v * 205 + edge * 13, 11 + v * 118 + edge * 8, 14 + v * 94 + edge * 5, 1];
+    });
+    Art.stamp(g, c, CH_X, FH / 2);
   },
   // ---------- horizon ----------
   // Built once per battle and zoom level at screen resolution, so every
@@ -233,7 +252,7 @@ const BattleView = {
   },
   // animated parts of the horizon: flare flames, beacons, cooling-tower steam
   drawSkyFx(g, bx, sc, time) {
-    const sk = this.sky, base = SKY - 22;
+    const sk = this.sky;
     const X = (x) => (x - bx) * sc, Y = (y) => y * sc;
     for (const it of sk.smoke) {
       for (let i = 0; i < 6; i++) {
@@ -266,15 +285,9 @@ const BattleView = {
   },
   decal(kind, x, y, r = 30) {
     const g = this.ground.getContext('2d');
-    if (kind === 'crater') {
-      const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.6);
-      gr.addColorStop(0, 'rgba(20,12,8,0.85)'); gr.addColorStop(0.45, 'rgba(40,24,14,0.55)'); gr.addColorStop(1, 'rgba(40,24,14,0)');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, TAU); g.fill();
-      g.strokeStyle = 'rgba(220,180,130,0.25)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 3, r * 0.9, r * 0.5, 0, 0.2, Math.PI - 0.2); g.stroke();
-    } else if (kind === 'scorch') {
-      const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.5);
-      gr.addColorStop(0, 'rgba(10,8,6,0.7)'); gr.addColorStop(1, 'rgba(10,8,6,0)');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.8, 0, 0, TAU); g.fill();
+    if (Battle.river && Math.abs(x - CH_X) < CH_W / 2 + r * 0.9) return;   // oil and bridge keep no marks
+    if (kind === 'crater') Art.stamp(g, Art.crater(randi(0, 3)), x, y, r / 40);
+    else if (kind === 'scorch') { Art.stamp(g, Art.scorch(randi(0, 2)), x, y, r / 40);
     } else if (kind === 'blood') {
       g.fillStyle = 'rgba(70,14,10,0.55)';
       for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(x + rand(-8, 8), y + rand(-3, 3), rand(4, 9), rand(2, 4), 0, 0, TAU); g.fill(); }
@@ -292,8 +305,11 @@ const BattleView = {
     let v = ((k.d || k.arrowright) ? 1 : 0) - ((k.a || k.arrowleft) ? 1 : 0);
     if (B.mouse.in && !B.drag) { const ew = 24 * (typeof DPR !== 'undefined' ? DPR : 1); if (B.mouse.x < ew) v = -1; else if (B.mouse.x > w - ew) v = 1; }
     if (v) B.cam.target = null;
-    B.cam.x += v * this.viewW * 0.9 / 60;
-    if (B.cam.target !== null && B.cam.target !== undefined) { B.cam.x = lerp(B.cam.x, B.cam.target, 0.12); if (Math.abs(B.cam.x - B.cam.target) < 2) B.cam.target = null; }
+    // real time, not per frame: the same speed at 30, 60 or 144 Hz
+    const cdt = this.camT === undefined || this.camT === null ? 1 / 60 : clamp(time - this.camT, 0, 0.1);
+    this.camT = time;
+    B.cam.x += v * this.viewW * 0.9 * cdt;
+    if (B.cam.target !== null && B.cam.target !== undefined) { B.cam.x = lerp(B.cam.x, B.cam.target, 1 - Math.pow(1 - 0.12, cdt * 60)); if (Math.abs(B.cam.x - B.cam.target) < 2) B.cam.target = null; }
     B.cam.x = clamp(B.cam.x, 0, maxX);
     const shx = (Math.random() - 0.5) * B.shake, shy = (Math.random() - 0.5) * B.shake;
 
@@ -317,8 +333,10 @@ const BattleView = {
     // horizon haze line
     g.drawImage(this.ground, B.cam.x * 2, 0, this.viewW * 2, FH * 2, B.cam.x, 0, this.viewW, FH);
     const hz = g.createLinearGradient(0, 0, 0, 140);
-    hz.addColorStop(0, 'rgba(230,150,90,0.55)'); hz.addColorStop(1, 'rgba(230,150,90,0)');
+    hz.addColorStop(0, 'rgba(232,142,84,0.4)'); hz.addColorStop(1, 'rgba(232,142,84,0)');
     g.fillStyle = hz; g.fillRect(B.cam.x, 0, this.viewW, 140);
+    // the pipeline the war is about runs along the far edge of the field
+    for (let x = Math.floor(B.cam.x / 240) * 240; x < B.cam.x + this.viewW; x += 240) Art.draw(g, 'pipeline', x, 13);
 
     // the bridge
     if (B.river) this.drawBridge(g, time);
@@ -329,9 +347,11 @@ const BattleView = {
       const grp = B.groups.L[t];
       for (const u of grp.units) {
         if (!u.alive) continue;
-        g.strokeStyle = rgba(FACTIONS[u.fac].ui, 0.85); g.lineWidth = 2;
-        const r = UNIT[u.type].radius + 6;
-        g.beginPath(); g.ellipse(u.x, u.y, r, r * 0.45, 0, 0, TAU); g.stroke();
+        const r = UNIT[u.type].radius + 5;
+        g.beginPath(); g.ellipse(u.x, u.y, r, r * 0.46, 0, 0, TAU);
+        g.fillStyle = rgba(FACTIONS[u.fac].ui, 0.13); g.fill();
+        g.strokeStyle = 'rgba(20,10,4,0.45)'; g.lineWidth = 2.6; g.stroke();
+        g.strokeStyle = rgba(FACTIONS[u.fac].ui, 0.95); g.lineWidth = 1.3; g.stroke();
       }
       // where the squad is heading / what it is attacking
       const c = B.centroid(grp);
@@ -367,9 +387,11 @@ const BattleView = {
     // sorted draw list: units, wrecks, corpses
     const list = [];
     for (const wk of B.wrecks) list.push({ y: wk.y - 1, wk });
+    for (const r of B.rocks) list.push({ y: r.y + r.r * 0.3, r });
     for (const u of B.units) if (u.alive || (u.type === 'inf' && u.dead < 6)) list.push({ y: u.y, u });
     list.sort((a, b) => a.y - b.y);
     for (const it of list) {
+      if (it.r) { Art.draw(g, 'rock' + (it.r.seed | 0) % 6, it.r.x, it.r.y, it.r.r / 34, it.r.seed % 2 > 1); continue; }
       if (it.wk) {
         const c = Sprites.wreck(it.wk.type === 'veh' ? 'bike' : 'artillery', it.wk.fac, it.wk.dir);
         if (c) { const s = this.unitScale(it.wk.type, it.wk.y); g.drawImage(c, it.wk.x - c.ax * s, it.wk.y - c.ay * s, c.w * s, c.h * s); }
@@ -403,20 +425,21 @@ const BattleView = {
     for (const f of B.fx) {
       const k = f.t / f.life;
       if (f.k === 'smoke') {
-        const s = f.s * (0.6 + k * 1.6);
-        g.fillStyle = f.dark ? `rgba(30,24,22,${0.45 * (1 - k)})` : `rgba(120,104,92,${0.38 * (1 - k)})`;
-        g.beginPath(); g.arc(f.x, f.y, s, 0, TAU); g.fill();
+        // rises out of the fireball, so it fades in first
+        const s = f.s * (0.9 + k * 1.9) * 2, id = f.id === undefined ? (f.id = randi(0, 5)) : f.id;
+        g.globalAlpha = (f.dark ? 0.75 : 0.6) * Math.min(1, k * 5) * (1 - k); g.save(); g.translate(f.x, f.y); g.rotate((id - 2.5) * 0.25 * (1 + k)); g.drawImage(Art.puff(f.dark ? 'dark' : 'dust', id % 3), -s / 2, -s / 2, s, s); g.restore(); g.globalAlpha = 1;
       } else if (f.k === 'spark') {
         g.fillStyle = `rgba(255,${200 - k * 120},80,${1 - k})`; g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3);
       } else if (f.k === 'dirt') {
         g.fillStyle = `rgba(80,56,34,${1 - k})`; g.fillRect(f.x - 2, f.y - 2, 4, 4);
       } else if (f.k === 'puff') {
-        g.fillStyle = `rgba(190,160,120,${0.5 * (1 - k)})`; g.beginPath(); g.arc(f.x, f.y, 3 + k * 8, 0, TAU); g.fill();
+        const s = 9 + k * 22; g.globalAlpha = 0.6 * (1 - k); g.drawImage(Art.puff('dust', 1), f.x - s / 2, f.y - s / 2, s, s); g.globalAlpha = 1;
       } else if (f.k === 'blast') {
         const r = 30 + k * 70 * f.s;
         const gr = g.createRadialGradient(f.x, f.y - 10, 0, f.x, f.y - 10, r);
         gr.addColorStop(0, `rgba(255,250,220,${1 - k})`); gr.addColorStop(0.35, `rgba(255,160,60,${0.9 * (1 - k)})`); gr.addColorStop(1, 'rgba(120,40,10,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y - 10, r, 0, TAU); g.fill();
+        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y - 10, r, 0, TAU); g.fill();
+        const q = r * 1.15; g.globalAlpha = Math.pow(1 - k, 1.5); g.translate(f.x, f.y - 12 - k * 10); g.rotate(f.x); g.drawImage(Art.puff('fire', 2), -q / 2, -q / 2, q, q); g.restore();
       }
     }
     // artillery aim
@@ -441,7 +464,7 @@ const BattleView = {
     const top = SKY * this.z;
     g.globalCompositeOperation = 'multiply';
     const amb = g.createLinearGradient(0, top, 0, h);
-    amb.addColorStop(0, '#f0d0b0'); amb.addColorStop(0.4, '#d8c4b4'); amb.addColorStop(1, '#a8a0a4');
+    amb.addColorStop(0, '#f6d2b0'); amb.addColorStop(0.4, '#dcc8ba'); amb.addColorStop(1, '#a39ca8');
     g.fillStyle = amb; g.fillRect(0, top, w, h - top);
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = 0.75; g.imageSmoothingEnabled = true;
@@ -494,26 +517,17 @@ const BattleView = {
     // health pip when hurt
     if (u.hp < u.max) {
       const wbar = u.type === 'inf' ? 18 : 34, k = u.hp / u.max;
-      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(u.x - wbar / 2, u.y - (u.type === 'inf' ? 46 : 60), wbar, 3);
-      g.fillStyle = k > 0.5 ? '#9be05a' : k > 0.25 ? '#ffc040' : '#ff4a30'; g.fillRect(u.x - wbar / 2, u.y - (u.type === 'inf' ? 46 : 60), wbar * k, 3);
+      const by = u.y - (u.type === 'inf' ? 41 : u.type === 'veh' ? 37 : 46) * (0.9 + 0.2 * u.y / FH);
+      g.fillStyle = 'rgba(10,6,4,0.78)'; g.fillRect(u.x - wbar / 2 - 1, by - 1, wbar + 2, 4.4);
+      g.fillStyle = k > 0.5 ? FACTIONS[u.fac].ui : k > 0.25 ? '#ffc040' : '#ff4a30'; g.fillRect(u.x - wbar / 2, by, wbar * k, 2.4);
     }
   },
   drawBridge(g, time) {
-    const B = Battle, x0 = CH_X - CH_W / 2 - 14, x1 = CH_X + CH_W / 2 + 14;
-    if (B.bridge.dead) {
-      g.fillStyle = '#2a1c12';
-      g.fillRect(x0, BR_Y0 + 10, 30, BR_Y1 - BR_Y0 - 20); g.fillRect(x1 - 30, BR_Y0 + 10, 30, BR_Y1 - BR_Y0 - 20);
-      return;
+    const B = Battle, k = B.bridge.hp / B.bridge.max;
+    if (!B.bridge.dead) {   // its shadow on the oil
+      g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(CH_X - CH_W / 2 + 14, BR_Y1 - 6, CH_W - 28, 22);
     }
-    g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x0, BR_Y1 - 4, x1 - x0, 16);
-    const gr = g.createLinearGradient(0, BR_Y0, 0, BR_Y1);
-    gr.addColorStop(0, '#7a6656'); gr.addColorStop(1, '#4e3e32');
-    g.fillStyle = gr; g.fillRect(x0, BR_Y0, x1 - x0, BR_Y1 - BR_Y0);
-    g.strokeStyle = 'rgba(30,20,14,0.6)'; g.lineWidth = 2;
-    for (let x = x0 + 12; x < x1; x += 16) { g.beginPath(); g.moveTo(x, BR_Y0); g.lineTo(x, BR_Y1); g.stroke(); }
-    g.fillStyle = '#3a2c22'; g.fillRect(x0, BR_Y0 - 8, x1 - x0, 8); g.fillRect(x0, BR_Y1 - 2, x1 - x0, 6);
-    const k = B.bridge.hp / B.bridge.max;
-    if (k < 0.6) { g.fillStyle = 'rgba(10,6,4,0.6)'; g.beginPath(); g.ellipse(CH_X + 10, FH / 2, 30 * (1 - k) + 10, 14, 0, 0, TAU); g.fill(); }
+    Art.draw(g, B.bridge.dead ? 'bridge2' : k < 0.6 ? 'bridge1' : 'bridge0', CH_X, FH / 2);
   },
   drawAim(g) {
     const B = Battle, mx = B.mouse.wx, my = B.mouse.wy;
@@ -537,133 +551,112 @@ const BattleView = {
   // ---------- HUD ----------
   // Drawn in CSS pixels on a DPR-scaled context: hairlines stay one
   // physical pixel, text is set on the pixel grid.
-  cardRects: {},
+  cardRects: {}, mapRect: null,
+  mini() {   // the painted ground, shrunk once per battle
+    if (this.miniC) return this.miniC;
+    const c = this.miniC = mkCanvas(FW / 4, FH / 4), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high'; g.drawImage(this.ground, 0, 0, c.width, c.height);
+    for (const r of Battle.rocks) { g.fillStyle = 'rgba(40,26,18,0.9)'; g.beginPath(); g.ellipse(r.x / 4, r.y / 4, r.r / 4, r.r / 5, 0, 0, TAU); g.fill(); }
+    return c;
+  },
   hud(ctx, W, H, time) {
     const B = Battle, info = B.info, D = (typeof DPR !== 'undefined' ? DPR : 1);
     const w = W / D, h = H / D;
-    const FONT = '"Inter", "SF Pro Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif';
-    const MONO = '"JetBrains Mono", "SF Mono", "Cascadia Mono", Consolas, monospace';
     const fL = FACTIONS[info.left.fac], fR = FACTIONS[info.right.fac];
     ctx.save();
     ctx.setTransform(D, 0, 0, D, 0, 0);
     ctx.textBaseline = 'alphabetic';
-    const hair = 1 / D;
-    const glass = (x, y, w2, h2) => {
-      ctx.fillStyle = 'rgba(14,11,10,0.72)'; ctx.fillRect(x, y, w2, h2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = hair; ctx.strokeRect(x + hair / 2, y + hair / 2, w2 - hair, h2 - hair);
+    const INK = '#f4ebe0', DIM = 'rgba(244,235,224,0.62)', PLATE = 'rgba(19,15,13,0.86)';
+    const track = (v) => { if (ctx.letterSpacing !== undefined) ctx.letterSpacing = v + 'px'; };
+    // a steel plate with one cut corner, the shape every panel in the game uses
+    const plate = (x, y, w2, h2, on, cutc = 10) => {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w2, y); ctx.lineTo(x + w2, y + h2 - cutc); ctx.lineTo(x + w2 - cutc, y + h2); ctx.lineTo(x, y + h2); ctx.closePath();
+      ctx.fillStyle = PLATE; ctx.fill();
+      if (on) { const gr = ctx.createLinearGradient(x, y, x, y + h2); gr.addColorStop(0, rgba(on, 0.05)); gr.addColorStop(1, rgba(on, 0.24)); ctx.fillStyle = gr; ctx.fill(); }
+      ctx.strokeStyle = on ? on : 'rgba(255,240,220,0.13)'; ctx.lineWidth = on ? 1.5 : 1; ctx.stroke();
     };
-    const ticks = (x, y, w2, h2, col) => {   // corner ticks, the only ornament
-      ctx.strokeStyle = col; ctx.lineWidth = 1;
-      const k = 6;
-      ctx.beginPath();
-      ctx.moveTo(x, y + k); ctx.lineTo(x, y); ctx.lineTo(x + k, y);
-      ctx.moveTo(x + w2 - k, y); ctx.lineTo(x + w2, y); ctx.lineTo(x + w2, y + k);
-      ctx.moveTo(x, y + h2 - k); ctx.lineTo(x, y + h2); ctx.lineTo(x + k, y + h2);
-      ctx.moveTo(x + w2 - k, y + h2); ctx.lineTo(x + w2, y + h2); ctx.lineTo(x + w2, y + h2 - k);
-      ctx.stroke();
-    };
+    const label = (txt, x, y, size, col, align = 'left', weight = 600, sp = 0.3) => { ctx.font = `${weight} ${size}px ${FONT_HD}`; ctx.fillStyle = col; ctx.textAlign = align; track(sp); ctx.fillText(txt, x, y); track(0); };
 
     // ---- top: balance of forces ----
     const pl = B.power('L'), pr = B.power('R'), tot = Math.max(1, pl + pr);
-    const bw = Math.min(520, w * 0.42), bx = Math.round((w - bw) / 2), by = 16;
-    glass(bx, by, bw, 58);
-    ctx.font = `600 10px ${FONT}`; ctx.fillStyle = 'rgba(240,228,214,0.55)';
-    ctx.textAlign = 'center'; ctx.fillText(info.region.toUpperCase(), w / 2, by + 17);
+    const bw = Math.min(560, w * 0.44), bx = Math.round((w - bw) / 2), by = 14, mid = w / 2;
+    plate(bx, by, bw, 56, null, 0);
+    label(info.region.toUpperCase(), mid, by + 18, 13, DIM, 'center', 600, 0.8);
     const left = Math.max(0, BATTLE_TIME - B.t);
-    ctx.font = `500 15px ${MONO}`; ctx.fillStyle = left < 30 ? '#ff6a4a' : '#f3e9dc';
-    ctx.fillText(`${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, w / 2, by + 36);
-    ctx.font = `700 11px ${FONT}`;
-    ctx.textAlign = 'left'; ctx.fillStyle = fL.ui; ctx.fillText(fL.name, bx + 14, by + 22);
-    ctx.textAlign = 'right'; ctx.fillStyle = fR.ui; ctx.fillText(fR.name, bx + bw - 14, by + 22);
-    ctx.font = `500 11px ${MONO}`; ctx.fillStyle = 'rgba(240,228,214,0.6)';
-    ctx.textAlign = 'left'; ctx.fillText(String(B.alive('L').length).padStart(2, '0'), bx + 14, by + 37);
-    ctx.textAlign = 'right'; ctx.fillText(String(B.alive('R').length).padStart(2, '0'), bx + bw - 14, by + 37);
-    // segmented tug-of-war bar
-    const sx = bx + 14, sw = bw - 28, sy = by + 46, segs = 40, gap = 2, segW = (sw - gap * (segs - 1)) / segs;
-    const split = Math.round(segs * pl / tot);
-    for (let i = 0; i < segs; i++) {
-      ctx.fillStyle = i < split ? fL.ui : fR.ui;
-      ctx.globalAlpha = (i === split - 1 || i === split) ? 1 : 0.7;
-      ctx.fillRect(Math.round(sx + i * (segW + gap)), sy, Math.max(1, Math.round(segW)), 4);
-    }
-    ctx.globalAlpha = 1;
+    label(`${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, mid, by + 41, 24, left < 30 ? '#ff6a4a' : INK, 'center', 600, 0);
+    label(fL.name, bx + 14, by + 20, 14, fL.ui, 'left', 700, 0.6); label(fR.name, bx + bw - 14, by + 20, 14, fR.ui, 'right', 700, 0.6);
+    label(`${B.alive('L').length} standing`, bx + 14, by + 37, 14, DIM, 'left', 500, 0); label(`${B.alive('R').length} standing`, bx + bw - 14, by + 37, 14, DIM, 'right', 500, 0);
+    // the bar: both forces push against one marker
+    const sx = bx + 1, sw = bw - 2, sy = by + 49, split = sw * pl / tot;
+    ctx.fillStyle = fL.team; ctx.fillRect(sx, sy, split, 6); ctx.fillStyle = fR.team; ctx.fillRect(sx + split, sy, sw - split, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(sx, sy, sw, 1);
+    ctx.fillStyle = '#fff4e2'; ctx.fillRect(Math.round(sx + split) - 1, sy - 3, 3, 12);
 
-    // ---- minimap: the whole field as a line drawing ----
-    const mw = Math.min(300, w * 0.24), mh = Math.round(mw * FH / FW), mx0 = Math.round((w - mw) / 2), my0 = by + 66;
-    glass(mx0 - 6, my0 - 6, mw + 12, mh + 12);
-    if (B.river) {
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(mx0 + (CH_X - CH_W / 2) / FW * mw, my0, CH_W / FW * mw, mh);
-      if (!B.bridge.dead) { ctx.fillStyle = 'rgba(200,180,160,0.6)'; ctx.fillRect(mx0 + (CH_X - CH_W / 2) / FW * mw, my0 + BR_Y0 / FH * mh, CH_W / FW * mw, (BR_Y1 - BR_Y0) / FH * mh); }
-    }
-    for (const r of B.rocks) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(mx0 + r.x / FW * mw, my0 + r.y / FH * mh, Math.max(1.2, r.r / FW * mw), 0, TAU); ctx.fill(); }
+    // ---- bottom right: the whole field, click to look there ----
+    const mw = Math.min(264, w * 0.21), mh = Math.round(mw * FH / FW), mx0 = Math.round(w - 20 - 7 - mw), my0 = Math.round(h - 20 - 7 - mh);
+    plate(mx0 - 7, my0 - 7, mw + 14, mh + 14);
+    this.mapRect = [mx0, my0, mw, mh];
+    ctx.save(); ctx.beginPath(); ctx.rect(mx0, my0, mw, mh); ctx.clip();
+    ctx.globalAlpha = 0.5; ctx.imageSmoothingEnabled = true; ctx.drawImage(this.mini(), mx0, my0, mw, mh); ctx.globalAlpha = 1;
+    if (B.river && !B.bridge.dead) { ctx.fillStyle = '#a08d7c'; ctx.fillRect(mx0 + (CH_X - CH_W / 2) / FW * mw, my0 + BR_Y0 / FH * mh, CH_W / FW * mw, (BR_Y1 - BR_Y0) / FH * mh); }
     for (const u of B.units) if (u.alive) {
-      ctx.fillStyle = FACTIONS[u.fac].ui;
-      const s2 = u.type === 'inf' ? 1.6 : 2.6;
-      ctx.fillRect(mx0 + u.x / FW * mw - s2 / 2, my0 + u.y / FH * mh - s2 / 2, s2, s2);
+      const s2 = u.type === 'inf' ? 2.4 : 3.8, ux = mx0 + u.x / FW * mw, uy = my0 + u.y / FH * mh;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(ux - s2 / 2 - 0.7, uy - s2 / 2 - 0.7, s2 + 1.4, s2 + 1.4);
+      ctx.fillStyle = FACTIONS[u.fac].ui; ctx.fillRect(ux - s2 / 2, uy - s2 / 2, s2, s2);
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
-    ctx.strokeRect(Math.round(mx0 + B.cam.x / FW * mw) + 0.5, my0 + 0.5, Math.round(this.viewW / FW * mw) - 1, mh - 1);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,246,232,0.85)'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(mx0 + B.cam.x / FW * mw, my0, Math.min(mw, this.viewW / FW * mw), mh);
 
     // ---- bottom left: squad cards ----
-    const names = fL.units;
+    const names = fL.units, cardH = 88, cardW = Math.min(206, (w - 60) / 4.6);
     let x = 20;
-    const cardH = 84, cardW = 196, y = h - cardH - 20;
+    const y = h - cardH - 20;
     TYPES.forEach((t, i) => {
       const us = B.groups.L[t].units;
       if (!us.length) return;
-      const alive = us.filter((u) => u.alive), on = B.selected.has(t) && alive.length > 0;
+      const alive = us.filter((u) => u.alive), on = B.selected.has(t) && alive.length > 0, live = alive.length > 0;
       this.cardRects[t] = [x, y, cardW, cardH];
-      glass(x, y, cardW, cardH);
-      if (on) { ctx.fillStyle = rgba(fL.ui, 0.1); ctx.fillRect(x, y, cardW, cardH); ticks(x - 3, y - 3, cardW + 6, cardH + 6, fL.ui); }
-      // keycap
-      ctx.strokeStyle = on ? fL.ui : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
-      ctx.strokeRect(x + 12.5, y + 12.5, 18, 18);
-      ctx.font = `600 11px ${MONO}`; ctx.textAlign = 'center'; ctx.fillStyle = on ? fL.ui : 'rgba(240,228,214,0.7)';
-      ctx.fillText(String(i + 1), x + 21.5, y + 25.5);
-      ctx.textAlign = 'left'; ctx.font = `600 12px ${FONT}`; ctx.fillStyle = alive.length ? '#f3e9dc' : 'rgba(240,228,214,0.35)';
-      ctx.fillText(names[t], x + 40, y + 26);
-      // portrait sprite
-      const c = Sprites.cell('unit', UNIT[t].sprite, info.left.fac, 14, 0);
-      if (c) { const sc2 = t === 'inf' ? 0.62 : 0.5; ctx.drawImage(c, x + cardW - 14 - c.w * sc2 * 0.8, y + 30, c.w * sc2, c.h * sc2); }
-      ctx.font = `500 24px ${MONO}`; ctx.fillStyle = alive.length ? '#f3e9dc' : 'rgba(240,228,214,0.35)';
-      ctx.fillText(String(alive.length), x + 12, y + 62);
-      const nw = ctx.measureText(String(alive.length)).width;
-      ctx.font = `500 12px ${MONO}`; ctx.fillStyle = 'rgba(240,228,214,0.45)'; ctx.fillText(`/${us.length}`, x + 14 + nw, y + 62);
-      // status line
-      ctx.font = `500 10px ${FONT}`; ctx.fillStyle = 'rgba(240,228,214,0.6)';
-      let note = '';
-      if (t === 'inf') note = B.volleyCd > 0 ? `VOLLEY  ${B.volleyCd.toFixed(1)}s` : 'VOLLEY READY';
-      if (t === 'art') { const ready = alive.filter((u) => u.cd <= 0).length; note = `${ready} LOADED`; }
-      if (t === 'veh') note = 'RAM & STRAFE';
-      ctx.fillText(note, x + 12, y + 75);
-      // per-soldier health ticks
-      const n = us.length, tw2 = Math.min(8, (cardW - 24 - (n - 1) * 2) / n);
+      plate(x, y, cardW, cardH, on ? fL.ui : null);
+      // portrait, standing on the card's lower edge
+      ctx.save(); if (!live) { ctx.globalAlpha = 0.3; ctx.filter = 'grayscale(1)'; }
+      const pw = t === 'inf' ? 46 : 84; Sprites.portrait(ctx, t, info.left.fac, x + cardW - pw - 10, y + 24, pw, 46, t === 'inf' ? 0 : 15); ctx.restore();
+      // number key
+      ctx.fillStyle = on ? fL.ui : 'rgba(255,240,220,0.14)'; ctx.fillRect(x + 11, y + 11, 18, 18);
+      label(String(i + 1), x + 20, y + 25, 15, on ? '#1a0e06' : INK, 'center', 700, 0);
+      label(names[t], x + 37, y + 25, 17, live ? INK : 'rgba(244,235,224,0.4)', 'left', 600, 0.1);
+      label(String(alive.length), x + 11, y + 58, 32, live ? INK : 'rgba(244,235,224,0.4)', 'left', 600, 0);
+      ctx.font = `600 32px ${FONT_HD}`; const nw = ctx.measureText(String(alive.length)).width;
+      label(`of ${us.length}`, x + 16 + nw, y + 58, 15, DIM, 'left', 500, 0);
+      // what the squad can do right now
+      const ready = alive.filter((u) => u.cd <= 0).length;
+      const note = !live ? 'Lost' : t === 'inf' ? (B.volleyCd > 0 ? `Volley in ${Math.ceil(B.volleyCd)} s` : 'Volley ready') : t === 'art' ? (ready ? `${ready} loaded` : 'Reloading') : 'Ram and strafe';
+      const hot = live && ((t === 'inf' && B.volleyCd <= 0) || (t === 'art' && ready));
+      label(note, x + 11, y + 73, 14, hot ? '#ffcf6a' : DIM, 'left', 500, 0.1);
+      // one tick per soldier
+      const n = us.length, tw2 = Math.min(12, (cardW - 32 - (n - 1) * 2) / n);
       us.forEach((u, k) => {
-        const px = x + 12 + k * (tw2 + 2), py = y + cardH - 4;
-        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px, py, tw2, 2);
-        if (u.alive) { const f = u.hp / u.max; ctx.fillStyle = f > 0.5 ? fL.ui : f > 0.25 ? '#ffc040' : '#ff4a30'; ctx.fillRect(px, py, tw2 * f, 2); }
+        const px = x + 11 + k * (tw2 + 2), py = y + cardH - 8;
+        ctx.fillStyle = 'rgba(255,240,220,0.13)'; ctx.fillRect(px, py, tw2, 3);
+        if (u.alive) { const f = u.hp / u.max; ctx.fillStyle = f > 0.5 ? fL.ui : f > 0.25 ? '#ffc040' : '#ff4a30'; ctx.fillRect(px, py, tw2 * f, 3); }
       });
-      // artillery reload ring / volley timer bar
-      if (t === 'inf' && B.volleyCd > 0) { ctx.fillStyle = rgba(fL.ui, 0.6); ctx.fillRect(x, y, cardW * (1 - B.volleyCd / 7), 2); }
-      x += cardW + 10;
+      if (t === 'inf' && B.volleyCd > 0) { ctx.fillStyle = fL.ui; ctx.fillRect(x, y, cardW * (1 - B.volleyCd / 7), 2); }
+      x += cardW + 8;
     });
 
-    // ---- bottom right: context keys ----
+    // ---- context keys, left of the minimap or stacked above it ----
     const onlyArt = B.liveSel().length === 1 && B.liveSel()[0] === 'art';
-    const rows = [['LMB', 'Select · drag a box'], ['1 2 3', 'Squad · Q all'],
-      onlyArt ? ['RMB', 'Shell the spot'] : ['RMB', 'Move · on enemy: attack'],
-      onlyArt ? ['⇧ RMB', 'Move the guns'] : ['SPACE', 'Infantry volley'],
-      ['A D', 'Scroll'], ['R · P', 'Retreat · pause']];
-    ctx.font = `500 11px ${FONT}`;
-    rows.forEach(([k2, label], i) => {
-      const yy = h - 20 - (rows.length - 1 - i) * 20;
-      ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(240,228,214,0.62)'; ctx.fillText(label, w - 20, yy);
-      const lw2 = ctx.measureText(label).width;
-      ctx.font = `600 10px ${MONO}`;
-      const kw = ctx.measureText(k2).width + 10, kx = Math.round(w - 28 - lw2 - kw) + 0.5;
-      ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(kx, yy - 11.5, kw, 15);
-      ctx.textAlign = 'center'; ctx.fillStyle = '#f3e9dc'; ctx.fillText(k2, kx + kw / 2, yy);
-      ctx.font = `500 11px ${FONT}`;
+    const rows = [['LMB', 'Select, drag a box'], onlyArt ? ['RMB', 'Shell the spot'] : ['RMB', 'Move or attack'], onlyArt ? ['SHIFT+RMB', 'Move the guns'] : ['SPACE', 'Volley'],
+      ['Q', 'Select all'], ['A D', 'Scroll'], ['R', 'Retreat']];
+    const wide = mx0 - 26 - x > 330, rowsPer = wide ? 3 : 6, colW = wide ? 168 : 0;
+    rows.forEach(([k2, txt], i) => {
+      const col = Math.floor(i / rowsPer), row = i % rowsPer;
+      const rx = wide ? mx0 - 26 - (1 - col) * (colW - 40) : w - 20, yy = wide ? h - 24 - (rowsPer - 1 - row) * 25 : my0 - 20 - (rowsPer - 1 - row) * 24;
+      label(txt, rx, yy, 15, 'rgba(244,235,224,0.8)', 'right', 500, 0.1);
+      ctx.font = `500 15px ${FONT_HD}`; const lw2 = ctx.measureText(txt).width + txt.length * 0.1;
+      ctx.font = `600 13px ${FONT_HD}`; const kw = ctx.measureText(k2).width + 12, kx = Math.round(rx - lw2 - 8 - kw);
+      ctx.fillStyle = 'rgba(19,15,13,0.8)'; ctx.fillRect(kx, yy - 14, kw, 19); ctx.fillStyle = 'rgba(255,240,220,0.3)'; ctx.fillRect(kx, yy + 4, kw, 1.5);
+      label(k2, kx + kw / 2, yy, 13, INK, 'center', 600, 0);
     });
 
     // ---- selection box ----
@@ -677,45 +670,31 @@ const BattleView = {
     const c = B.coach;
     if (c && !c.done && !B.over) {
       const tips = [
-        ['SELECT', 'Drag a box around your troops - or click a squad card, or press 1 · 2 · 3.'],
-        ['ORDER', 'Right-click the ground to move there. Right-click an enemy to attack it.'],
-        ['ARTILLERY', 'Press 3, then right-click a spot in range to shell it. Shift + right-click moves the guns.'],
-        ['MORE', 'SPACE fires an infantry volley. A / D or the screen edge scroll the view.']
+        ['Select', 'Drag a box around your troops, click a squad card, or press 1, 2 or 3.'],
+        ['Give orders', 'Right-click the ground to move there. Right-click an enemy to attack it.'],
+        ['Artillery', 'Press 3, then right-click a spot in range to shell it. Shift + right-click moves the guns.'],
+        ['Good to know', 'SPACE fires an infantry volley. A and D scroll, a click on the small map jumps there.']
       ];
       const [head, body] = tips[c.step];
-      ctx.font = `500 13px ${FONT}`;
-      const cw2 = Math.min(560, Math.max(380, ctx.measureText(body).width + 48)), ch2 = 62, cx2 = Math.round((w - cw2) / 2), cy2 = my0 + mh + 22;
-      const a2 = Math.min(1, c.t * 3);
-      ctx.globalAlpha = a2;
-      glass(cx2, cy2, cw2, ch2); ticks(cx2 - 3, cy2 - 3, cw2 + 6, ch2 + 6, fL.ui);
-      ctx.textAlign = 'left';
-      ctx.font = `600 10px ${FONT}`; ctx.fillStyle = fL.ui;
-      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '2px';
-      ctx.fillText(`${head}  ·  ${c.step + 1}/4`, cx2 + 18, cy2 + 24);
-      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
-      ctx.font = `500 13px ${FONT}`; ctx.fillStyle = '#f3e9dc';
-      ctx.fillText(body, cx2 + 18, cy2 + 45);
+      ctx.font = `500 15px ${FONT_UI}`;
+      const cw2 = Math.min(w - 40, ctx.measureText(body).width + 40), ch2 = 64, cx2 = Math.round((w - cw2) / 2), cy2 = by + 78;
+      ctx.globalAlpha = Math.min(1, c.t * 3);
+      plate(cx2, cy2, cw2, ch2); ctx.fillStyle = fL.ui; ctx.fillRect(cx2, cy2, 3, ch2);
+      label(`${head}  ${c.step + 1} of 4`, cx2 + 20, cy2 + 25, 15, fL.ui, 'left', 700, 0.4);
+      ctx.font = `500 15px ${FONT_UI}`; ctx.fillStyle = INK; ctx.fillText(body, cx2 + 20, cy2 + 47);
       ctx.globalAlpha = 1;
     }
     // ---- banners: a thin rule with the message, no shouting ----
     for (const b of B.banners) {
       const k = b.t / b.dur, a = k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 : 1;
-      const yy = Math.round(h * 0.36);
-      ctx.globalAlpha = a; ctx.textAlign = 'center';
-      const ease = 1 - Math.pow(1 - Math.min(1, k / 0.12), 3);
-      const lw3 = Math.min(460, w * 0.4) * ease;
-      ctx.fillStyle = 'rgba(14,11,10,0.55)'; ctx.fillRect(w / 2 - lw3, yy - (b.title ? 46 : 22), lw3 * 2, b.title ? 72 : 34);
-      ctx.fillStyle = rgba(fL.ui, 0.9); ctx.fillRect(w / 2 - lw3, yy - (b.title ? 46 : 22), lw3 * 2, 1);
-      if (b.title) {
-        ctx.font = `700 30px ${FONT}`; ctx.fillStyle = '#f6ede2';
-        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '6px';
-        ctx.fillText(b.title, w / 2, yy - 6);
-        if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
-      }
-      ctx.font = `500 12px ${FONT}`; ctx.fillStyle = 'rgba(240,228,214,0.75)';
-      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '3px';
-      ctx.fillText(b.sub.toUpperCase(), w / 2, yy + (b.title ? 16 : 0));
-      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
+      const yy = Math.round(h * 0.36), hh = b.title ? 98 : 40, top = yy - (b.title ? 62 : 26);
+      ctx.globalAlpha = a;
+      const half = Math.min(520, w * 0.42) * (1 - Math.pow(1 - Math.min(1, k / 0.12), 3));
+      const gr = ctx.createLinearGradient(w / 2 - half, 0, w / 2 + half, 0);
+      for (const [q, al] of [[0, 0], [0.28, 0.82], [0.72, 0.82], [1, 0]]) gr.addColorStop(q, `rgba(16,11,9,${al})`);
+      ctx.fillStyle = gr; ctx.fillRect(w / 2 - half, top, half * 2, hh);
+      if (b.title) label(b.title, w / 2, yy + 2, 58, '#f8efe3', 'center', 700, 1);
+      label(b.sub.toUpperCase(), w / 2, yy + (b.title ? 25 : 1), b.title ? 18 : 20, b.title ? fL.ui : INK, 'center', 600, 1);
       ctx.globalAlpha = 1;
     }
     ctx.restore();

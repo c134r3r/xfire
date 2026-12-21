@@ -2,3 +2,4 @@
 # only the bundle ships
 *.png
 *.webp
+props/props.json
