@@ -17,7 +17,7 @@ Grundlagen:
 
 ## 1. Testskripte vereinheitlichen
 
-- [ ] Dateien: `tools/dustline-tests/*.js` (ohne `eslint.config.js`).
+- [x] Dateien: `tools/dustline-tests/*.js` (ohne `eslint.config.js`).
   `hud-and-music.js` ist das Muster: es prüft selbst und schreibt `ok` / `FAIL`.
   Die übrigen Prüfskripte (`convoy-gantry`, `camera-speed`, `turn-interrupts`,
   `map-seeds`, `battle-timers`, `minigames-full`, `campaign-fuzz`,
@@ -25,15 +25,15 @@ Grundlagen:
   bei Fehlern mit Exit-Code 1 enden, Browser immer schließen.
   `turn-interrupts`: der Sollwert steht im Kommentar neben jedem Fall; fehlt
   er, aus dem heutigen Ergebnis ableiten und das im Commit sagen.
-- [ ] Feste Wartezeiten (`waitForTimeout`), auf die eine Prüfung folgt, durch
+- [x] Feste Wartezeiten (`waitForTimeout`), auf die eine Prüfung folgt, durch
   `waitForFunction` auf den Zustand ersetzen.
-- [ ] `run.mjs` ergänzen: startet alle Prüfskripte, drei gleichzeitig, und gibt
+- [x] `run.mjs` ergänzen: startet alle Prüfskripte, drei gleichzeitig, und gibt
   eine Zeile je Skript aus.
 - Fertig, wenn `node tools/dustline-tests/run.mjs` dreimal nacheinander grün ist.
 
 ## 2. Lint-Warnungen abbauen
 
-- [ ] Verkettung wie oben mit `tools/dustline-tests/eslint.config.js` prüfen und
+- [x] Verkettung wie oben mit `tools/dustline-tests/eslint.config.js` prüfen und
   die ungenutzten `catch (e)`-Variablen sowie den leeren Block beseitigen
   (`catch { /* storage blocked */ }`).
 - Fertig, wenn 0 Fehler und 0 Warnungen bleiben und Punkt 1 weiter grün ist.
@@ -42,18 +42,18 @@ Grundlagen:
 
 Bisher wurden 1440 x 900 und 1280 x 720 angesehen, immer als Survivors.
 
-- [ ] `screenshots.js` um einen Parameter für die Seite erweitern (Evolved im
+- [x] `screenshots.js` um einen Parameter für die Seite erweitern (Evolved im
   Menü anklicken).
-- [ ] Aufnehmen: 1280 x 720, 1366 x 768, 1920 x 1080, 2560 x 1440, je einmal pro
+- [x] Aufnehmen: 1280 x 720, 1366 x 768, 1920 x 1080, 2560 x 1440, je einmal pro
   Seite. Jedes Bild ansehen.
-- [ ] Prüfen: nichts abgeschnitten, kein Text über Text, Zahlen auf der
+- [x] Prüfen: nichts abgeschnitten, kein Text über Text, Zahlen auf der
   Schriftlinie, Karte und Seitenleiste überlappen nicht, Hinweise verdecken
   keine Armee der eigenen Seite.
-- [ ] Reine CSS-Abstände direkt beheben, alles andere unter "Funde".
+- [x] Reine CSS-Abstände direkt beheben, alles andere unter "Funde".
 
 ## 4. Statistik für die Balance
 
-- [ ] Je 10 Kampagnen für beide Seiten und beide Schwierigkeitsgrade mit dem
+- [x] Je 10 Kampagnen für beide Seiten und beide Schwierigkeitsgrade mit dem
   Zufallsspieler aus `campaign-fuzz.js` laufen lassen (in Blöcken unter einer
   Minute).
 - [ ] Tabelle in `docs/dustline-balance.md`: Siege, Niederlagen, Runden bis zum
@@ -63,11 +63,22 @@ Bisher wurden 1440 x 900 und 1280 x 720 angesehen, immer als Survivors.
 
 ## 5. Bedienung per Tastatur
 
-- [ ] In Menü, Gefechtsdialog, Einsatzdialog, Pause und Endbild prüfen: Tab
+- [x] In Menü, Gefechtsdialog, Einsatzdialog, Pause und Endbild prüfen: Tab
   erreicht jede Schaltfläche in sinnvoller Folge, der Fokus ist sichtbar,
   Enter löst aus, der Dialog hinter einem Dialog ist nicht erreichbar.
-- [ ] Abweichungen unter "Funde" mit Screen und Element notieren.
+- [x] Abweichungen unter "Funde" mit Screen und Element notieren.
 
 ## Funde
 
-(leer)
+Alle am 21.12.2026 gefunden. „Behoben“ heißt: korrigiert und, wo angegeben, durch
+eine Prüfung abgesichert.
+
+| Fund | Stand |
+| --- | --- |
+| Enter beendete den Zug, auch mit Fokus auf einem Knopf | behoben (`keyboard`) |
+| Hinter Pause und Dialogen waren Knöpfe per Tab erreichbar | behoben (`keyboard`) |
+| Gewählte Schwierigkeit zeigte keinen Tastaturfokus | behoben (`keyboard`) |
+| Evolved starteten mit 160 Öl pro Zug, Survivors mit 125 | behoben (`map-seeds`), siehe `dustline-balance.md` |
+| Ölfass im Bunker steckte in einem Block, nicht einsammelbar | behoben (`minigame-shooting`) |
+| Gefecht bei 1280 px: Tastenlegende als hohe Spalte über dem Feld | behoben |
+| Bei 2560 px (ohne Betriebssystem-Skalierung) ist die Oberfläche klein | offen: Ziel ist Laptop |
