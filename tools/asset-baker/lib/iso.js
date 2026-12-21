@@ -9,8 +9,10 @@
 // ============================================
 import * as THREE from 'three';
 
-export const RS = 4;   // render pixels per logical pixel (supersampling)
-export const OUT = 2;  // stored pixels per logical pixel
+// HQ bake: window.BAKE_OUT = 4 stores 4 px per logical px and renders at 2x that
+// (still 2x supersampling). The default pack stays at OUT 2 / RS 4.
+export const OUT = globalThis.BAKE_OUT || 2;  // stored pixels per logical pixel
+export const RS = OUT * 2;                    // render pixels per logical pixel (supersampling)
 
 const SUN = new THREE.Vector3(-0.45, 0.35, 0.82).normalize();
 // top-down sprites (Ironclad): light from the upper left of the screen
@@ -270,7 +272,7 @@ function edgeLight(color, normals) {
     const img = cc.getImageData(0, 0, W, H), d = img.data;
     const n = normals.getContext('2d').getImageData(0, 0, W, H).data;
     const out = new Uint8ClampedArray(d);
-    const R = 2;   // edge half-width in render pixels
+    const R = RS / 2;   // edge half-width in render pixels (0.5 logical px)
     for (let y = R; y < H - R; y++) {
         for (let x = R; x < W - R; x++) {
             const i = (y * W + x) * 4;
