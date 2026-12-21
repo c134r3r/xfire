@@ -1,12 +1,15 @@
 const ROOT=require('path').resolve(__dirname,'../..');
+// Pictures of every screen for a look by eye.
+//   node screenshots.js [outdir] [width] [height] [survivors|evolved]
 const {chromium}=require('playwright');
+const SIDE=process.argv[5]||'survivors';require('fs').mkdirSync(process.argv[2]||__dirname+'/out',{recursive:true});
 const out=process.argv[2]||__dirname+'/out';const VW=+process.argv[3]||1440,VH=+process.argv[4]||900;
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:VW,height:VH},deviceScaleFactor:1});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('requestfailed',r=>errs.push('REQ '+r.url().slice(0,120)));
 const S=async n=>{await p.screenshot({path:`${out}/${n}.png`});};
 await p.goto('file://'+ROOT+'/dustline.html');await p.evaluate(()=>{localStorage.clear();localStorage.setItem('dustline.coachBattles','9')});await p.reload();
 await p.waitForFunction(()=>!document.getElementById('newBtn').disabled,{timeout:90000});await p.waitForTimeout(500);
-await S('1menu');
+await p.click(`label.${SIDE}`);await p.waitForTimeout(200);await S('1menu');
 await p.click('#newBtn');await p.waitForTimeout(1200);await S('2map');
 await p.evaluate(()=>{localStorage.setItem('dustline.coachMap','true');const s=Camp.s;game.selArmy=s.armies.find(x=>x.side===s.player);refreshSide()});await p.waitForTimeout(400);await S('3mapsel');
 await p.evaluate(()=>{const s=Camp.s;const a=s.armies.find(x=>x.side===s.player);a.inf=12;a.veh=5;a.art=2;promptBattle(a,{side:s.ai,r:RDEF.findIndex(d=>d.river),inf:12,veh:4,art:2,id:99},null)});await p.waitForTimeout(400);await S('4bprompt');
