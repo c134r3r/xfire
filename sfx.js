@@ -458,18 +458,25 @@ const RECIPES = {
         const f = r.oc.createBiquadFilter();
         f.type = 'bandpass'; f.Q.value = 0.8;
         // slow gusts: random walk on cutoff and level
-        let fc = 500, lv = 0.5;
+        // Gusts come and go with near-silent lulls between them; a constant
+        // noise bed read as a steady hiss (bug report), so the floor is low
+        // and the cutoff stays in the soft low-mid range.
+        let fc = 380;
         f.frequency.setValueAtTime(fc, 0);
         const g = r.oc.createGain();
-        g.gain.setValueAtTime(lv, 0);
+        g.gain.setValueAtTime(0.06, 0);
+        const gusts = [[1.2, 2.6, 0.9], [4.6, 1.8, 0.55], [7.0, 2.2, 0.8]];
+        for (const [t0, len, peak] of gusts) {
+            g.gain.linearRampToValueAtTime(0.06, t0);
+            g.gain.linearRampToValueAtTime(peak, t0 + len * 0.4);
+            g.gain.linearRampToValueAtTime(0.06, t0 + len);
+        }
         for (let t = 0.5; t <= dur; t += 0.5) {
-            fc = Math.max(250, Math.min(1400, fc + r.r(-160, 160)));
-            lv = Math.max(0.25, Math.min(1, lv + r.r(-0.18, 0.18)));
+            fc = Math.max(220, Math.min(800, fc + r.r(-120, 120)));
             f.frequency.linearRampToValueAtTime(fc, t);
-            g.gain.linearRampToValueAtTime(lv, t);
         }
         const low = r.noise(dur, 'brown');
-        const lg = r.oc.createGain(); lg.gain.value = 0.5;
+        const lg = r.oc.createGain(); lg.gain.value = 0.25;
         r.chain(low, r.filt('lowpass', 160), lg, r.out);
         r.chain(n, f, g, r.out);
         return dur;
@@ -553,7 +560,7 @@ const SOUND_DEFS = {
     voice_survivors: [8, 0, 0, 1, 0.55, 1.6],
     voice_evolved: [8, 0, 0, 1, 0.55, 1.6],
     voice_series9: [8, 0, 0, 1, 0.5, 1.3],
-    wind: [1, 0, 0, 1, 0.2, 11]
+    wind: [1, 0, 0, 1, 0.07, 11]
 };
 
 // legacy event names used across the engine -> new sound names

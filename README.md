@@ -20,11 +20,33 @@ laptop/desktop play with mouse and keyboard.
 
 The start page: a tile per game over the blurred, drifting key art, with
 embers and far-off artillery flashes. XFIRE - THE ORIGIN is the large tile,
-IRONCLAD, UNDERWORKS, WARHEAD and NEON REGENT sit beside it (2x2 on desktop,
-stacked on phones). Mouse, touch, arrow keys + Enter, or a gamepad (D-pad /
+IRONCLAD, UNDERWORKS, WARHEAD, NEON REGENT and DUSTLINE sit beside it
+(stacked on phones). Mouse, touch, arrow keys + Enter, or a gamepad (D-pad /
 stick, A or Start); the last game played stays selected. Every game links
 back here with a single **ZURÜCK ZUR XFIRE COLLECTION** button and no longer
 links to the others directly. Tile images live in `assets/collection/`.
+
+## DUSTLINE (`dustline.html`)
+
+War for the pipelines: a turn-based campaign over 22 wasteland regions with
+real-time field battles, mechanically in the tradition of strategy/action
+hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
+
+- **Campaign map**: move armies region by region. Oil fields (+60), towns
+  (+25) and the capital (+40) pay only while a chain of your own regions links
+  them to your capital - cut the enemy's pipelines, guard yours. Recruit at
+  the capital (overflow musters next door). Events: Series 9 drones land and
+  hold ground, supply drops (+150 oil), dust storms that pin armies.
+- **Field battle**: three squads - infantry (volley on SPACE), raiders that
+  run down infantry and guns, artillery aimed with the mouse. Some regions
+  are fought across an oil channel with a single bridge that artillery can
+  bring down. Rocks give infantry cover. Retreat with R; after 4 minutes the
+  defender holds. Every battle can also be auto-resolved.
+- Graphics reuse the XFire 3D sprite pack; the horizon, ground, light and
+  bloom are rendered at full device resolution. Music: three synthesized
+  pieces (menu, map, battle), switchable in the pause menu.
+- Code in `dustline/` (core, audio, campaign, map view, battle, battle view,
+  main). The campaign is saved to localStorage after every move and turn.
 
 ## Factions
 
