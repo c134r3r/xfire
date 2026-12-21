@@ -286,14 +286,15 @@ const BattleView = {
     const B = Battle;
     this.z = h / (FH + SKY);
     this.viewW = w / this.z; this.viewH = h / this.z;
-    // camera: follow the selected group, the mouse at the screen edge pans
-    const g0 = B.groups.L[B.sel].units.filter((u) => u.alive);
-    let want = B.cam.x;
-    if (g0.length) want = g0.reduce((s, u) => s + u.x, 0) / g0.length - this.viewW * 0.42;
-    if (B.mouse.in) { if (B.mouse.x < 40) B.cam.pan = (B.cam.pan || 0) - 900 / 60; else if (B.mouse.x > w - 40) B.cam.pan = (B.cam.pan || 0) + 900 / 60; }
-    B.cam.pan = (B.cam.pan || 0) * 0.995;
-    want += B.cam.pan || 0;
-    B.cam.x = clamp(lerp(B.cam.x, want, 0.06), 0, Math.max(0, FW - this.viewW));
+    // camera: free, scrolled with A/D, arrows or the screen edge;
+    // pressing a squad's number twice glides to it
+    const k = B.keys, maxX = Math.max(0, FW - this.viewW);
+    let v = ((k.d || k.arrowright) ? 1 : 0) - ((k.a || k.arrowleft) ? 1 : 0);
+    if (B.mouse.in && !B.drag) { const ew = 24 * (typeof DPR !== 'undefined' ? DPR : 1); if (B.mouse.x < ew) v = -1; else if (B.mouse.x > w - ew) v = 1; }
+    if (v) B.cam.target = null;
+    B.cam.x += v * this.viewW * 0.9 / 60;
+    if (B.cam.target !== null && B.cam.target !== undefined) { B.cam.x = lerp(B.cam.x, B.cam.target, 0.12); if (Math.abs(B.cam.x - B.cam.target) < 2) B.cam.target = null; }
+    B.cam.x = clamp(B.cam.x, 0, maxX);
     const shx = (Math.random() - 0.5) * B.shake, shy = (Math.random() - 0.5) * B.shake;
 
     if (!this.scene || this.scene.width !== w || this.scene.height !== h) {
@@ -323,16 +324,43 @@ const BattleView = {
     if (B.river) this.drawBridge(g, time);
 
     // selection rings and the order marker
-    const sel = B.groups.L[B.sel];
-    for (const u of sel.units) {
-      if (!u.alive) continue;
-      g.strokeStyle = rgba(FACTIONS[u.fac].ui, 0.8); g.lineWidth = 2;
-      const r = UNIT[u.type].radius + 6;
-      g.beginPath(); g.ellipse(u.x, u.y, r, r * 0.45, 0, 0, TAU); g.stroke();
+    const selT = B.liveSel();
+    for (const t of selT) {
+      const grp = B.groups.L[t];
+      for (const u of grp.units) {
+        if (!u.alive) continue;
+        g.strokeStyle = rgba(FACTIONS[u.fac].ui, 0.85); g.lineWidth = 2;
+        const r = UNIT[u.type].radius + 6;
+        g.beginPath(); g.ellipse(u.x, u.y, r, r * 0.45, 0, 0, TAU); g.stroke();
+      }
+      // where the squad is heading / what it is attacking
+      const c = B.centroid(grp);
+      if (c) {
+        const tx = grp.focus && grp.focus.alive ? grp.focus.x : grp.tx, ty = grp.focus && grp.focus.alive ? grp.focus.y : grp.ty;
+        if (dist(c[0], c[1], tx, ty) > 40) {
+          g.strokeStyle = grp.focus ? 'rgba(255,90,60,0.55)' : 'rgba(255,230,180,0.4)'; g.lineWidth = 1.5; g.setLineDash([6, 8]); g.lineDashOffset = -time * 40;
+          g.beginPath(); g.moveTo(c[0], c[1]); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+          if (!grp.focus) { g.strokeStyle = 'rgba(255,230,180,0.6)'; g.beginPath(); g.ellipse(tx, ty, 12, 5.5, 0, 0, TAU); g.stroke(); }
+        }
+      }
     }
-    for (const f of B.fx) if (f.k === 'mark') {
+    // attack targets: a red bracket that pulses
+    for (const t of TYPES) {
+      const f = B.groups.L[t].focus;
+      if (!f || !f.alive) continue;
+      const r = UNIT[f.type].radius + 10 + Math.sin(time * 8) * 2;
+      g.strokeStyle = 'rgba(255,70,50,0.95)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(f.x, f.y, r, r * 0.45, 0, 0, TAU); g.stroke();
+    }
+    // the enemy under the cursor when an order would hit it
+    if (B.hoverEnemy && selT.length) {
+      const f = B.hoverEnemy, r = UNIT[f.type].radius + 8;
+      g.strokeStyle = 'rgba(255,90,60,0.7)'; g.lineWidth = 1.5; g.setLineDash([4, 4]);
+      g.beginPath(); g.ellipse(f.x, f.y, r, r * 0.45, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+    }
+    for (const f of B.fx) if (f.k === 'mark' || f.k === 'target') {
       const k = f.t / f.life;
-      g.strokeStyle = `rgba(255,220,140,${1 - k})`; g.lineWidth = 2;
+      g.strokeStyle = f.k === 'target' ? `rgba(255,80,60,${1 - k})` : `rgba(255,220,140,${1 - k})`; g.lineWidth = 2;
       g.beginPath(); g.ellipse(f.x, f.y, 10 + k * 26, (10 + k * 26) * 0.45, 0, 0, TAU); g.stroke();
     }
 
@@ -392,7 +420,7 @@ const BattleView = {
       }
     }
     // artillery aim
-    if (B.sel === 'art' && B.mouse.in && !B.over) this.drawAim(g);
+    if (selT.length === 1 && selT[0] === 'art' && B.mouse.in && !B.over && !B.hoverEnemy) this.drawAim(g);
     g.restore();
 
     // ---- grade + lights: dusk ambient over the field, then additive light ----
@@ -509,6 +537,7 @@ const BattleView = {
   // ---------- HUD ----------
   // Drawn in CSS pixels on a DPR-scaled context: hairlines stay one
   // physical pixel, text is set on the pixel grid.
+  cardRects: {},
   hud(ctx, W, H, time) {
     const B = Battle, info = B.info, D = (typeof DPR !== 'undefined' ? DPR : 1);
     const w = W / D, h = H / D;
@@ -582,7 +611,8 @@ const BattleView = {
     TYPES.forEach((t, i) => {
       const us = B.groups.L[t].units;
       if (!us.length) return;
-      const alive = us.filter((u) => u.alive), on = B.sel === t;
+      const alive = us.filter((u) => u.alive), on = B.selected.has(t) && alive.length > 0;
+      this.cardRects[t] = [x, y, cardW, cardH];
       glass(x, y, cardW, cardH);
       if (on) { ctx.fillStyle = rgba(fL.ui, 0.1); ctx.fillRect(x, y, cardW, cardH); ticks(x - 3, y - 3, cardW + 6, cardH + 6, fL.ui); }
       // keycap
@@ -619,9 +649,11 @@ const BattleView = {
     });
 
     // ---- bottom right: context keys ----
-    const rows = B.sel === 'art'
-      ? [['LMB', 'Fire at target'], ['RMB', 'Reposition guns'], ['1-3', 'Select squad'], ['R', 'Retreat'], ['P', 'Pause']]
-      : [['WASD', 'Steer squad'], ['LMB', 'Move to point'], B.sel === 'inf' ? ['SPACE', 'Volley'] : ['—', 'Drive into the enemy'], ['1-3', 'Select squad'], ['R', 'Retreat']];
+    const onlyArt = B.liveSel().length === 1 && B.liveSel()[0] === 'art';
+    const rows = [['LMB', 'Select · drag a box'], ['1 2 3', 'Squad · Q all'],
+      onlyArt ? ['RMB', 'Shell the spot'] : ['RMB', 'Move · on enemy: attack'],
+      onlyArt ? ['⇧ RMB', 'Move the guns'] : ['SPACE', 'Infantry volley'],
+      ['A D', 'Scroll'], ['R · P', 'Retreat · pause']];
     ctx.font = `500 11px ${FONT}`;
     rows.forEach(([k2, label], i) => {
       const yy = h - 20 - (rows.length - 1 - i) * 20;
@@ -634,6 +666,37 @@ const BattleView = {
       ctx.font = `500 11px ${FONT}`;
     });
 
+    // ---- selection box ----
+    if (B.drag && B.drag.moved) {
+      const x0 = Math.min(B.drag.sx, B.mouse.x) / D, y0 = Math.min(B.drag.sy, B.mouse.y) / D;
+      const bw2 = Math.abs(B.mouse.x - B.drag.sx) / D, bh2 = Math.abs(B.mouse.y - B.drag.sy) / D;
+      ctx.fillStyle = rgba(fL.ui, 0.08); ctx.fillRect(x0, y0, bw2, bh2);
+      ctx.strokeStyle = rgba(fL.ui, 0.9); ctx.lineWidth = 1; ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(bw2), Math.round(bh2));
+    }
+    // ---- coach: first battles walk through the controls ----
+    const c = B.coach;
+    if (c && !c.done && !B.over) {
+      const tips = [
+        ['SELECT', 'Drag a box around your troops - or click a squad card, or press 1 · 2 · 3.'],
+        ['ORDER', 'Right-click the ground to move there. Right-click an enemy to attack it.'],
+        ['ARTILLERY', 'Press 3, then right-click a spot in range to shell it. Shift + right-click moves the guns.'],
+        ['MORE', 'SPACE fires an infantry volley. A / D or the screen edge scroll the view.']
+      ];
+      const [head, body] = tips[c.step];
+      ctx.font = `500 13px ${FONT}`;
+      const cw2 = Math.min(560, Math.max(380, ctx.measureText(body).width + 48)), ch2 = 62, cx2 = Math.round((w - cw2) / 2), cy2 = my0 + mh + 22;
+      const a2 = Math.min(1, c.t * 3);
+      ctx.globalAlpha = a2;
+      glass(cx2, cy2, cw2, ch2); ticks(cx2 - 3, cy2 - 3, cw2 + 6, ch2 + 6, fL.ui);
+      ctx.textAlign = 'left';
+      ctx.font = `600 10px ${FONT}`; ctx.fillStyle = fL.ui;
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '2px';
+      ctx.fillText(`${head}  ·  ${c.step + 1}/4`, cx2 + 18, cy2 + 24);
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
+      ctx.font = `500 13px ${FONT}`; ctx.fillStyle = '#f3e9dc';
+      ctx.fillText(body, cx2 + 18, cy2 + 45);
+      ctx.globalAlpha = 1;
+    }
     // ---- banners: a thin rule with the message, no shouting ----
     for (const b of B.banners) {
       const k = b.t / b.dur, a = k < 0.12 ? k / 0.12 : k > 0.8 ? (1 - k) / 0.2 : 1;

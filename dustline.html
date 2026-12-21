@@ -124,6 +124,18 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
 .help { font-size: 11px; color: var(--dim); line-height: 1.9; padding: 12px 22px 16px; border-top: 1px solid var(--hair); }
 #phase { position: fixed; left: calc((100% - 340px) / 2); top: 22px; transform: translateX(-50%); z-index: 9; font: 600 11px var(--font); letter-spacing: 0.3em;
   padding: 10px 18px 10px 30px; border-radius: 3px; background: rgba(13,10,9,0.82); backdrop-filter: blur(10px); border: 1px solid var(--hair); color: var(--text); pointer-events: none; }
+#coach { position: fixed; left: 24px; bottom: 24px; z-index: 9; width: min(420px, calc(100% - 400px)); padding: 16px 18px; border-radius: 3px;
+  background: rgba(13,10,9,0.88); backdrop-filter: blur(12px); border: 1px solid var(--hair); border-left: 2px solid var(--accent); animation: rise 0.35s var(--ease); }
+#coach .ch { display: flex; justify-content: space-between; align-items: center; font: 600 10px var(--font); letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+#coach .ch button { background: none; border: 0; color: var(--dim); font: 500 11px var(--font); cursor: pointer; letter-spacing: 0.04em; text-transform: none; }
+#coach .ch button:hover { color: var(--text); }
+#coach p { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+#coach p b { color: var(--text); font-weight: 600; }
+#tip { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; padding: 8px 11px; border-radius: 3px; background: rgba(13,10,9,0.92);
+  border: 1px solid var(--hair-2); font-size: 12px; line-height: 1.45; display: flex; flex-direction: column; gap: 1px; min-width: 150px; }
+#tip b { font-weight: 600; letter-spacing: 0.06em; }
+#tip span { color: var(--muted); } #tip span.good { color: var(--good); } #tip span.bad { color: var(--bad); }
+#tip small { display: block; color: var(--dim); font-size: 10px; margin-top: 2px; }
 #phase::before { content: ''; position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255,122,46,0.2); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,122,46,0); } }
 </style>
@@ -151,6 +163,8 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
   <div class="help"><span class="key">LMB</span> army, then a neighbour region &nbsp;<span class="key">SHIFT</span> send half<br><span class="key">ENTER</span> end turn &nbsp;<span class="key">P</span> menu &nbsp;<span class="key">M</span> mute</div>
 </div>
 <div id="phase" class="hidden"></div>
+<div id="coach" class="hidden"></div>
+<div id="tip" class="hidden"></div>
 
 <div class="overlay" id="menuScreen">
   <div class="panel">
@@ -160,7 +174,7 @@ a.btn.secondary::before { content: '←'; font-family: var(--mono); letter-spaci
     <div class="controls">
       <div><b>Campaign</b>Oil only pays while your own regions link a field to your capital. Cut their lines, guard yours.</div>
       <div><b>Battle</b>Infantry holds the line, raiders run down guns and riflemen, artillery breaks formations - and bridges.</div>
-      <div><span class="key">1</span><span class="key">2</span><span class="key">3</span> squad <span class="key">WASD</span> steer <span class="key">LMB</span> move / fire <span class="key">SPACE</span> volley <span class="key">R</span> retreat</div>
+      <div><span class="key">LMB</span> select / drag a box <span class="key">RMB</span> move · on an enemy: attack <span class="key">1</span><span class="key">2</span><span class="key">3</span> squads <span class="key">SPACE</span> volley</div>
     </div>
     <div class="field"><span>Faction</span><div class="choice" id="facChoice">
       <label class="s survivors"><input type="radio" name="fac" value="survivors" checked><span>SURVIVORS<small>Fort Hammer, the west</small></span></label>
