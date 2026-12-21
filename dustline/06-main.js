@@ -64,13 +64,56 @@ function refreshSide() {
     }
   } else html = 'Pick an army - or look around the wasteland.';
   $('info').innerHTML = html;
+  updateCoach();
   $('log').innerHTML = s.log.map((l) => `<div class="${l.kind}"><i>T${l.t}</i>${l.msg}</div>`).join('');
+}
+
+// ---------- map coach: a short walkthrough for the first campaign ----------
+function updateCoach() {
+  const el = $('coach'), s = Camp.s;
+  if (!s || game.mode === 'menu' || game.mode === 'over' || store.get('coachMap', false)) { show('coach', false); return; }
+  const me = s.player, moved = s.armies.some((a) => a.side === me && a.moved);
+  let step, head, body;
+  if (game.mode === 'ai') { show('coach', false); return; }
+  if (s.turn === 1 && game.selArmy) { step = 2; head = 'Choose a destination'; body = 'Glowing regions are in reach. <b>Gold</b>: march in or capture. <b>Red</b>: an enemy army - that means battle.'; }
+  else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = 'Click one of your armies - the discs with the numbers <b>infantry · raiders · guns</b>.'; }
+  else if (s.turn === 1) { step = 3; head = 'Spend and end the turn'; body = 'Every army moves once per turn. Recruit at your capital on the right, then <b>End turn</b> (Enter).'; }
+  else { step = 4; head = 'Keep the oil flowing'; body = 'Oil only arrives through a chain of your own regions. A field marked <b>CUT OFF</b> pays nothing - cut theirs the same way. Capture their capital to win.'; }
+  el.innerHTML = `<div class="ch"><span>${step}/4 · ${head}</span><button id="coachX" title="Hide tips">Hide tips</button></div><p>${body}</p>` + (step === 4 ? '<button class="btn" id="coachOk" style="height:36px;margin-top:10px">Got it</button>' : '');
+  show('coach', true);
+  $('coachX').onclick = () => { store.set('coachMap', true); show('coach', false); };
+  if ($('coachOk')) $('coachOk').onclick = () => { store.set('coachMap', true); show('coach', false); };
+}
+// what a click on the hovered region would do
+function mapTip(mx, my, r) {
+  const el = $('tip'), s = Camp.s;
+  if (r < 0 || game.mode !== 'map') { show('tip', false); return; }
+  const d = RDEF[r], a = game.selArmy, reg = s.regions[r];
+  let act = '', cls = '';
+  if (a && r !== a.r) {
+    const it = Camp.intent(a, r);
+    if (!it) act = MapGeo.adj[a.r].includes(r) ? 'Cannot move (storm)' : 'Out of reach - one region per turn';
+    else if (it.kind === 'battle') {
+      const q = armyPower(a) / Math.max(0.1, armyPower(it.other) * 1.1);
+      act = `Attack · odds ${q > 1.5 ? 'good' : q > 1.05 ? 'slightly ours' : q > 0.8 ? 'even' : 'poor'}`; cls = 'bad';
+    } else if (it.kind === 'capture') act = `Capture${RVALUE[d.type] ? ` · +${RVALUE[d.type]} oil/turn` : ''}${reg.cache ? ' · supply drop' : ''}`, cls = 'good';
+    else if (it.kind === 'merge') act = 'Join the army there';
+    else act = 'March';
+    act += it ? '<small>click · shift-click sends half</small>' : '';
+  } else {
+    const b = Camp.armyAt(r);
+    if (b && b.side === s.player) act = b.moved ? 'Has moved this turn' : 'Click to select';
+    else act = reg.owner ? FACTIONS[reg.owner].name : 'Unclaimed';
+  }
+  el.innerHTML = `<b>${d.name}</b><span class="${cls}">${act}</span>`;
+  el.style.transform = `translate(${Math.round(mx / DPR + 16)}px, ${Math.round(my / DPR + 18)}px)`;
+  show('tip', true);
 }
 
 // ---------- menu ----------
 function menu() {
   game.mode = 'menu'; game.selArmy = null;
-  show('menuScreen', true); show('side', false); show('endScreen', false); setPhase('');
+  show('menuScreen', true); show('side', false); show('endScreen', false); setPhase(''); show('tip', false); show('coach', false);
   show('contBtn', !!store.get('save', null));
   Music.setMode('menu');
 }
@@ -170,7 +213,7 @@ $('bpFight').addEventListener('click', () => {
   const s = Camp.s, playerAtt = p.att.side === s.player;
   const mine = playerAtt ? p.att : p.def, theirs = playerAtt ? p.def : p.att;
   const R = RDEF[p.def.r];
-  game.mode = 'battle'; show('side', false); setPhase('');
+  game.mode = 'battle'; show('side', false); setPhase(''); show('tip', false); show('coach', false);
   Music.setMode('battle');
   Battle.start({
     left: { fac: mine.side, inf: mine.inf, veh: mine.veh, art: mine.art },
@@ -302,15 +345,35 @@ function battleMouse(e) {
   Battle.mouse.x = mx; Battle.mouse.y = my; Battle.mouse.in = true;
   Battle.mouse.wx = mx / BattleView.z + Battle.cam.x; Battle.mouse.wy = my / BattleView.z - SKY;
 }
+const enemyAt = (wx, wy) => Battle.units.find((u) => u.alive && u.side === 'R' && dist(u.x, u.y - 16, wx, wy) < UNIT[u.type].radius + 16) || null;
+const ownAt = (wx, wy) => Battle.units.find((u) => u.alive && u.side === 'L' && dist(u.x, u.y - 16, wx, wy) < UNIT[u.type].radius + 16) || null;
+const cardAt = (mx, my) => { for (const t of TYPES) { const r = BattleView.cardRects[t]; if (r && mx / DPR >= r[0] && mx / DPR <= r[0] + r[2] && my / DPR >= r[1] && my / DPR <= r[1] + r[3]) return t; } return null; };
 canvas.addEventListener('mousemove', (e) => {
-  if (game.mode === 'battle') { battleMouse(e); return; }
+  if (game.mode === 'battle') {
+    battleMouse(e);
+    const B = Battle;
+    if (B.drag && Math.hypot(B.mouse.x - B.drag.sx, B.mouse.y - B.drag.sy) > 6 * DPR) B.drag.moved = true;
+    B.hoverEnemy = enemyAt(B.mouse.wx, B.mouse.wy);
+    canvas.style.cursor = B.hoverEnemy && B.liveSel().length ? 'crosshair' : (ownAt(B.mouse.wx, B.mouse.wy) || cardAt(B.mouse.x, B.mouse.y)) ? 'pointer' : 'default';
+    return;
+  }
   if (!Camp.s || game.mode === 'menu') return;
   const r = canvas.getBoundingClientRect();
-  const h = MapView.pick((e.clientX - r.left) * DPR, (e.clientY - r.top) * DPR);
+  const mx = (e.clientX - r.left) * DPR, my = (e.clientY - r.top) * DPR;
+  const h = MapView.pick(mx, my);
   if (h !== MapView.hover) { MapView.hover = h; refreshSide(); }
+  mapTip(mx, my, h);
   canvas.style.cursor = h >= 0 ? 'pointer' : 'default';
 });
-canvas.addEventListener('mouseleave', () => { Battle.mouse.in = false; });
+canvas.addEventListener('mouseleave', () => { Battle.mouse.in = false; show('tip', false); });
+window.addEventListener('mouseup', (e) => {
+  const B = Battle, d = B.drag;
+  if (game.mode !== 'battle' || !d || e.button !== 0) return;
+  B.drag = null;
+  if (d.moved) { B.selectBox(d.wx, d.wy, B.mouse.wx, B.mouse.wy, d.add); return; }
+  const own = ownAt(B.mouse.wx, B.mouse.wy);
+  if (own) B.select(own.type, d.add);
+});
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
   if (game.paused) return;
@@ -320,11 +383,13 @@ canvas.addEventListener('mousedown', (e) => {
     if (Battle.over) return;
     const { wx, wy } = Battle.mouse;
     if (e.button === 0) {
-      // clicking one of our units selects its group
-      const hit = Battle.units.find((u) => u.alive && u.side === 'L' && dist(u.x, u.y - 14, wx, wy) < UNIT[u.type].radius + 14);
-      if (hit && hit.type !== Battle.sel) { Battle.select(hit.type); return; }
-      if (Battle.sel === 'art') Battle.fireArt(wx, wy); else Battle.orderMove(wx, wy);
-    } else if (e.button === 2) Battle.orderMove(wx, wy);
+      const card = cardAt(Battle.mouse.x, Battle.mouse.y);
+      if (card) { Battle.select(card, e.shiftKey); return; }
+      Battle.drag = { sx: Battle.mouse.x, sy: Battle.mouse.y, wx, wy, moved: false, add: e.shiftKey };
+    } else if (e.button === 2) {
+      const foe = enemyAt(wx, wy);
+      if (foe) Battle.orderAttack(foe); else Battle.orderGround(wx, wy, e.shiftKey);
+    }
     return;
   }
   if (game.mode !== 'map') return;
@@ -342,9 +407,12 @@ window.addEventListener('keydown', (e) => {
   if (game.paused) return;
   if (game.mode === 'battle') {
     Battle.keys[k] = true;
-    if (k === '1') Battle.select('inf'); else if (k === '2') Battle.select('veh'); else if (k === '3') Battle.select('art');
+    if (e.repeat) { if ([' ', 'tab'].includes(k)) e.preventDefault(); return; }
+    const dg = e.code === 'Digit1' || e.code === 'Numpad1' ? 'inf' : e.code === 'Digit2' || e.code === 'Numpad2' ? 'veh' : e.code === 'Digit3' || e.code === 'Numpad3' ? 'art' : null;
+    if (dg) Battle.select(dg, e.shiftKey);
+    else if (k === 'q') Battle.selectAll();
     else if (k === 'tab') Battle.cycle();
-    else if (k === ' ') { if (Battle.sel === 'inf') Battle.volley(); else Snd.deny(); }
+    else if (k === ' ') Battle.volley();
     else if (k === 'r' && !Battle.over) { if (confirm('Retreat? The army falls back with what is left.')) Battle.retreat(); }
     if ([' ', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     return;

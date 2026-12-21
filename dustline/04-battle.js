@@ -51,7 +51,11 @@ const Battle = {
       }
     }
     this.sel = TYPES.find((t) => this.groups.L[t].units.length) || 'inf';
-    this.cam.x = 0;
+    this.selected = new Set([this.sel]);
+    this.cam.x = 0; this.cam.target = null;
+    const seen = store.get('coachBattles', 0);
+    this.coach = seen < 2 ? { step: 0, t: 0, done: false } : null;
+    store.set('coachBattles', seen + 1);
     BattleView.prepare(cfg);
     this.banner(cfg.region.toUpperCase(), cfg.attacker === 'L' ? 'ATTACK' : 'DEFEND', 2.6);
     Snd.radio();
@@ -63,18 +67,76 @@ const Battle = {
   enemyOf(side) { return side === 'L' ? 'R' : 'L'; },
 
   // ---------- player orders ----------
-  select(type) { if (this.groups.L[type].units.some((u) => u.alive)) { this.sel = type; Snd.click(); } else Snd.deny(); },
-  cycle() { const order = TYPES.filter((t) => this.groups.L[t].units.some((u) => u.alive)); if (!order.length) return; this.select(order[(order.indexOf(this.sel) + 1) % order.length]); },
-  orderMove(wx, wy) {
-    const g = this.groups.L[this.sel];
-    if (!g.units.some((u) => u.alive)) return;
-    g.tx = clamp(wx, 40, FW - 40); g.ty = clamp(wy, 40, FH - 30); g.order = 'move';
-    this.fx.push({ k: 'mark', x: g.tx, y: g.ty, t: 0, life: 0.8 });
-    if (this.sel === 'veh') Snd.engine(0); else Snd.march();
+  // Standard RTS handling: select squads (click, box, 1-3, cards), then
+  // right-click: ground = move, enemy = attack. Artillery alone on its own
+  // shells the ground; Shift+right-click moves it.
+  squadAlive(t) { return this.groups.L[t].units.some((u) => u.alive); },
+  liveSel() { return [...this.selected].filter((t) => this.squadAlive(t)); },
+  select(type, add) {
+    if (!this.squadAlive(type)) { Snd.deny(); return; }
+    // pressing the key of the only selected squad again centres the view on it
+    if (!add && this.selected.size === 1 && this.selected.has(type)) { this.centerOn(type); return; }
+    if (!add) this.selected.clear();
+    if (add && this.selected.has(type) && this.selected.size > 1) this.selected.delete(type); else this.selected.add(type);
+    this.sel = type;
+    this.coachEvent('select');
+    Snd.click();
+  },
+  selectAll() { this.selected = new Set(TYPES.filter((t) => this.squadAlive(t))); this.sel = [...this.selected][0] || this.sel; this.coachEvent('select'); Snd.click(); },
+  selectBox(x0, y0, x1, y1, add) {
+    const ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
+    const hit = new Set();
+    for (const u of this.units) if (u.alive && u.side === 'L' && u.x > ax - 10 && u.x < bx + 10 && u.y > ay - 10 && u.y < by + 30) hit.add(u.type);
+    if (!hit.size) return false;
+    if (!add) this.selected.clear();
+    hit.forEach((t) => this.selected.add(t));
+    this.sel = [...hit][0];
+    this.coachEvent('select');
+    Snd.click();
+    return true;
+  },
+  cycle() { const order = TYPES.filter((t) => this.squadAlive(t)); if (!order.length) return; this.selected.clear(); this.select(order[(order.indexOf(this.sel) + 1) % order.length]); },
+  centerOn(type) {
+    const us = this.groups.L[type].units.filter((u) => u.alive);
+    if (!us.length) return;
+    this.cam.target = us.reduce((s, u) => s + u.x, 0) / us.length - BattleView.viewW / 2;
+  },
+  centroid(g) { const us = g.units.filter((u) => u.alive); return us.length ? [us.reduce((s, u) => s + u.x, 0) / us.length - avgOx(us), us.reduce((s, u) => s + u.y, 0) / us.length - avgOy(us)] : null; },
+  // right-click on the ground
+  orderGround(wx, wy, shift) {
+    const sel = this.liveSel();
+    if (!sel.length) { Snd.deny(); this.banner('', 'SELECT TROOPS FIRST', 1.2); return; }
+    if (sel.length === 1 && sel[0] === 'art' && !shift) { this.fireArt(wx, wy); return; }
+    // squads keep their relative placement around the clicked point
+    const cs = sel.map((t) => this.centroid(this.groups.L[t])).filter(Boolean);
+    const mx = cs.reduce((s, c) => s + c[0], 0) / cs.length, my = cs.reduce((s, c) => s + c[1], 0) / cs.length;
+    for (const t of sel) {
+      const g = this.groups.L[t], c = this.centroid(g);
+      const spread = sel.length > 1 ? 0.35 : 0;
+      g.tx = clamp(wx + (c[0] - mx) * spread, 40, FW - 40); g.ty = clamp(wy + (c[1] - my) * spread, 40, FH - 30);
+      g.focus = null; g.order = 'move';
+    }
+    this.fx.push({ k: 'mark', x: wx, y: wy, t: 0, life: 0.8 });
+    if (sel.includes('veh')) Snd.engine(0); else Snd.march();
+    this.coachEvent('order');
+  },
+  // right-click on an enemy unit
+  orderAttack(target) {
+    const sel = this.liveSel();
+    if (!sel.length) { Snd.deny(); this.banner('', 'SELECT TROOPS FIRST', 1.2); return; }
+    for (const t of sel) {
+      const g = this.groups.L[t];
+      g.focus = target; g.order = 'attack';
+      if (t === 'art') this.fireArt(target.x, target.y);
+    }
+    this.fx.push({ k: 'target', x: target.x, y: target.y, t: 0, life: 0.9 });
+    Snd.radio();
+    this.coachEvent('order');
   },
   fireArt(wx, wy) {
     const guns = this.alive('L', 'art').filter((u) => u.cd <= 0);
-    if (!guns.length) { Snd.deny(); return; }
+    this.groups.L.art.lastManual = this.t;
+    if (!guns.length) { Snd.deny(); this.banner('', 'GUNS RELOADING', 1); return; }
     let fired = 0;
     guns.forEach((u, i) => {
       const d = dist(u.x, u.y, wx, wy);
@@ -82,7 +144,14 @@ const Battle = {
       setTimeout(() => { if (u.alive && this.active) this.shoot(u, wx, wy, 26 + d * 0.035); }, i * 180);
       u.cd = UNIT.art.reload; fired++;
     });
-    if (!fired) Snd.deny();
+    if (!fired) { Snd.deny(); this.banner('', 'OUT OF RANGE', 1); } else this.coachEvent('fire');
+  },
+  // first-battle coaching: a short sequence of tips that advance on use
+  coachEvent(ev) {
+    const c = this.coach;
+    if (!c || c.done) return;
+    const need = ['select', 'order', 'fire', null][c.step];
+    if (ev === need) { c.step++; c.t = 0; }
   },
   volley() {
     if (this.volleyCd > 0) { Snd.deny(); return; }
@@ -323,17 +392,18 @@ const Battle = {
     if (!this.active || this.over) { this.updateFx(dt); return; }
     this.t += dt;
     this.volleyCd = Math.max(0, this.volleyCd - dt);
-    // direct control of the selected group with WASD / arrows
-    const g = this.groups.L[this.sel], k = this.keys;
-    const mx = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), my = (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0);
-    if (mx || my) {
-      const alive = g.units.filter((u) => u.alive);
-      if (alive.length) {
-        const c = alive.reduce((s, u) => [s[0] + u.x / alive.length, s[1] + u.y / alive.length], [0, 0]);
-        const n = Math.hypot(mx, my), lead = UNIT[this.sel].speed * 0.6 + 30;
-        g.tx = clamp(c[0] - avgOx(alive) + mx / n * lead, 40, FW - 40); g.ty = clamp(c[1] - avgOy(alive) + my / n * lead, 40, FH - 30);
-      }
+    // squads with an attack order close in on their target
+    for (const t of TYPES) {
+      const g = this.groups.L[t];
+      if (!g.focus) continue;
+      if (!g.focus.alive) { g.focus = null; const c = this.centroid(g); if (c) { g.tx = c[0]; g.ty = c[1]; } continue; }
+      const c = this.centroid(g);
+      if (!c || t === 'art') continue;
+      const reach = t === 'inf' ? UNIT.inf.range * 0.8 : 0;
+      const d = dist(c[0], c[1], g.focus.x, g.focus.y);
+      if (d > reach) { const k2 = (d - reach) / d; g.tx = c[0] + (g.focus.x - c[0]) * k2; g.ty = c[1] + (g.focus.y - c[1]) * k2; }
     }
+    if (this.coach && !this.coach.done) { this.coach.t += dt; if (this.coach.step === 2 && this.coach.t > 16) { this.coach.step = 3; this.coach.t = 0; } if (this.coach.step === 3 && this.coach.t > 10) this.coach.done = true; }
     this.ai(dt);
     for (const u of this.units) {
       if (!u.alive) { u.dead += dt; continue; }
@@ -342,15 +412,18 @@ const Battle = {
       let tx = grp.tx + u.ox, ty = grp.ty + u.oy;
       // raiders on the move chase what they were sent at; idle ones guard
       if (u.type === 'veh') {
-        const guard = u.side === 'L' && this.sel !== 'veh';
-        const t = this.nearestEnemy(u, guard ? 220 : grp.chase ? 420 : 160);
-        if (t && (guard || grp.chase || u.side === 'L')) { if (guard && dist(t.x, t.y, grp.tx, grp.ty) > 300) { /* stay home */ } else { tx = t.x; ty = t.y; } }
+        if (u.side === 'L' && grp.focus && grp.focus.alive) { tx = grp.focus.x; ty = grp.focus.y; }
+        else {
+          const guard = u.side === 'L';
+          const t = this.nearestEnemy(u, guard ? 220 : grp.chase ? 420 : 160);
+          if (t && (guard || grp.chase)) { if (guard && dist(t.x, t.y, grp.tx, grp.ty) > 300) { /* stay on station */ } else { tx = t.x; ty = t.y; } }
+        }
       }
       this.moveUnit(u, tx, ty, dt);
       // weapons
       if (u.cd <= 0) {
         if (u.type === 'inf') {
-          const t = this.nearestEnemy(u, UNIT.inf.range);
+          const f = u.grp.focus, t = (f && f.alive && dist(u.x, u.y, f.x, f.y) - UNIT[f.type].radius <= UNIT.inf.range) ? f : this.nearestEnemy(u, UNIT.inf.range);
           if (t) { this.rifle(u, t); u.cd = UNIT.inf.reload * rand(0.95, 1.4) * (u.moving ? 1.5 : 1); }
         } else if (u.type === 'veh') {
           const t = this.nearestEnemy(u, UNIT.veh.range);
@@ -362,7 +435,10 @@ const Battle = {
             Snd.mg(this.panOf(u.x));
             u.cd = UNIT.veh.reload;
           }
-        } else if (u.type === 'art' && u.side === 'L' && this.sel !== 'art') {
+        } else if (u.type === 'art' && u.side === 'L' && grp.focus && grp.focus.alive) {
+          const d = dist(u.x, u.y, grp.focus.x, grp.focus.y);
+          if (d > UNIT.art.minRange && d < UNIT.art.range) { this.shoot(u, grp.focus.x, grp.focus.y, 26 + d * 0.035); u.cd = UNIT.art.reload; }
+        } else if (u.type === 'art' && u.side === 'L' && this.t - (grp.lastManual || -99) > 8) {
           // unattended guns fire on their own, slow and loose
           const cand = this.units.filter((v) => v.alive && v.side === 'R' && dist(u.x, u.y, v.x, v.y) > UNIT.art.minRange && dist(u.x, u.y, v.x, v.y) < UNIT.art.range);
           if (cand.length) { const t = pick(cand); this.shoot(u, t.x, t.y, 70 + dist(u.x, u.y, t.x, t.y) * 0.09); u.cd = UNIT.art.reload * 1.7; }
