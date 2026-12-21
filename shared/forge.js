@@ -158,11 +158,11 @@ void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;
   gl_Position=vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.); }`;
 const lightFS = (steps) => HEAD + `in vec2 vP; flat in vec4 L0; flat in vec4 L1; flat in vec4 L2; flat in mat2 vI;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-uniform vec4 uM; uniform vec4 uO; uniform vec2 uView; uniform sampler2D uHgt; uniform sampler2D uSrc; uniform vec4 uOcc; uniform vec4 uOw;
+uniform vec4 uM; uniform vec4 uO; uniform vec2 uView; uniform sampler2D uHgt; uniform sampler2D uSrc; uniform vec4 uOcc; uniform vec4 uOw; uniform vec4 uSR;
 // uOcc: world height scale, unit height, absorption length, unit occlusion on. uOw: world origin, size
 float occ(vec2 q,float rz){ float b=0.;
   if(uOcc.x>0.){ vec2 t=(q-uOw.xy)/uOw.zw; if(t.x>0.&&t.y>0.&&t.x<1.&&t.y<1.) b=clamp((textureLod(uHgt,t,0.).a*2.-.5)*uOcc.x-rz,0.,2.)*.5; }
-  if(uOcc.w>0.){ vec2 s=(uM.xy*q.x+uM.zw*q.y+uO.xy)/uView; b=max(b,step(.6,textureLod(uSrc,vec2(s.x,1.-s.y),0.).a)*clamp(uOcc.y-rz,0.,2.)*.5); }
+  if(uOcc.w>0.){ vec2 s=uSR.z>0.?(q-uSR.xy)/uSR.zw:(uM.xy*q.x+uM.zw*q.y+uO.xy)/uView; b=max(b,step(.6,textureLod(uSrc,vec2(s.x,1.-s.y),0.).a)*clamp(uOcc.y-rz,0.,2.)*.5); }
   return b; }
 void main(){
   vec2 p=vI*(vP-uO.xy); vec2 d=L0.xy-p; float z=L0.z; float ds=length(d); float dist=sqrt(ds*ds+z*z); float x=dist/L0.w;
@@ -182,16 +182,19 @@ FS.blur = HEAD + `in vec2 v; layout(location=0) out vec4 o0; layout(location=1) 
 void main(){ vec4 a=vec4(0.),b=vec4(0.); float s=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.); vec2 q=v+vec2(x,y)*uT*1.35; a+=texture(uA,q)*w; b+=texture(uB,q)*w; s+=w; } o0=a/s; o1=b/s; }`;
 
 // ---- scene: ground or frame, lit ----
-const sceneFS = (o) => HEAD + (o.ground ? '#define GROUND\n' : '') + (o.layer ? '#define LAYER\n' : '') + (o.lite ? '#define LITE\n' : '') + `
+const sceneFS = (o) => HEAD + (o.ground ? '#define GROUND\n' : '') + (o.layer ? '#define LAYER\n' : '') + (o.lite ? '#define LITE\n' : '') + (o.stage ? '#define STAGE\n' : '') + (o.pixelated ? '#define PIXELATED\n' : '') + `
 in vec2 v; out vec4 o;
 uniform sampler2D uSrc,uL0,uL1,uNoi; uniform vec2 uView; uniform vec4 uM; uniform vec4 uO; uniform vec4 uInv; uniform float uT; uniform vec2 uSrcPx;
 uniform vec3 uAmb,uSunC,uSunD,uFog; uniform vec4 uK; // uK: relief, rim, lit gain, keep-bright
-uniform vec4 uCloud; uniform vec2 uWind;
+uniform vec4 uCloud; uniform vec2 uWind; uniform vec4 uSR;
 #ifdef GROUND
 uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil;
 #endif
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 vec3 hot(float t){ return vec3(1.,.32,.06)*t+vec3(.9,.7,.25)*max(0.,t-.8)+vec3(.4,.6,.9)*max(0.,t-2.); }
+// square texels with a one-pixel soft edge: pixel art that scrolls by fractions without shimmer
+vec2 sharp(vec2 u,vec2 ts){ vec2 p=u*ts, i=floor(p+.5); return (i+clamp((p-i)/max(fwidth(p),1e-4),-.5,.5))/ts; }
+${o.stage ? o.stage.glsl : ''}
 void main(){
   vec2 px=vec2(v.x,1.-v.y)*uView; vec2 w=mat2(uInv.xy,uInv.zw)*(px-uO.xy);
   vec4 l0=texture(uL0,v), l1=texture(uL1,v); l0.rgb/=1.+.2*max(l0.r,max(l0.g,l0.b)); // many lamps on one spot do not burn it out
@@ -238,17 +241,29 @@ void main(){
   g*=inb;
   g=sqrt(max(g,0.));
 #endif
-  vec4 s=texture(uSrc,vec2(v.x,v.y));
+#ifdef STAGE
+  g=sqrt(max(stage(w,l0.rgb*uK.z,ld),0.));
+#endif
+  vec2 su=uSR.z>0.?vec2((w.x-uSR.x)/uSR.z,1.-(w.y-uSR.y)/uSR.w):v;
+#ifdef PIXELATED
+  vec4 s=texture(uSrc,sharp(su,vec2(textureSize(uSrc,0))));
+#else
+  vec4 s=texture(uSrc,su);
+#endif
 #ifdef LAYER
   if(s.a>.004){
 #endif
   vec3 c=s.rgb; float a=max(s.a,.001);
-  vec2 e=uSrcPx; float lx=lum(texture(uSrc,v+vec2(e.x,0.)).rgb)-lum(texture(uSrc,v-vec2(e.x,0.)).rgb), ly=lum(texture(uSrc,v-vec2(0.,e.y)).rgb)-lum(texture(uSrc,v+vec2(0.,e.y)).rgb);
+  vec2 e=uSrcPx; float lx=lum(texture(uSrc,su+vec2(e.x,0.)).rgb)-lum(texture(uSrc,su-vec2(e.x,0.)).rgb), ly=lum(texture(uSrc,su-vec2(0.,e.y)).rgb)-lum(texture(uSrc,su+vec2(0.,e.y)).rgb);
   vec2 sd=uM.xy*ld.x+uM.zw*ld.y; float sl=length(sd); sd=sl>.001?sd/sl*min(1.,length(ld.xy)):vec2(0.);
   vec3 n=normalize(vec3(-vec2(lx,ly)*uK.x,1.)); float dl=max(dot(n,normalize(vec3(sd,.55+ld.z))),0.);
   float rim=0.;
 #ifdef LAYER
-  rim=clamp(a-texture(uSrc,v+vec2(sd.x,-sd.y)*e*3.).a,0.,1.)*uK.y;
+  #ifdef PIXELATED
+  rim=clamp(a-texture(uSrc,su+vec2(sd.x,-sd.y)*e*1.1).a,0.,1.)*uK.y;
+#else
+  rim=clamp(a-texture(uSrc,su+vec2(sd.x,-sd.y)*e*3.).a,0.,1.)*uK.y;
+#endif
 #endif
   vec3 lit=uAmb*cl+l0.rgb*uK.z*(.35+.9*dl+rim*2.2);
   float br=max(c.r,max(c.g,c.b))/a; lit=mix(lit,max(lit,vec3(1.)),smoothstep(uK.w,uK.w+.16,br));
@@ -260,6 +275,9 @@ void main(){
 #endif
   vec3 hdr=g*g;
   hdr+=l0.rgb*uFog*(.55+.9*texture(uNoi,w*.0016+uWind*uT*.012).g);
+#ifdef STAGE
+  hdr=front(hdr,w,l0.rgb*uK.z);
+#endif
   o=vec4(hdr,1.);
 }`.replace('uC_dust(bs)', '(uSky*.25+.2)*smoothstep(.3,.52,bs)*.07');
 
@@ -387,6 +405,30 @@ Forge.supported = function () {
   return (support = true);
 };
 
+// Fixed-step clock for every game. Browsers report frame times that wobble around
+// the display rate; fed into a plain accumulator that gives frames with zero or two
+// steps, which looks like stutter although nothing is slow. Times within 1.2 ms of a
+// whole number of refreshes are snapped to it. alpha says how far the picture is
+// between the last two steps, for displays faster than the simulation.
+Forge.ticker = function (hz = 60, maxSteps = 5) {
+  const step = 1000 / hz; let acc = 0, ref = 1000 / 60, seen = 0;
+  const T = { alpha: 1, steps: 0, reset() { acc = 0; T.alpha = 1; } };
+  T.advance = function (ms) {
+    if (!(ms > 0)) ms = step;
+    if (ms > 250) { acc = 0; ms = step; }
+    // learn the refresh interval from the frames that fit one of the usual rates
+    for (const r of [60, 75, 90, 100, 120, 144, 165, 240, 50]) { const t = 1000 / r; if (Math.abs(ms - t) < .5) { if (Math.abs(ref - t) > .1) { if (++seen > 20) { ref = t; seen = 0; } } else seen = 0; break; } }
+    const n = Math.round(ms / ref); if (n > 0 && Math.abs(ms - n * ref) < 1.2) ms = n * ref;
+    acc += ms; let c = Math.floor(acc / step + .02);
+    if (c > maxSteps) { c = maxSteps; acc = c * step; }
+    acc = Math.max(0, acc - c * step); T.steps = c;
+    // no blending (and no lag) where the display is not faster; whole ratios show the newest state
+    const m = step / ref; T.alpha = m < 1.03 ? 1 : Math.min(1, (acc + (Math.abs(m - Math.round(m)) < .03 ? ref : 0)) / step);
+    return c;
+  };
+  return T;
+};
+
 // Times of day, the same in every game: sun, ground ambient, what the sprites get, sky, haze, darkness
 Forge.hours = {
   noon: { sun: [1.95, 1.72, 1.34], gamb: [.36, .41, .5], amb: [1.04, 1.02, .98], sky: [.5, .62, .8], fog: .008, night: 0 },
@@ -420,9 +462,8 @@ Forge.create = function (opts) {
   const progs = {};
   function prog(key, vs, fs) {
     if (progs[key]) return progs[key];
-    const p = gl.createProgram(), mk = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; };
-    const a = mk(gl.VERTEX_SHADER, vs), b = mk(gl.FRAGMENT_SHADER, fs);
-    gl.linkProgram(p);
+    F.prewarm(key, vs, fs);
+    const { p, a, b } = early[key]; delete early[key];
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       const log = [gl.getShaderInfoLog(a), gl.getShaderInfoLog(b), gl.getProgramInfoLog(p)].filter(Boolean).join('\n');
       throw new Error('Forge shader ' + key + ': ' + log);
@@ -431,6 +472,14 @@ Forge.create = function (opts) {
     for (let i = 0; i < n; i++) { const inf = gl.getActiveUniform(p, i), nm = inf.name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, inf.name); }
     return (progs[key] = { p, u });
   }
+  // Hand a program to the driver without waiting for it. prog() picks it up later;
+  // most drivers compile on another thread, so nothing stalls.
+  const early = {};
+  F.prewarm = function (key, vs, fs) {
+    if (progs[key] || early[key] || F.dead) return;
+    const p = gl.createProgram(), mk = (t, src) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; };
+    early[key] = { p, a: mk(gl.VERTEX_SHADER, vs), b: mk(gl.FRAGMENT_SHADER, fs) }; gl.linkProgram(p);
+  };
   let cur = null;
   const use = (q) => { cur = q.u; gl.useProgram(q.p); };
   const f1 = (n, a) => cur[n] && gl.uniform1f(cur[n], a), i1 = (n, a) => cur[n] && gl.uniform1i(cur[n], a);
@@ -482,10 +531,10 @@ Forge.create = function (opts) {
   cv.className = 'forge';
   Object.assign(cv.style, { position: 'fixed', pointerEvents: 'none', margin: 0, padding: 0, border: 0 });
   if (o.z !== null) cv.style.zIndex = o.z;
-  if (o.source.parentNode) o.source.parentNode.insertBefore(cv, o.source.nextSibling);
+  { const at = o.anchor || o.source; if (at.parentNode) at.parentNode.insertBefore(cv, at.nextSibling); }
   F.place = function () {
-    const r = o.source.getBoundingClientRect();
-    if (o.absolute) { Object.assign(cv.style, { position: 'absolute', left: o.source.offsetLeft + 'px', top: o.source.offsetTop + 'px', width: o.source.offsetWidth + 'px', height: o.source.offsetHeight + 'px' }); }
+    const at = o.anchor || o.source, r = at.getBoundingClientRect();
+    if (o.absolute) { Object.assign(cv.style, { position: 'absolute', left: at.offsetLeft + 'px', top: at.offsetTop + 'px', width: at.offsetWidth + 'px', height: at.offsetHeight + 'px' }); }
     else Object.assign(cv.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     F.cssW = r.width; F.cssH = r.height;
   };
@@ -709,11 +758,12 @@ Forge.create = function (opts) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sync1.f); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 
+  const sceneProg = (ground, lite) => prog('scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : '') + (o.stage ? o.stage.key : ''), QUAD_VS, sceneFS({ ground, layer: o.layer, lite, stage: o.stage, pixelated: o.pixelated }));
   // Compile everything the game can need, so the first blast does not stall.
   F.warm = function (ground = false) {
     for (const l of LV) prog('light' + Math.round(o.shadows * l.sh), LIGHT_VS, lightFS(Math.round(o.shadows * l.sh)));
     prog('blur', QUAD_VS, FS.blur); prog('part', PART_VS, FS.part); prog('down', QUAD_VS, FS.down); prog('up', QUAD_VS, FS.up); prog('final', QUAD_VS, FS.final);
-    for (const lite of [false, true]) prog('scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : ''), QUAD_VS, sceneFS({ ground, layer: o.layer, lite }));
+    for (const lite of [false, true]) sceneProg(ground, lite);
     if (ground) { prog('decal', DECAL_VS, FS.decal); prog('copy', QUAD_VS, FS.copy); }
   };
 
@@ -774,7 +824,6 @@ Forge.create = function (opts) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (src.width !== srcW || src.height !== srcH) {
       srcW = src.width; srcH = src.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
-      const f = o.pixelated ? gl.NEAREST : gl.LINEAR; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
     } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
@@ -788,6 +837,7 @@ Forge.create = function (opts) {
   F.stop = function (why) { F.dead = true; F.on = false; F.why = why; Forge.why = why; if (cv.parentNode) cv.parentNode.removeChild(cv); if (F.onstop) F.onstop(why); };
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); F.stop('context lost'); });
 
+  const srcRect = () => { const r = F.look.srcRect; r ? f4('uSR', r[0], r[1], r[2], r[3]) : f4('uSR', 0, 0, 0, 0); };
   function draw(dt) {
     const L = F.look; F.time += dt;
     if (dirty || !T) targets();
@@ -804,7 +854,7 @@ Forge.create = function (opts) {
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
       use(prog('light' + steps, LIGHT_VS, lightFS(steps))); gl.uniform4fv(cur.uM, M); gl.uniform4fv(cur.uO, O4); f2('uView', viewW, viewH);
       tex(1, 'uHgt', occ ? occ.t : blankTex); tex(0, 'uSrc', srcTex);
-      f4('uOcc', occ ? occ.K : 0, L.unitH, occ ? occ.absorb : 10, L.unitH > 0 && o.layer ? 1 : 0); f4('uOw', occ ? occ.x : 0, occ ? occ.y : 0, occ ? occ.w : 1, occ ? occ.h : 1);
+      f4('uOcc', occ ? occ.K : 0, L.unitH, occ ? occ.absorb : 10, L.unitH > 0 && o.layer ? 1 : 0); f4('uOw', occ ? occ.x : 0, occ ? occ.y : 0, occ ? occ.w : 1, occ ? occ.h : 1); srcRect();
       gl.bindBuffer(gl.ARRAY_BUFFER, lightBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lightBuf.data, 0, lightBuf.n * LF);
       gl.bindVertexArray(lightBuf.va); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lightBuf.n);
     }
@@ -814,10 +864,11 @@ Forge.create = function (opts) {
 
     // ---- scene ----
     const ground = !!(G && !G.jobs && L.ground !== false), lite = F.level > 1;
-    bind(T.sceneF, T.w, T.h); use(prog('scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : ''), QUAD_VS, sceneFS({ ground, layer: o.layer, lite })));
+    bind(T.sceneF, T.w, T.h); use(sceneProg(ground, lite));
     tex(0, 'uSrc', srcTex); tex(1, 'uL0', T.b0); tex(2, 'uL1', T.b1); tex(3, 'uNoi', noise);
     f2('uView', viewW, viewH); gl.uniform4fv(cur.uM, M); gl.uniform4fv(cur.uO, O4); cur.uInv && gl.uniform4fv(cur.uInv, INV); f1('uT', F.time); f2('uSrcPx', L.srcStep / srcW, L.srcStep / srcH);
-    f3('uAmb', L.amb); f3('uFog', L.fog); f4('uK', L.relief, L.rim, L.gain, L.keep); f4('uCloud', .012, 0, L.cloudScale, L.cloud); f2('uWind', L.wind[0], L.wind[1]);
+    f3('uAmb', L.amb); f3('uFog', L.fog); f4('uK', L.relief, L.rim, L.gain, L.keep); f4('uCloud', .012, 0, L.cloudScale, L.cloud); f2('uWind', L.wind[0], L.wind[1]); srcRect();
+    if (o.stage) o.stage.bind(F, F.helpers);
     if (ground) {
       tex(4, 'uT0', G.t0); tex(5, 'uT1', G.t1); tex(6, 'uT2', G.t2); tex(7, 'uDec', G.dec); tex(8, 'uDet', detail, gl.TEXTURE_2D_ARRAY);
       f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail); f1('uOil', G.spec.oil ? 1 : 0);
