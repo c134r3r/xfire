@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const CHECKS = ['campaign-long', 'minigames-full', 'campaign-fuzz', 'hud-and-music', 'turn-interrupts', 'convoy-gantry', 'camera-speed', 'map-seeds', 'battle-timers'];
+const CHECKS = ['campaign-long', 'minigames-full', 'campaign-fuzz', 'hud-and-music', 'turn-interrupts', 'convoy-gantry', 'camera-speed', 'map-seeds', 'battle-timers', 'minigame-shooting'];
 let failed = 0;
 const run = (name) => new Promise((done) => {
   const t0 = Date.now();

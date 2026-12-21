@@ -74,7 +74,13 @@ const Mini = {
   },
 
   // ---------- update ----------
+  // Fixed small steps: bullets, jumps and gantries must behave the same at any
+  // frame rate. With one step per frame, shots jumped over guards and a slow
+  // machine could not jump as high as a fast one.
   update(dt) {
+    for (let left = dt; this.active && left > 1e-6; left -= 1 / 120) this.step(Math.min(left, 1 / 120));
+  },
+  step(dt) {
     if (!this.active) return;
     this.t += dt;
     if (this.msg) { this.msg.t += dt; if (this.msg.t > 2.6) this.msg = null; }
@@ -171,7 +177,8 @@ const Mini = {
     if (p.cool > 0) return;
     p.cool = 0.22;
     const y = p.y - (p.duck ? 18 : 32);
-    this.bullets.push({ x: p.x + p.face * 18, y, vx: p.face * 1300, vy: 0, mine: true, life: 0.7 });
+    // `from`: the shot is checked from the shooter's body on, so a guard closer than the muzzle is hit too
+    this.bullets.push({ x: p.x + p.face * 18, from: p.x, y, vx: p.face * 1300, vy: 0, mine: true, life: 0.7 });
     this.fx.push({ kind: 'flash', x: p.x + p.face * 22, y, t: 0, life: 0.06 });
     Snd.rifle();
   },
@@ -211,13 +218,17 @@ const Mini = {
       for (const s of this.solids) if (s.h > 30 && b.x > s.x && b.x < s.x + s.w && b.y > s.y && b.y < s.y + s.h) { b.life = 0; this.fx.push({ kind: 'spark', x: b.x, y: b.y, t: 0, life: 0.2 }); }
       if (b.life <= 0) continue;
       if (b.mine) {
-        for (const e of this.enemies) {
-          if (!e.alive) continue;
-          if (Math.abs(b.x - e.x) < 16 && b.y > e.y - 50 && b.y < e.y) {
-            b.life = 0; e.hp--; e.hit = 0.12;
-            if (e.hp <= 0) { e.alive = false; Snd.cry(); this.fx.push({ kind: 'text', x: e.x, y: e.y - 70, txt: e.kind === 'mg' ? 'NEST DOWN' : '', t: 0, life: 1 }); }
-            break;
-          }
+        // the stretch covered since the last step; the nearest guard on it takes the bullet
+        const from = b.from === undefined ? b.x - b.vx * dt : b.from, lo = Math.min(from, b.x), hi = Math.max(from, b.x);
+        b.from = undefined;
+        let e = null;
+        for (const q of this.enemies) {
+          if (!q.alive || q.x + 16 < lo || q.x - 16 > hi || b.y <= q.y - 50 || b.y >= q.y) continue;
+          if (!e || Math.abs(q.x - from) < Math.abs(e.x - from)) e = q;
+        }
+        if (e) {
+          b.life = 0; e.hp--; e.hit = 0.12;
+          if (e.hp <= 0) { e.alive = false; Snd.cry(); this.fx.push({ kind: 'text', x: e.x, y: e.y - 70, txt: e.kind === 'mg' ? 'NEST DOWN' : '', t: 0, life: 1 }); }
         }
       } else if (p.dead <= 0 && p.inv <= 0 && Math.abs(b.x - p.x) < 12 && b.y > p.y - this.standH() && b.y < p.y) {
         b.life = 0; this.die('SHOT');
