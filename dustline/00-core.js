@@ -6,22 +6,8 @@
 const TAU = Math.PI * 2;
 const TICK = 1 / 60;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const lerp = (a, b, t) => a + (b - a) * t;
-const rand = (a, b) => a + Math.random() * (b - a);
-const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
-
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
 // seeded generator, so a saved campaign rebuilds the same map
 function mulberry(seed) {
   let a = seed >>> 0;

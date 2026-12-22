@@ -105,7 +105,7 @@ nächsten Laden. Es fehlt nur die Bedienung.
 `clamp`, `lerp`, `rand`, `mkCanvas`, `rgba`, `shade` und `mulberry` stehen in
 `ironclad.html`, `underworks.html`, `warhead/00-core.js` und `dustline/00-core.js`.
 
-- [ ] Nur wortgleiche oder nachweislich gleich rechnende Fassungen nach `shared/util.js`
+- [x] Nur wortgleiche oder nachweislich gleich rechnende Fassungen nach `shared/util.js`
   verschieben, vor den Spielskripten laden, die alten löschen. Abweichende bleiben, wo sie
   sind, mit einem Satz dazu im Commit.
 - Fertig, wenn Punkt 2 und die DUSTLINE-Tests grün sind.

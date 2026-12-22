@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222g">
+<link rel="stylesheet" href="shared/ui.css?v=20261222i">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -374,8 +374,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222g"></script>
-<script src="underworks-fx.js?v=20261222g"></script>
+<script src="shared/forge.js?v=20261222i"></script>
+<script src="shared/util.js?v=20261222i"></script>
+<script src="underworks-fx.js?v=20261222i"></script>
 <script>
 'use strict';
 // ============================================================
@@ -462,11 +463,7 @@ window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 150));
 
 // ----- helpers -----
 const TAU = Math.PI * 2;
-function rand(a, b) { return a + Math.random() * (b - a); }
-function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function pick(a) { return a[(Math.random() * a.length) | 0]; }
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-function lerp(a, b, t) { return a + (b - a) * t; }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function sign(v) { return v < 0 ? -1 : v > 0 ? 1 : 0; }
 function weighted(table) {
@@ -1565,11 +1562,6 @@ window.addEventListener('gamepaddisconnected', e => {
   canvas.addEventListener('touchstart', () => { if (anyKeyCb) anyKeyCb(); }, { passive: true });
   canvas.addEventListener('mousedown', () => { Snd.init(); if (anyKeyCb) anyKeyCb(); });
 })();
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w); c.height = Math.ceil(h);
-  return c;
-}
 const SPR = new Map();
 // cached sprite: fn draws around the canvas center
 function sprite(key, w, h, fn) {
@@ -1596,16 +1588,6 @@ function tinted(src, key, color) {
   return c;
 }
 
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
-function shade(hex, pct) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = pct / 100;
-  const ch = (c) => Math.round(clamp(f >= 0 ? c + (255 - c) * f : c * (1 + f), 0, 255));
-  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
-}
 
 // soft additive light blob: white-hot core fading into the color
 function glowSprite(color) {

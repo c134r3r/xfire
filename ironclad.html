@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222g">
+<link rel="stylesheet" href="shared/ui.css?v=20261222i">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -509,7 +509,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222g"></script>
+<script src="shared/forge.js?v=20261222i"></script>
+<script src="shared/util.js?v=20261222i"></script>
 <script>
 'use strict';
 // ============================================================
@@ -588,11 +589,7 @@ window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 150));
 
 // ----- Math helpers -----
 const TAU = Math.PI * 2;
-function rand(a, b) { return a + Math.random() * (b - a); }
-function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-function lerp(a, b, t) { return a + (b - a) * t; }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function angleTo(a, b) { return Math.atan2(b.y - a.y, b.x - a.x); }
 function angDiff(a, b) {
@@ -979,11 +976,6 @@ function requestImmersive() {
 // ============================================================
 // SPRITES - everything drawn often is rendered once
 // ============================================================
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w); c.height = Math.ceil(h);
-  return c;
-}
 const SPR = new Map();
 // cached sprite: fn draws around the canvas center
 function sprite(key, w, h, fn) {
@@ -1010,16 +1002,6 @@ function tinted(src, key, color) {
   return c;
 }
 
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
-function shade(hex, pct) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = pct / 100;
-  const ch = (c) => Math.round(clamp(f >= 0 ? c + (255 - c) * f : c * (1 + f), 0, 255));
-  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
-}
 
 // soft additive light blob: white-hot core fading into the color
 function glowSprite(color) {
