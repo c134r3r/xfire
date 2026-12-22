@@ -32,6 +32,7 @@ suite(async ({ ok, open, mode }) => {
 
   await page.keyboard.press('Enter');
   ok('Enter starts it', await leftFor(page, 'underworks.html'));
+  await page.waitForURL((u) => u.pathname.endsWith('/underworks.html'));   // loaded: going back in the middle of a page change fails now and then
   await page.goBack(); await page.waitForURL((u) => u.pathname.endsWith('/index.html'));
   await frames(page, 4);
   s = await state(page);

@@ -162,7 +162,7 @@ standen nicht im Punkt.
 
 | Fund | Stand |
 | --- | --- |
-| Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | wartet auf Freigabe zum Löschen |
+| Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | gelöscht |
 | UNDERWORKS: Ebenen im Koop-Modus und "Co-op keys" brachen mit `TypeError` ab (`#coopScreen .pre` gibt es seit dem neuen Menü nicht mehr), Koop war damit nicht startbar | in Punkt 2 behoben (die eine Zeile entfernt), sonst wäre der Rauchtest nicht grün |
 | Bildkontrolle, mit CSS behoben: UNDERWORKS-Titel bei 1920 und 2560 abgeschnitten; XFIRE-Fraktionszeile abgeschnitten, Menü quer auf dem Handy über dem Logo; Endbilder von XFIRE, IRONCLAD und UNDERWORKS quer auf dem Handy mit Knöpfen unterhalb des Rands; "Turn-based strategy" im Launcher bei 390 px gekürzt; Auswahlfelder, Reiter und Pause-/Vollbildknöpfe unter 40 px; Boss-Balken unter den Pause-Knöpfen | in Punkt 6 behoben |
 | WARHEAD auf Berührung: nach einem Highscore lassen sich die Initialen nicht bestätigen (links/rechts ändert nur den Buchstaben, die Launch-Fläche wirkt nur im laufenden Spiel). Die Eingabe endet erst durch Neuladen. Nachgestellt mit Tipps bei 390 x 844 | behoben (Commit "WARHEAD and XFIRE on touch screens") |
@@ -172,4 +172,4 @@ standen nicht im Punkt.
 | Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
 | DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
 | WARHEAD: zwei Töne hießen `lock`; der Piepton des Geschützturms überschrieb den Jingle für "BALL LOCKED", der so nie zu hören war | in Punkt 11 behoben (Turm heißt jetzt `lockOn`); wer den Piepton beim Sperren lieber behält, streicht den Jingle |
-| Nach Punkt 12 nicht mehr verwendet: `assets/collection/xfire-logo.png` (432 KB; ersetzt durch `xfire-logo.webp`, 40 KB) und `assets/collection/dustline.jpg` (312 KB; ersetzt durch `dustline-menu.webp`, 192 KB, gleiche Größe 1600 x 1000) | wartet auf Freigabe zum Löschen |
+| Nach Punkt 12 nicht mehr verwendet: `assets/collection/xfire-logo.png` (432 KB; ersetzt durch `xfire-logo.webp`, 40 KB) und `assets/collection/dustline.jpg` (312 KB; ersetzt durch `dustline-menu.webp`, 192 KB, gleiche Größe 1600 x 1000) | gelöscht |
