@@ -214,7 +214,7 @@ const FX = {
     this.pops.push(pop);
     this.blast(x, y, k);
     Snd.play('blast', x, k);
-    if (UI.touch && navigator.vibrate) try { navigator.vibrate(Math.round(25 + k * 25)); } catch (e) { /* not allowed */ }
+    if (UI.touch && navigator.vibrate) try { navigator.vibrate(Math.round(25 + k * 25)); } catch { /* not allowed */ }
     phys.shake = Math.min(1, Math.max(phys.shake, 0.3 + k * 0.18));
   },
   blast(x, y, k) {

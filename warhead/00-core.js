@@ -15,7 +15,6 @@ const GRAV = 1550;           // gravity along the playfield slope
 const VMAX = 4600;           // speed cap on the playfield
 const TAU = Math.PI * 2;
 
-const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const fmt = (n) => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 // points on a circular arc, angles in radians (y down: 3pi/2 is "up")
 function arcPts(cx, cy, r, a0, a1, n) {
@@ -28,6 +27,6 @@ function arcPts(cx, cy, r, a0, a1, n) {
 }
 const mirrorX = (x) => 2 * XC - x;
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('warhead.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('warhead.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
+  get(k, d) { try { const v = localStorage.getItem('warhead.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('warhead.' + k, JSON.stringify(v)); } catch { /* private mode */ } }
 };

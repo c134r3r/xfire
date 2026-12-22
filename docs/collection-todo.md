@@ -144,7 +144,7 @@ standen nicht im Punkt.
 
 ## 11. Lint
 
-- [ ] ESLint-Regeln aus `tools/dustline-tests/eslint.config.js` auf die Skripte von XFIRE,
+- [x] ESLint-Regeln aus `tools/dustline-tests/eslint.config.js` auf die Skripte von XFIRE,
   WARHEAD, `shared/`, `battle-fx.js`, `underworks-fx.js` und die Inline-Skripte von
   `ironclad.html` und `underworks.html` anwenden (je Spiel in Ladereihenfolge verkettet, weil
   sich die Dateien einen Scope teilen). Ungenutzte Variablen, leere Blöcke und tote Funktionen
@@ -171,3 +171,4 @@ standen nicht im Punkt.
 | XFIRE, IRONCLAD und UNDERWORKS zeigen im Hochformat nur den Dreh-Hinweis, auch auf Tablets (820 x 1180) | so gebaut, nichts geändert |
 | Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
 | DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
+| WARHEAD: zwei Töne hießen `lock`; der Piepton des Geschützturms überschrieb den Jingle für "BALL LOCKED", der so nie zu hören war | in Punkt 11 behoben (Turm heißt jetzt `lockOn`); wer den Piepton beim Sperren lieber behält, streicht den Jingle |

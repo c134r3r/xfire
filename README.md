@@ -68,7 +68,8 @@ megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
 XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
-`node tools/collection-tests/frame-cost.js <game>.html`.
+`node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
+`node tools/collection-tests/lint.js` (how to get ESLint is in its header).
 
 ## DUSTLINE (`dustline.html`)
 

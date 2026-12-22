@@ -116,7 +116,7 @@ const wallProf = (r, z0, z1, b = Math.min(r, (z1 - z0) / 2) * 0.55) => [[r, z0, 
 const bandProf = (r, z0, z1) => { const h = (z1 - z0) / 2, o = []; for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + Math.PI * i / 6; o.push([r - h * 0.8 + Math.cos(a) * h * 0.8, z0 + h + Math.sin(a) * h, Math.cos(a), Math.sin(a)]); } o.push([0, z1, 0, 1]); return o; };
 
 // ---- lamps under the plastics: x, y, z, reach, strength, colour, size of the bulb (0: no bulb to see) ----
-const WARM = [1, 0.5, 0.17], AMBER = [1, 0.4, 0.09], COOL = [0.42, 0.68, 1];
+const WARM = [1, 0.5, 0.17], AMBER = [1, 0.4, 0.09];
 const BULBS = [
   [112, 804, 13, 190, 2.0, WARM, 1], [408, 804, 13, 190, 2.0, WARM, 1], [118, 838, 13, 150, 1.5, WARM, 1], [402, 838, 13, 150, 1.5, WARM, 1],
   [264, 92, 15, 120, 1.7, WARM, 1], [304, 92, 15, 120, 1.7, WARM, 1], [344, 92, 15, 120, 1.7, WARM, 1],
@@ -131,7 +131,7 @@ const BULBS = [
 // fixed parts
 // ============================================================
 function fixedMesh() {
-  const M = new Mesh(), add = (fn, mat, ...a) => M[fn](...a, mat[0], mat[1]);
+  const M = new Mesh();
   // ---- walls: neighbouring collider segments are joined into one path ----
   const walls = COLL.filter(c => c.draw && c.t === 's' && !['drop', 'cmd', 'plunger', 'sling', 'gate'].includes(c.kind));
   for (let i = 0; i < walls.length;) {
@@ -189,7 +189,6 @@ function fixedMesh() {
   // ---- holes: steel cups under the playfield ----
   for (const h of [T.bunker, T.saucer]) M.lathe(h.x, h.y, [[15.6, 0.5], [14, 0.6], [13.4, -3], [12.6, -24], [0, -26]].reverse().map(([a, b]) => [a, b]), 24, ...MM.gun);
   // ---- apron with the rule cards, chrome lip ----
-  const L = 4;
   for (const o of [[[16, 960], [154, 960], [176, 1000], [176, 1052], [16, 1052]], [[176, 1000], [344, 1000], [344, 1052], [176, 1052]], [[344, 1000], [366, 960], [502, 960], [502, 1052], [344, 1052]]]) M.plate(o, 0, 13, 0, ...MM.black, { top: MM.print[1], topColor: MM.print[0] });
   M.sweep([[16, 960], [154, 960], [176, 1000], [344, 1000], [366, 960], [502, 960]], wallProf(1.7, 0, 15, 0.8), ...MM.chrome);
   // ---- cabinet: painted wood, steel side rails, lockdown bar in front ----
@@ -200,8 +199,7 @@ function fixedMesh() {
   // cannon arm
   const C = T.cannon; M.box(18, C.y - 6, 20, C.x, C.y + 6, 27, 1, ...MM.gun); M.lathe(C.x, C.y, [[19, 21], [21, 23], [21, 28], [19, 29.5], [0, 29.5]], 26, ...MM.steel);
   // bulbs
-  for (const [x, y, z, , , c, vis] of BULBS) if (vis) { M.lathe(x, y, [[3, 0], [3, 5]], 10, ...MM.gun); const a = []; for (let i = 0; i <= 5; i++) { const t = -0.9 + (Math.PI / 2 + 0.9) * i / 5; a.push([Math.cos(t) * 3.2, 9.4 + Math.sin(t) * 4.2]); } a[5][0] = 0; M.lathe(x, y, a, 10, [255 * Math.min(1, c[0]), 60 + 190 * c[1], 40 + 190 * c[2]], [MID.glow, 0.1, 0, 0.5]); }
-  void L; void add;
+  for (const [x, y, , , , c, vis] of BULBS) if (vis) { M.lathe(x, y, [[3, 0], [3, 5]], 10, ...MM.gun); const a = []; for (let i = 0; i <= 5; i++) { const t = -0.9 + (Math.PI / 2 + 0.9) * i / 5; a.push([Math.cos(t) * 3.2, 9.4 + Math.sin(t) * 4.2]); } a[5][0] = 0; M.lathe(x, y, a, 10, [255 * Math.min(1, c[0]), 60 + 190 * c[1], 40 + 190 * c[2]], [MID.glow, 0.1, 0, 0.5]); }
   return M;
 }
 // see-through ramps: floor and two walls, `a` runs along the ramp, `b` across it (|b| > 1: up the wall)

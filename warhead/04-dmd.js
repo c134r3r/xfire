@@ -94,7 +94,7 @@ const DMD = {
         const a = d[i * 4 + 3], l = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
         out[i] = a < 90 ? 0 : l > 150 ? 3 : l > 80 ? 2 : 1;
       }
-    } catch (e) { out = null; }
+    } catch { out = null; }
     this.sprites[key] = out;
     return out;
   },

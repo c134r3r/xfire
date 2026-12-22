@@ -615,7 +615,7 @@ const SoundManager = {
         if (this.ctx) return;
         try {
             this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        } catch (e) {
+        } catch {
             console.warn('[SoundManager] Web Audio not supported');
             this.enabled = false;
             return;
@@ -725,7 +725,7 @@ const SoundManager = {
         let vs = (this.voices.get(name) || []).filter(v => v.end > now);
         if (vs.length >= maxVoices) {
             const old = vs.shift();
-            try { old.g.gain.setTargetAtTime(0, now, 0.01); old.src.stop(now + 0.05); } catch (e) { /* already stopped */ }
+            try { old.g.gain.setTargetAtTime(0, now, 0.01); old.src.stop(now + 0.05); } catch { /* already stopped */ }
         }
 
         const list = this.bank.get(name);
@@ -788,7 +788,7 @@ const SoundManager = {
         this.ambGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
         const s = this._amb;
         this._amb = null;
-        setTimeout(() => { try { s.stop(); } catch (e) { /* ok */ } }, 2000);
+        setTimeout(() => { try { s.stop(); } catch { /* ok */ } }, 2000);
     }
 };
 
@@ -833,7 +833,7 @@ const VoiceManager = {
         this.voiceGain = ctx.createGain();
         this.voiceGain.gain.value = this.volume;
         this.voiceGain.connect(sm.master || ctx.destination);
-        try { this.announcer = localStorage.getItem('xfire_announcer') !== 'off'; } catch (e) { /* default on */ }
+        try { this.announcer = localStorage.getItem('xfire_announcer') !== 'off'; } catch { /* default on */ }
     },
 
     setVolume(v) {
@@ -871,12 +871,12 @@ const VoiceManager = {
             u.volume = Math.min(1, this.volume * 1.4);
             speechSynthesis.cancel();
             speechSynthesis.speak(u);
-        } catch (e) { /* speech unavailable */ }
+        } catch { /* speech unavailable */ }
     },
 
     setAnnouncer(on) {
         this.announcer = on;
-        try { localStorage.setItem('xfire_announcer', on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('xfire_announcer', on ? 'on' : 'off'); } catch { /* ignore */ }
         if (!on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     }
 };

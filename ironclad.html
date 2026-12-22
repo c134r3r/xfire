@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222j">
+<link rel="stylesheet" href="shared/ui.css?v=20261222k">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -509,8 +509,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222j"></script>
-<script src="shared/util.js?v=20261222j"></script>
+<script src="shared/forge.js?v=20261222k"></script>
+<script src="shared/util.js?v=20261222k"></script>
 <script>
 'use strict';
 // ============================================================
@@ -616,7 +616,7 @@ const Snd = {
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
     try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); }
-    catch (e) { return null; }
+    catch { return null; }
     const ac = this.ac;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5;
@@ -4295,7 +4295,7 @@ function step() {
   updateCamera();
 }
 
-let acc = 0, lastT = 0, hudT = 0;
+let lastT = 0, hudT = 0;
 // Slow device? Thin out small particles (sparks, embers, extra smoke)
 // before the frame rate suffers; big explosion layers stay.
 function adaptQuality(ms) {
@@ -4388,10 +4388,10 @@ function gameOver() {
   game.state = 'over';
   Music.stop();
   let best = 0;
-  try { best = +(localStorage.getItem('ironclad_best') || 0); } catch (e) { /* private mode */ }
+  try { best = +(localStorage.getItem('ironclad_best') || 0); } catch { /* private mode */ }
   const isBest = game.score > best;
   best = Math.max(best, game.score);
-  try { localStorage.setItem('ironclad_best', best); } catch (e) { /* private mode */ }
+  try { localStorage.setItem('ironclad_best', best); } catch { /* private mode */ }
   const secs = Math.floor(game.time / 60);
   $('finalScore').textContent = game.score.toLocaleString('en-US');
   $('finalWave').textContent = game.wave;
@@ -4425,10 +4425,10 @@ $('retryBtn').addEventListener('click', startGame);
 
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
-  on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.38 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+  toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();

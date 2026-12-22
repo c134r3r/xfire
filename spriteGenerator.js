@@ -44,10 +44,6 @@ const IsoSprites = (() => {
         const c = hexRGB(color);
         return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
     }
-    function mixHex(a, b, t) {
-        const x = hexRGB(a), y = hexRGB(b);
-        return rgbStr([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
-    }
     // Lambert shading with a warm key light and cool ambient
     function shade(color, n) {
         const c = hexRGB(color);
