@@ -6612,7 +6612,6 @@ function testCoopKeys() {
 function openCoopScreen(level) {
   coopLevel = level;   // -1: options only, no start
   document.getElementById('coopGo').classList.toggle('hidden', level < 0);
-  document.querySelector('#coopScreen .pre').textContent = level < 0 ? 'OPTIONS' : 'CO-OP';
   document.getElementById('menuScreen').classList.add('hidden');
   document.getElementById('coopScreen').classList.remove('hidden');
   coopKeyTest = testCoopKeys;
