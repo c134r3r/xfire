@@ -7,7 +7,8 @@ const DIR = path.resolve(process.argv[4] || path.join(__dirname, '../..'), 'dust
 const stub = new Proxy(function () { return stub; }, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : stub), apply: () => stub });
 const box = { window: stub, document: stub, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, Image: stub, devicePixelRatio: 1, console };
 vm.createContext(box);
-vm.runInContext(['00-core.js', '02-campaign.js'].map((f) => fs.readFileSync(path.join(DIR, f), 'utf8')).join('\n') + `
+const SCRIPTS = ['../shared/util.js', '00-core.js', '02-campaign.js'].map((f) => path.join(DIR, f)).filter((f) => fs.existsSync(f));
+vm.runInContext(SCRIPTS.map((f) => fs.readFileSync(f, 'utf8')).join('\n') + `
 this.play = (seed, first, TURNS) => {
   Math.random = mulberry(seed);
   Camp.newGame('survivors', 'normal');

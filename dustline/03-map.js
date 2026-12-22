@@ -370,9 +370,7 @@ const MapView = {
       const role = d.type === 'capital' ? 'hq' : d.type === 'field' ? 'derrick' : d.type === 'town' ? 'factory' : null;
       if (!role) return;
       const sc = d.type === 'capital' ? 0.62 : 0.48;
-      if (!r.owner) g.filter = 'grayscale(0.85) brightness(0.8)';
-      Sprites.draw(g, 'building', role, fac === 'series9' ? 'series9' : fac, 0, fr, d.x - (d.type === 'capital' ? 0 : 26), d.y - 6, sc);
-      g.filter = 'none';
+      Sprites.draw(g, 'building', role, fac === 'series9' ? 'series9' : fac, 0, fr, d.x - (d.type === 'capital' ? 0 : 26), d.y - 6, sc, r.owner ? null : 'neutral');
     });
     // labels: set in screen pixels, always light on a dark halo; ownership is the coloured bar
     const sp = (n) => { if (g.letterSpacing !== undefined) g.letterSpacing = n + 'px'; };

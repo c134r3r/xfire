@@ -47,7 +47,7 @@ void main(){
     const cv = document.createElement('canvas'), gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
     if (!gl) return null;
     let K, noise, maxPx = opts.maxPixels || 1.6e6;
-    try { K = Forge.kit(gl); K.prewarm('stage', K.QUAD_VS, FS(K)); noise = K.noise(); } catch (e) { return null; }
+    try { K = Forge.kit(gl); K.prewarm('stage', K.QUAD_VS, FS(K)); noise = K.noise(); } catch { return null; }
     const S = { canvas: cv, on: true, ready: false, onstop: null };
     const pics = new Map(); let A = null, B = null, t = 1, want = '', from = [.5, 0], lean = [0, 0], aim = [0, 0], push = 1, pushing = false, last = 0, time = 0, col = [1, .48, .18], colTo = col, level = 0;
     const SCALE = [1, .75, .55];
@@ -63,7 +63,7 @@ void main(){
     }
     S.load = load;
     S.show = async function (url, o) {
-      want = url; let tx; try { tx = await load(url); } catch (e) { return; }
+      want = url; let tx; try { tx = await load(url); } catch { return; }
       if (want !== url || (B && B.tx === tx)) return;            // moved on while it loaded
       if (B && t > .35) A = B;                                   // mid-burn: the picture that shows stays the old one
       B = { tx, f: [o.fx, o.fy] }; from = [o.x, o.y]; colTo = o.accent; t = A ? 0 : 1; if (!A) col = colTo;

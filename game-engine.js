@@ -1,6 +1,3 @@
-// Detect Mac (used for modifier-key handling)
-const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-
 // ============================================
 // XFIRE - Krossfire Skirmish RTS Game Engine
 // ============================================
@@ -18,6 +15,8 @@ try {
     console.error('[SoundManager] init failed, continuing without sound:', e);
     SoundManager.enabled = false;
 }
+// Wording of hints: no keys or mouse buttons where a finger is the main pointer (a laptop with a touch screen keeps them)
+const FINGER_ONLY = window.matchMedia('(pointer: coarse)').matches;
 // Cap the backing-store resolution on touch devices: phone DPRs of 3-4
 // quadruple the pixel load for no visible gain at RTS zoom levels.
 const dpr = window.matchMedia('(pointer: coarse)').matches
@@ -37,9 +36,10 @@ function resizeCanvas() {
     viewH = height;
 
     // Set canvas internal dimensions for high DPI
-    const c = canvas.getContext('2d'), scale = BattleFX.on ? BattleFX.layerScale(dpr) : dpr;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
+    // (with the GPU renderer it only takes the mouse and needs no pixels)
+    const c = canvas.getContext('2d'), scale = BattleFX.on ? 0 : dpr;
+    canvas.width = Math.max(1, width * scale);
+    canvas.height = Math.max(1, height * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);
 
     // Enable image smoothing
@@ -387,10 +387,6 @@ function screenToWorld(sx, sy) {
     return { x: worldX, y: worldY };
 }
 
-function tileToWorld(tx, ty) {
-    return { x: tx, y: ty };
-}
-
 // ============================================
 // RENDERING
 // ============================================
@@ -423,7 +419,7 @@ function updateFogCanvas() {
     const fresh = !fogCanvas || fogCanvas.width !== N;
     if (fresh) {
         fogCanvas = document.createElement('canvas');
-        fogCanvas.width = fogCanvas.height = N;
+        fogCanvas.width = fogCanvas.height = N; fogCanvas._v = 0; fogCanvas._soft = true;   // for shared/painter.js: changes, magnify smoothly
         fogGoal = new Float32Array(N * N); fogNow = new Float32Array(N * N);
         fogImage = fogCanvas.getContext('2d').createImageData(N, N);
     }
@@ -451,6 +447,7 @@ function drawFog(frameDt = 1 / 60) {
             d[i * 4 + 3] = fogNow[i];
         }
         fogCanvas.getContext('2d').putImageData(fogImage, 0, 0);
+        fogCanvas._v++;
     }
     const zoom = getZoom(), N = fogCanvas.width, FM = (N - getMapSize()) / 2;
     const o = worldToScreen(0, 0);
@@ -737,18 +734,6 @@ function addPing(x, y, color) {
 function tileRandom(tx, ty, seed = 0) {
     const n = Math.sin(tx * 12.9898 + ty * 78.233 + seed) * 43758.5453;
     return n - Math.floor(n);
-}
-
-// Bilinear-interpolated value noise: smooth tonal patches across the map
-function smoothNoise(x, y) {
-    const x0 = Math.floor(x), y0 = Math.floor(y);
-    const fx = x - x0, fy = y - y0;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const s = (a, b) => tileRandom(a, b, 42);
-    const top = s(x0, y0) + (s(x0 + 1, y0) - s(x0, y0)) * sx;
-    const bot = s(x0, y0 + 1) + (s(x0 + 1, y0 + 1) - s(x0, y0 + 1)) * sx;
-    return top + (bot - top) * sy;
 }
 
 // Buildings render smaller than their footprint so bases stay readable
@@ -1306,11 +1291,6 @@ function hasLineOfFire(x1, y1, x2, y2) {
         if (tile && tile.type === 'hill') return false;
     }
     return true;
-}
-
-// Legacy signature: -1 = clear, otherwise "blocked"
-function checkLineOfSight(x1, y1, x2, y2) {
-    return hasLineOfFire(x1, y1, x2, y2) ? -1 : 0.5;
 }
 
 // Pick the most sensible enemy within `radius` tiles: prefers targets
@@ -2229,8 +2209,9 @@ function dealDamage(victim, dmg, proj) {
             game._lastAlertSound = Date.now();
             SoundManager.play('alert');
             if (typeof VoiceManager !== 'undefined') VoiceManager.say(BUILDING_TYPES[victim.type] ? 'Our base is under attack' : 'Our units are under attack', 15000);
-            if (BUILDING_TYPES[victim.type]) setBanner('Our base is under attack! (Space: jump there)', 4, '#ff5533');
-            else setBanner('Our units are under attack! (Space: jump there)', 3, '#ff8855');
+            const jump = FINGER_ONLY ? '' : ' (Space: jump there)';
+            if (BUILDING_TYPES[victim.type]) setBanner('Our base is under attack!' + jump, 4, '#ff5533');
+            else setBanner('Our units are under attack!' + jump, 3, '#ff8855');
         }
     }
     if (victim.hp <= 0) registerKill(proj, victim);
@@ -2801,10 +2782,6 @@ function producersFor(playerId, role) {
         BUILDING_TYPES[b.type].produces.includes(role));
 }
 
-function totalQueued(playerId) {
-    return game.buildings.reduce((n, b) => n + (b.playerId === playerId ? b.productionQueue.length : 0), 0);
-}
-
 // Queue a unit at the best producer (selected one first, else shortest queue)
 function orderUnit(role) {
     const player = game.players[0];
@@ -3164,7 +3141,7 @@ function renderSelectionPanel() {
     const faction0 = game.players[0].faction;
 
     if (sel.length === 0) {
-        if (rebuild) infoEl.innerHTML = `<div class="sel-empty">Nothing selected<small>Drag a box to select units · Q = idle army · F1 = controls</small></div>`;
+        if (rebuild) infoEl.innerHTML = `<div class="sel-empty">Nothing selected<small>${FINGER_ONLY ? 'Tap a unit, or hold and drag a box' : 'Drag a box to select units · Q = idle army · F1 = controls'}</small></div>`;
         document.getElementById('commandBar')?.classList.add('dim');
         return;
     }
@@ -3205,7 +3182,7 @@ function renderSelectionPanel() {
                     extra += `<div class="sel-queue">` + e.productionQueue.map((q, qi) =>
                         `<span class="sel-qi${qi === 0 ? ' first' : ''}" data-q="${qi}" title="Click to cancel"><img src="${IsoSprites.icon('unit', q.type, faction)}"></span>`).join('') + `</div>`;
                 }
-                if (type.produces.length > 0) extra += `<div class="sel-hint">Right-click the map to set a rally point</div>`;
+                if (type.produces.length > 0) extra += `<div class="sel-hint">${FINGER_ONLY ? 'Tap' : 'Right-click'} the map to set a rally point</div>`;
             }
             infoEl.innerHTML =
                 `<div class="sel-single${own ? '' : ' hostile'}">` +
@@ -3269,8 +3246,6 @@ function renderSelectionPanel() {
         bar.style.background = hpColor(p);
     });
 }
-
-let _oilHistory = [];
 
 function updateUI() {
     if (game.tick % 3 !== 0) return;
@@ -3701,15 +3676,6 @@ function findBuildPosition(nearX, nearY, role) {
         }
     }
     return null;
-}
-
-function shadeColor(color, percent) {
-    const num = parseInt(color.replace('#', ''), 16);
-    const amt = Math.round(2.55 * percent);
-    const R = Math.max(0, Math.min(255, (num >> 16) + amt));
-    const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
-    const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
-    return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
 }
 
 // ============================================
@@ -4363,7 +4329,7 @@ window.requestMobileImmersion = function requestMobileImmersion() {
         try {
             const p = fs.call(el);
             if (p && p.then) p.then(afterFs, () => {}); else afterFs();
-        } catch (e) { /* unsupported */ }
+        } catch { /* unsupported */ }
     } else {
         afterFs();
     }
@@ -4570,33 +4536,31 @@ const EDGE_SCROLL_SPEED = 8;
 // Middle mouse drag state
 let middleMouseDrag = null; // { startX, startY, cameraStartX, cameraStartY }
 
+// Scrolling eases in and out over a few hundredths of a second
+const scroll = { x: 0, y: 0 };
 function updateCamera(frameDt = 1 / 60) {
-    const k = frameDt * 60;
-    const speed = 12 * k / getZoom();
+    const zoom = getZoom(), mx = game.mouse.x, my = game.mouse.y;
+    let x = 0, y = 0;
 
-    // Keyboard scrolling (arrow keys; A/S are unit commands)
-    if (keys['ArrowUp']) game.camera.y -= speed;
-    if (keys['ArrowDown']) game.camera.y += speed;
-    if (keys['ArrowLeft']) game.camera.x -= speed;
-    if (keys['ArrowRight']) game.camera.x += speed;
+    // Arrow keys (A/S are unit commands)
+    if (keys['ArrowUp']) y -= 12;
+    if (keys['ArrowDown']) y += 12;
+    if (keys['ArrowLeft']) x -= 12;
+    if (keys['ArrowRight']) x += 12;
 
-    // Edge scrolling (mouse near canvas edges)
-    if (canvas && game.status === 'PLAYING' && !game.paused) {
-        const mx = game.mouse.x;
-        const my = game.mouse.y;
-        const cw = viewW;
-        const ch = viewH;
-        const zoom = getZoom();
-        const edgeSpeed = EDGE_SCROLL_SPEED * k / zoom;
-
-        // Only edge scroll once the pointer has actually entered the canvas
-        if (game.mouse.inside && mx >= 0 && mx <= cw && my >= 0 && my <= ch) {
-            if (mx < EDGE_SCROLL_MARGIN) game.camera.x -= edgeSpeed;
-            if (mx > cw - EDGE_SCROLL_MARGIN) game.camera.x += edgeSpeed;
-            if (my < EDGE_SCROLL_MARGIN) game.camera.y -= edgeSpeed;
-            if (my > ch - EDGE_SCROLL_MARGIN) game.camera.y += edgeSpeed;
-        }
+    // Mouse near an edge, once it has actually entered the canvas
+    if (canvas && !game.paused && game.mouse.inside && mx >= 0 && mx <= viewW && my >= 0 && my <= viewH) {
+        if (mx < EDGE_SCROLL_MARGIN) x -= EDGE_SCROLL_SPEED;
+        if (mx > viewW - EDGE_SCROLL_MARGIN) x += EDGE_SCROLL_SPEED;
+        if (my < EDGE_SCROLL_MARGIN) y -= EDGE_SCROLL_SPEED;
+        if (my > viewH - EDGE_SCROLL_MARGIN) y += EDGE_SCROLL_SPEED;
     }
+    const k = 1 - Math.exp(-frameDt / 0.05);
+    scroll.x += (x - scroll.x) * k; scroll.y += (y - scroll.y) * k;
+    if (!x && Math.abs(scroll.x) < 0.05) scroll.x = 0;
+    if (!y && Math.abs(scroll.y) < 0.05) scroll.y = 0;
+    game.camera.x += scroll.x * frameDt * 60 / zoom;
+    game.camera.y += scroll.y * frameDt * 60 / zoom;
 }
 
 // ============================================
@@ -4698,7 +4662,7 @@ function startGame() {
             tutorial: gameSettings.tutorial ? 'on' : 'off',
             graphics: gameSettings.graphics
         }));
-    } catch (e) { /* private mode etc. */ }
+    } catch { /* private mode etc. */ }
 
     // Set actual map size based on selection
     const mapSizes = {
@@ -4741,8 +4705,6 @@ function startGame() {
 
 function togglePause() {
     if (game.status !== 'PLAYING' && game.status !== 'PAUSED') return;
-
-    const bgMusic = document.getElementById('backgroundMusic');
 
     if (game.status === 'PLAYING') {
         game.status = 'PAUSED';
@@ -4899,8 +4861,6 @@ function checkWinCondition() {
         game.status = 'WON';
         SoundManager.play('victory');
         if (typeof VoiceManager !== 'undefined') VoiceManager.say('Mission accomplished', 0);
-        const playerUnits = game.units.filter(u => u.playerId === 0).length;
-        const playerBuildings = game.buildings.filter(b => b.playerId === 0).length;
         showScreen('victoryScreen');
         const statsEl = document.getElementById('victoryStats');
         if (statsEl) statsEl.innerHTML = buildStatsHTML();
@@ -4926,7 +4886,7 @@ function restoreSavedSettings() {
     let saved = null;
     try {
         saved = JSON.parse(localStorage.getItem('xfire_settings'));
-    } catch (e) { return; }
+    } catch { return; }
     if (!saved) return;
     const apply = (id, value) => {
         const el = document.getElementById(id);
@@ -4993,7 +4953,7 @@ function setupMenuHandlers() {
         ['voiceVolume', v => typeof VoiceManager !== 'undefined' && VoiceManager.setVolume(v)]
     ];
     let savedMix = {};
-    try { savedMix = JSON.parse(localStorage.getItem('xfire_mixer')) || {}; } catch (e) { /* fresh */ }
+    try { savedMix = JSON.parse(localStorage.getItem('xfire_mixer')) || {}; } catch { /* fresh */ }
     for (const [id, apply] of mixer) {
         const el = document.getElementById(id);
         if (!el) continue;
@@ -5002,7 +4962,7 @@ function setupMenuHandlers() {
         el.addEventListener('input', () => {
             apply(el.value / 100);
             savedMix[id] = el.value;
-            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch { /* ignore */ }
         });
     }
 
@@ -5012,7 +4972,7 @@ function setupMenuHandlers() {
         musicToggle.checked = !savedMix.musicOff;
         musicToggle.addEventListener('change', () => {
             savedMix.musicOff = !musicToggle.checked;
-            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch { /* ignore */ }
             const slider = document.getElementById('musicVolume');
             if (typeof MusicEngine !== 'undefined') MusicEngine.setVolume(savedMix.musicOff ? 0 : (slider ? slider.value / 100 : 0.5));
         });
@@ -5165,7 +5125,8 @@ function gameLoop(timestamp) {
         return;
     }
 
-    const frameDt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.25);
+    if (game.status === 'PLAYING' && BattleFX.skip()) { requestAnimationFrame(gameLoop); return; }
+    let frameDt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.25);
     lastTime = timestamp;
 
     if (canvasDirty) { canvasDirty = false; const r = canvas.getBoundingClientRect(); if (r.width && (Math.abs(r.width - viewW) > 0.5 || Math.abs(r.height - viewH) > 0.5)) resizeCanvas(); }
@@ -5176,8 +5137,11 @@ function gameLoop(timestamp) {
         BattleFX.step();
         simClock.reset();
     } else if (game.status === 'PLAYING') {
+        let n = simClock.advance(frameDt * 1000);
+        frameDt = simClock.ms / 1000;   // without the wobble of the browser's clock
         updateCamera(frameDt);
-        for (let n = simClock.advance(frameDt * 1000); n > 0 && game.status === 'PLAYING'; n--) {
+        for (; n > 0 && game.status === 'PLAYING'; n--) {
+            if (n === 1 && simClock.alpha < 0.999) rememberPlaces();
             update(SIM_DT);
             updateGameTimer();
             checkWinCondition();
@@ -5186,8 +5150,28 @@ function gameLoop(timestamp) {
         clampCamera();
     } else simClock.reset();
 
-    render(frameDt);
+    if (game.status === 'PLAYING' && simClock.alpha < 0.999) {
+        const back = betweenSteps(simClock.alpha);
+        render(frameDt);
+        back();
+    } else render(frameDt);
     requestAnimationFrame(gameLoop);
+}
+
+// Displays faster than 60 Hz show the units between their last two steps
+function rememberPlaces() {
+    for (const list of [game.units, game.projectiles]) for (const o of list) { o.wasX = o.x; o.wasY = o.y; o.wasZ = o.z; }
+}
+function betweenSteps(k) {
+    const moved = [];
+    for (const list of [game.units, game.projectiles]) for (const o of list) {
+        const dx = o.x - o.wasX, dy = o.y - o.wasY;
+        if (!(Math.abs(dx) + Math.abs(dy) < 3) || (!dx && !dy)) continue;   // new, standing, or moved by something else
+        moved.push(o, o.x, o.y, o.z);
+        o.x = o.wasX + dx * k; o.y = o.wasY + dy * k;
+        if (o.z !== undefined && o.wasZ !== undefined) o.z = o.wasZ + (o.z - o.wasZ) * k;
+    }
+    return () => { for (let i = 0; i < moved.length; i += 4) { const o = moved[i]; o.x = moved[i + 1]; o.y = moved[i + 2]; o.z = moved[i + 3]; } };
 }
 
 // Loading screen animation and intro music preload
@@ -5264,7 +5248,7 @@ try {
         restoreSavedSettings();
         // startup succeeded: disarm the boot guard in xfire.html
         window.__xfireBooted = true;
-        try { sessionStorage.removeItem('xfire_boot_retry'); } catch (e) { /* private mode */ }
+        try { sessionStorage.removeItem('xfire_boot_retry'); } catch { /* private mode */ }
 
         // Show loading screen, then main menu
         showLoadingScreen().then(() => {

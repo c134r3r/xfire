@@ -10,7 +10,7 @@
 // ============================================================
 (function () {
 'use strict';
-const T = 16, VW = 480, VH = 270, MARGIN = 14;
+const VW = 480, VH = 270, MARGIN = 14;
 
 // ---------------- GLSL: height pictures ----------------
 // output: height, material, emission, shade (0 = nothing here)

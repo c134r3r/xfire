@@ -96,10 +96,11 @@ const touches = new Map();   // id -> { role, x0, y0, t0 }
 function touchRole(x, y) {
   const L = view.launch, pb = view.pauseBtn, P2 = view.pads;
   if (UI.touch && game.state === 'play' && Math.hypot(x - pb.x, y - pb.y) < pb.r * 1.5) return 'pause';
+  const naming = UI.touch && game.state === 'over' && game.entry;   // initials: the launch button confirms a letter
   if (P2) {
     const r = P2.launch;
-    if (game.state === 'play' && x >= r.x && x <= r.x + r.w && y >= r.y - 10) return 'launch';
-  } else if (game.state === 'play' && (plungerBall() || game.cannon.state === 'aim') && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) {
+    if ((game.state === 'play' || naming) && x >= r.x && x <= r.x + r.w && y >= r.y - 10) return 'launch';
+  } else if ((naming || (game.state === 'play' && (plungerBall() || game.cannon.state === 'aim'))) && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) {
     // the round button sits where the right thumb rests: it only takes the
     // touch while there is something to launch, otherwise that's a flip
     return 'launch';
@@ -176,10 +177,10 @@ document.getElementById('startBtn').addEventListener('click', beginGame);
 
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
-  on: (() => { try { return localStorage.getItem('warhead_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('warhead_music') !== '0'; } catch { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.34 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('warhead_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+  toggle() { this.on = !this.on; try { localStorage.setItem('warhead_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
@@ -221,6 +222,7 @@ function startDrawing() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (GLT.on && GLT.skip()) return;   // half pace on a fast display, see Forge.ladder
   const ms = lastT ? now - lastT : 1000 / 60;
   lastT = now;
   if (GLT.on) GLT.tune(ms);

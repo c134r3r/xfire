@@ -113,5 +113,26 @@ suite(async ({ ok, open, mode }) => {
   ok('second battle on a medium map starts fresh', a.size === 64 && a.units >= 6 && !a.barracks, a);
   await page.waitForTimeout(1200);
   ok('it runs', await page.evaluate((t) => game.tick > t && game.status === 'PLAYING', a.tick));
-  if (mode.gl) ok('GPU battlefield still on', await page.evaluate(() => BattleFX.on && BattleFX.ready));
+  ok('faster displays: units are drawn between two steps', await page.evaluate(() => {
+    const u = game.units[0], x = u.x;
+    rememberPlaces(); u.x += 0.1;
+    const back = betweenSteps(0.25), mid = u.x; back();
+    const end = u.x; u.x = x;
+    return Math.abs(mid - x - 0.025) < 1e-6 && Math.abs(end - x - 0.1) < 1e-6;
+  }));
+  if (mode.gl) {
+    // scrolling over the whole map: nothing may be left that goes to the GPU only then
+    const late = await page.evaluate(() => {
+      const gl = BattleFX.forge.gl, send = gl.texSubImage2D, cam = { ...game.camera }, sizes = [];
+      gl.texSubImage2D = function (...a) { const i = a[a.length - 1]; if (i && i.width > 100) sizes.push(i.width + 'x' + i.height); return send.apply(this, a); };
+      game.status = 'PAUSED';
+      for (const row of game.fogOfWar) row.fill(2);
+      const w = getMapSize() * TILE_WIDTH / 2, h = getMapSize() * TILE_HEIGHT;
+      for (let y = 0; y <= h; y += 420) for (let x = -w; x <= w; x += 700) { game.camera.x = x; game.camera.y = y; render(1 / 60); }
+      gl.texSubImage2D = send; Object.assign(game.camera, cam); game.status = 'PLAYING';
+      return sizes;
+    });
+    ok('scrolling loads nothing late', late.length === 0, late);
+    ok('GPU battlefield still on', await page.evaluate(() => BattleFX.on && BattleFX.ready));
+  }
 });

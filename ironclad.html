@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222g">
+<link rel="stylesheet" href="shared/ui.css?v=20261222n">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -509,7 +509,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222g"></script>
+<script src="shared/forge.js?v=20261222n"></script>
+<script src="shared/util.js?v=20261222n"></script>
 <script>
 'use strict';
 // ============================================================
@@ -588,11 +589,7 @@ window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 150));
 
 // ----- Math helpers -----
 const TAU = Math.PI * 2;
-function rand(a, b) { return a + Math.random() * (b - a); }
-function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-function lerp(a, b, t) { return a + (b - a) * t; }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function angleTo(a, b) { return Math.atan2(b.y - a.y, b.x - a.x); }
 function angDiff(a, b) {
@@ -619,7 +616,7 @@ const Snd = {
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
     try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); }
-    catch (e) { return null; }
+    catch { return null; }
     const ac = this.ac;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5;
@@ -979,11 +976,6 @@ function requestImmersive() {
 // ============================================================
 // SPRITES - everything drawn often is rendered once
 // ============================================================
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w); c.height = Math.ceil(h);
-  return c;
-}
 const SPR = new Map();
 // cached sprite: fn draws around the canvas center
 function sprite(key, w, h, fn) {
@@ -1010,16 +1002,6 @@ function tinted(src, key, color) {
   return c;
 }
 
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
-function shade(hex, pct) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = pct / 100;
-  const ch = (c) => Math.round(clamp(f >= 0 ? c + (255 - c) * f : c * (1 + f), 0, 255));
-  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
-}
 
 // soft additive light blob: white-hot core fading into the color
 function glowSprite(color) {
@@ -4313,7 +4295,7 @@ function step() {
   updateCamera();
 }
 
-let acc = 0, lastT = 0, hudT = 0;
+let lastT = 0, hudT = 0;
 // Slow device? Thin out small particles (sparks, embers, extra smoke)
 // before the frame rate suffers; big explosion layers stay.
 function adaptQuality(ms) {
@@ -4324,8 +4306,38 @@ function adaptQuality(ms) {
   if (q0 >= 0.6 && quality < 0.6 && RS > 1) fitCanvas();   // give up the sharp canvas before the effects
 }
 const clock = Forge.ticker(60, 4);   // whole steps per picture on 60, 120, 144 Hz: no judder
+
+// Displays faster than 60 Hz show whatever moves between its last two steps.
+// remember() runs before a step, between(k) before a picture and returns how to undo it.
+const TURNS = ['hull', 'turret', 'ang', 'tur'];
+function* movers() {
+  yield game.cam; yield game.player; yield* game.player.drones;
+  for (const list of [game.enemies, game.bullets, game.ebullets, game.pickups, game.planes, game.parts, game.shells]) yield* list;
+}
+function remember() {
+  for (const o of movers()) {
+    o.wasX = o.x; o.wasY = o.y; o.wasT = o.t;
+    for (const a of TURNS) if (o[a] !== undefined) (o.was || (o.was = {}))[a] = o[a];
+  }
+}
+function between(k) {
+  const undo = [], put = (o, f, v) => { undo.push(o, f, o[f]); o[f] = v; };
+  for (const o of movers()) {
+    if (o.wasX === undefined) continue;                       // new since the last step
+    if (o.T !== undefined) { if (o.wasT !== undefined) put(o, 't', lerp(o.wasT, o.t, k)); continue; }   // a shell: only its time runs
+    const dx = o.x - o.wasX, dy = o.y - o.wasY;
+    if ((dx || dy) && Math.abs(dx) + Math.abs(dy) < 120) { put(o, 'x', o.wasX + dx * k); put(o, 'y', o.wasY + dy * k); }
+    for (const a in o.was) {
+      const d = Math.atan2(Math.sin(o[a] - o.was[a]), Math.cos(o[a] - o.was[a]));
+      if (d && Math.abs(d) < 1) put(o, a, o.was[a] + d * k);
+    }
+  }
+  return () => { for (let i = undo.length - 3; i >= 0; i -= 3) undo[i][undo[i + 1]] = undo[i + 2]; };
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  if (fxOn() && game.state === 'playing' && FX.skip()) return;   // half pace on a fast display, see Forge.ladder
   if (!lastT) lastT = now;
   let dt = (now - lastT) / 1000;
   lastT = now;
@@ -4339,9 +4351,10 @@ function frame(now) {
   if (dt > 0.25) dt = 0.25;
   document.body.classList.toggle('ingame', game.state !== 'menu' && game.state !== 'over');
   if (game.state === 'playing' || game.state === 'dying') {
-    for (let n = clock.advance(dt * 1000); n > 0; n--) step();
-    const r0 = performance.now();
+    for (let n = clock.advance(dt * 1000); n > 0; n--) { if (n === 1 && clock.alpha < 0.999) remember(); step(); }
+    const r0 = performance.now(), undo = clock.alpha < 0.999 && game.state !== 'over' ? between(clock.alpha) : null;
     render();
+    if (undo) undo();
     adaptQuality(performance.now() - r0);
     if (++hudT % 3 === 0) updateHud();
   } else if (game.state === 'menu') {
@@ -4391,7 +4404,7 @@ function startGame() {
   updateCamera(true);
   $('menuScreen').classList.add('hidden');
   $('overScreen').classList.add('hidden');
-  $('pauseScreen').classList.add('hidden');
+  showPause(false);
   $('bossBar').style.display = 'none';
   puKey = '';
   $('powerupHud').innerHTML = '';
@@ -4406,10 +4419,10 @@ function gameOver() {
   game.state = 'over';
   Music.stop();
   let best = 0;
-  try { best = +(localStorage.getItem('ironclad_best') || 0); } catch (e) { /* private mode */ }
+  try { best = +(localStorage.getItem('ironclad_best') || 0); } catch { /* private mode */ }
   const isBest = game.score > best;
   best = Math.max(best, game.score);
-  try { localStorage.setItem('ironclad_best', best); } catch (e) { /* private mode */ }
+  try { localStorage.setItem('ironclad_best', best); } catch { /* private mode */ }
   const secs = Math.floor(game.time / 60);
   $('finalScore').textContent = game.score.toLocaleString('en-US');
   $('finalWave').textContent = game.wave;
@@ -4424,17 +4437,23 @@ function gameOver() {
   setTimeout(() => { if (game.state === 'over' && !game.fresh) { newGame(); game.state = 'over'; buildDesert(); } }, 600);
 }
 
+// the pause menu; the on-screen buttons behind it are out of reach meanwhile
+function showPause(on) {
+  $('pauseScreen').classList.toggle('hidden', !on);
+  $('hud').inert = on;
+}
+
 function togglePause(forcePause) {
   if (game.state === 'playing') {
     game.state = 'paused';
     Music.stop();
     fxShow();
-    $('pauseScreen').classList.remove('hidden');
+    showPause(true);
   } else if (game.state === 'paused' && !forcePause) {
     game.state = 'playing';
     lastT = 0;
     Music.start();
-    $('pauseScreen').classList.add('hidden');
+    showPause(false);
   }
 }
 
@@ -4443,10 +4462,10 @@ $('retryBtn').addEventListener('click', startGame);
 
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
-  on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.38 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+  toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
@@ -4456,7 +4475,7 @@ $('quitBtn').addEventListener('click', () => {
   Music.stop();
   newGame();
   buildDesert();
-  $('pauseScreen').classList.add('hidden');
+  showPause(false);
   $('bossBar').style.display = 'none';
   $('powerupHud').innerHTML = '';
   $('menuScreen').classList.remove('hidden');

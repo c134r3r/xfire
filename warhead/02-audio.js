@@ -10,7 +10,7 @@ const Snd = {
   roll: null, rollGain: null, rollFilter: null,
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
-    try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
     const ac = this.ac;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
@@ -175,7 +175,7 @@ const SFX = {
     Snd.hiss(0.05, { vol: 0.2, type: 'highpass', f: 3000, pan });
   },
   alarm() { for (let i = 0; i < 4; i++) { Snd.tone(660, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 }); Snd.tone(880, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 + 0.12 }); } },
-  lock(v, pan) { Snd.tone(1900, 0.04, { type: 'square', vol: 0.025, pan }); },
+  lockOn(v, pan) { Snd.tone(1900, 0.04, { type: 'square', vol: 0.025, pan }); },
   mg(v, pan) {
     Snd.hiss(0.05, { vol: 0.28, type: 'bandpass', f: 1300, q: 0.7, pan });
     Snd.tone(150, 0.06, { vol: 0.28, to: 55, pan });

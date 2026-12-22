@@ -6,22 +6,8 @@
 const TAU = Math.PI * 2;
 const TICK = 1 / 60;
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const lerp = (a, b, t) => a + (b - a) * t;
-const rand = (a, b) => a + Math.random() * (b - a);
-const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
-
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
 // seeded generator, so a saved campaign rebuilds the same map
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -173,8 +159,8 @@ const Sprites = {
     return c.mips[lvl];
   },
   // draw at (x, y) = ground point, scale s
-  draw(ctx, kind, role, fac, dir, frame, x, y, s) {
-    const c = this.cell(kind, role, fac, dir, frame);
+  draw(ctx, kind, role, fac, dir, frame, x, y, s, tint) {
+    const c = tint ? this.tinted(tint, kind, role, fac, dir, frame) : this.cell(kind, role, fac, dir, frame);
     if (!c) return false;
     // device pixels the sprite lands on per stored pixel
     const t = ctx.getTransform(), k = Math.hypot(t.a, t.b) * s * c.w / c.width;
@@ -182,6 +168,28 @@ const Sprites = {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(lvl ? this.mip(c, lvl) : c, x - c.ax * s, y - c.ay * s, c.w * s, c.h * s);
     return true;
+  },
+  // Recoloured copies of a cell, drawn once and cached: no ctx.filter, Safari
+  // has none. Per tint: how far to grey (0..1), then the brightness
+  TINTS: { dead: [0, 0.4], hit: [0, 2.4], neutral: [0.85, 0.8], grey: [1, 1] },
+  tinted(tint, kind, role, fac, dir, frame) {
+    const key = `${tint}|${kind}|${role}|${fac}|${dir}|${frame}`;
+    let c = this.lru(key);
+    if (c) return c;
+    const base = this.cell(kind, role, fac, dir, frame);
+    if (!base) return null;
+    c = mkCanvas(base.width, base.height);
+    const cc = c.getContext('2d');
+    cc.drawImage(base, 0, 0);
+    const img = cc.getImageData(0, 0, c.width, c.height), d = img.data, [grey, light] = this.TINTS[tint];
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      for (let k = i; k < i + 3; k++) d[k] = (d[k] + (lum - d[k]) * grey) * light;
+    }
+    cc.putImageData(img, 0, 0);
+    c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay; c.frames = base.frames;
+    this.put(key, c);
+    return c;
   },
   // burnt wreck: darkened silhouette of the unit
   wreck(role, fac, dir) {

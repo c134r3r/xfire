@@ -26,7 +26,6 @@ function removeBall(b) {
   const i = balls.indexOf(b);
   if (i >= 0) balls.splice(i, 1);
 }
-const ballsInPlay = () => balls.filter(b => b.mode !== 'held').length;
 
 // ---------- flippers ----------
 function updateFlippers(h) {
