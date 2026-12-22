@@ -724,18 +724,32 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   300 to 600 m, computed from the same formula the bullet flies by, at every zoom.
   The rifle is zeroed at 200 m. Lead what moves.
 - **Rifle:** 5 rounds, bolt action, sway, 4 seconds of held breath, zoom 6 / 10 / 16 / 24.
+- **Rocket launcher** (key 2): one round, 5.6 s to load, its own scope and marks. Two hits
+  for a tank, one for anything else.
+- **Machine gun** (key 3): bolted to the nest, iron sights, no scope. 5 s of fire and the
+  barrel is too hot; short bursts last longer. Full effect up to 130 m, next to none past 320 m.
+- **Vehicles:** motorbikes from wave 5, tanks from wave 7. A tank stops to fire at the ridge
+  (duck) and takes bullets only in the glowing vent and the fuel drums.
+- **Crates** come down by parachute from wave 2; shoot one open. Magazine +1, reload -12 %,
+  bolt -10 % (three times each), breath +20 % (twice), 12 semi-automatic rounds or a burning barrel.
+  All upgrades together are worth about one wave.
+- **Burning barrel:** hold `G` to see the way it will roll, let go to roll it. It goes off
+  when it runs into something (9 m), or later when it is shot.
 - **Mutants:** husks walk, runners weave, brutes wear armour (aim for the head),
   spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
   They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.
-- **Hits** are tested against exactly the shapes that are drawn: bodies, walls, holes in walls.
+- **Hits** are tested against the shapes that are drawn: bodies, machines, walls, holes in walls.
+- **Figures** are lumps melted into one skin while loading and bent by their bones on the
+  graphics card, in three grades of detail by size in the picture.
 
 Controls: mouse look, right click or `F` scope, left click or `Enter` fire, wheel or
-`Q`/`E` zoom, `Space` or `Shift` hold breath, `R` reload, hold `S` or `C` to duck,
+`Q`/`E` zoom, `1` `2` `3` weapon, `G` barrel, `Space` or `Shift` hold breath, `R` reload, hold `S` or `C` to duck,
 arrow keys aim, `P` pause, `M` mute. Touch: drag to aim, buttons for the rest.
 
 Files in load order: `00-core` helpers, `01-ballistics`, `02-city` (boxes, ground, ray
-casts, streets), `03-mutants` (body, behaviour, ragdoll), `04-game` (rules; runs without
-a picture), `05-audio`, `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
+casts, streets), `02b-bodies` (every body and machine as a list of parts), `03-mutants`
+(behaviour, ragdoll), `03b-vehicles`, `04-game` (rules), `04b-gear` (crates, barrels; up to
+here all runs without a picture), `05-audio`, `06a-mesh` (parts to triangles), `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
 `node tools/collection-tests/longshot-balance.js` plays the rules with three levels of skill.
 
 ## NEON REGENT (`neonregent.html`) — in development
@@ -815,7 +829,7 @@ screen.
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
 - `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, specials, display, art, 3D view)
-- `longshot.html` + `longshot/` — LONGSHOT sniper (ballistics, city, mutants, rules, 3D view, readouts)
+- `longshot.html` + `longshot/` — LONGSHOT sniper (ballistics, city, bodies, mutants, vehicles, rules, crates and barrels, meshes, 3D view, readouts)
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic

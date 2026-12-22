@@ -22,7 +22,7 @@ const UI = {
     if (on) { showFx(); this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); $('resumeBtn').focus({ preventScroll: true }); } else { this.open(null); this.lock(); clock.reset(); if (Snd.ac) Snd.ac.resume(); }
   },
   quit() { this.paused = false; if (Snd.ac) Snd.ac.resume(); Game.menu(); this.open('menuScreen'); $('startBtn').focus({ preventScroll: true }); },
-  release() { this.keys = {}; Game.holding = false; Game.setDuck(false); },
+  release() { this.keys = {}; Game.holding = false; Game.firing = false; Gear.plot(false); Game.setDuck(false); },
   over() {
     const G = Game; $('overTitle').innerHTML = 'Over<em>run</em>'; $('overNote').textContent = G.record ? 'New best score.' : 'Best score ' + fmt(G.best) + '.';
     const rows = [['Score', fmt(G.score)], ['Wave', G.wave], ['Kills', G.kills], ['Head shots', G.heads], ['Hits per shot', G.shots ? Math.round(G.hits / G.shots * 100) + ' %' : '-'], ['Longest kill', G.longest ? Math.round(G.longest) + ' m' : '-']];
@@ -38,10 +38,10 @@ const cv = $('game'); let rightAt = 0;
 addEventListener('mousemove', (e) => { if (!playing() || UI.touch) return; const k = View.perPixel() * UI.sens * (Game.aimed() ? 0.6 : 0.85); Game.turnBy(e.movementX * k, -e.movementY * k); });
 cv.addEventListener('mousedown', (e) => {
   if (!playing() || UI.touch) return; if (!document.pointerLockElement) UI.lock();
-  if (e.button === 0) Game.trigger(); if (e.button === 2) { rightAt = Game.want ? 0 : e.timeStamp; Game.setScope(!Game.want); }
+  if (e.button === 0) { if (Gear.plotting) Gear.release(); else Game.press(); } if (e.button === 2) { rightAt = Game.want ? 0 : e.timeStamp; Game.setScope(!Game.want); }
 });
 // a short right click switches the scope, a long one holds it
-addEventListener('mouseup', (e) => { if (e.button === 2 && rightAt && e.timeStamp - rightAt > 350) Game.setScope(false); if (e.button === 2) rightAt = 0; });
+addEventListener('mouseup', (e) => { if (e.button === 0) Game.firing = false; if (e.button === 2 && rightAt && e.timeStamp - rightAt > 350) Game.setScope(false); if (e.button === 2) rightAt = 0; });
 addEventListener('contextmenu', (e) => { if (playing()) e.preventDefault(); });
 addEventListener('wheel', (e) => { if (playing()) { if (Game.want) Game.setZoom(Game.zoom + (e.deltaY < 0 ? 1 : -1)); else if (e.deltaY < 0) Game.setScope(true); } }, { passive: true });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing()) UI.pause(true); });
@@ -54,9 +54,9 @@ addEventListener('keydown', (e) => {
   if ((k === 'KeyP' || k === 'Escape') && !e.repeat && Game.state === 'play') { UI.pause(!UI.paused); return; }
   if (!playing()) return;
   if (/^(Space|Arrow|Enter|Tab)/.test(k)) e.preventDefault(); UI.keys[k] = true; if (e.repeat) return;
-  if (HOLD.includes(k)) Game.holding = true; else if (DUCK.includes(k)) Game.setDuck(true); else if (k === 'KeyF') Game.setScope(!Game.want); else if (k === 'Enter') Game.trigger(); else if (k === 'KeyR') Game.startReload(); else if (k === 'KeyE') Game.setZoom(Game.zoom + 1); else if (k === 'KeyQ') Game.setZoom(Game.zoom - 1);
+  if (HOLD.includes(k)) Game.holding = true; else if (DUCK.includes(k)) Game.setDuck(true); else if (k === 'KeyF') Game.setScope(!Game.want); else if (k === 'Enter') Game.press(); else if (/^Digit[1-3]$/.test(k)) Game.setArm(+k[5] - 1); else if (k === 'KeyG') Gear.plot(true); else if (k === 'KeyR') Game.startReload(); else if (k === 'KeyE') Game.setZoom(Game.zoom + 1); else if (k === 'KeyQ') Game.setZoom(Game.zoom - 1);
 });
-addEventListener('keyup', (e) => { UI.keys[e.code] = false; if (HOLD.includes(e.code)) Game.holding = false; if (DUCK.includes(e.code)) Game.setDuck(false); });
+addEventListener('keyup', (e) => { UI.keys[e.code] = false; if (HOLD.includes(e.code)) Game.holding = false; if (e.code === 'Enter') Game.firing = false; if (e.code === 'KeyG' && playing()) Gear.release(); if (DUCK.includes(e.code)) Game.setDuck(false); });
 function arrows(dt) {
   const K = UI.keys, x = (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0), y = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0); UI.ramp = x || y ? Math.min(1, (UI.ramp || 0.12) + dt * 1.3) : 0;
   if (x || y) { const v = View.perPixel() * innerHeight * 0.75 * UI.ramp * dt; Game.turnBy(x * v, y * v); }
@@ -68,8 +68,8 @@ cv.addEventListener('touchstart', (e) => { e.preventDefault(); if (!playing() ||
 cv.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (finger && t.identifier === finger.id) { if (playing()) { const k = View.perPixel() * UI.sens * 1.15; Game.turnBy((t.clientX - finger.x) * k, -(t.clientY - finger.y) * k); } finger.x = t.clientX; finger.y = t.clientY; } }, { passive: false });
 for (const n of ['touchend', 'touchcancel']) cv.addEventListener(n, (e) => { for (const t of e.changedTouches) if (finger && t.identifier === finger.id) finger = null; });
 function pad(id, down, up) { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } b.classList.add('down'); if (playing()) down(); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('down'); if (up) up(); }); }
-pad('tFire', () => Game.trigger()); pad('tScope', () => Game.setScope(!Game.want)); pad('tDuck', () => Game.setDuck(true), () => Game.setDuck(false)); pad('tBreath', () => { Game.holding = true; }, () => { Game.holding = false; });
-pad('tZoom', () => Game.setZoom((Game.zoom + 1) % ZOOMS.length)); pad('tReload', () => Game.startReload()); pad('tPause', () => UI.pause(true));
+pad('tFire', () => Game.press(), () => { Game.firing = false; }); pad('tScope', () => Game.setScope(!Game.want)); pad('tDuck', () => Game.setDuck(true), () => Game.setDuck(false)); pad('tBreath', () => { Game.holding = true; }, () => { Game.holding = false; });
+pad('tZoom', () => { if (!Game.gunner) Game.setZoom((Game.zoom + 1) % Game.arm.zooms.length); }); pad('tArm', () => Game.setArm((ARMS.indexOf(Game.arm) + 1) % ARMS.length)); pad('tBarrel', () => Gear.plot(true), () => { if (playing()) Gear.release(); }); pad('tReload', () => Game.startReload()); pad('tPause', () => UI.pause(true));
 document.body.classList.toggle('touch', UI.touch);
 
 // ---------- menus ----------
@@ -97,4 +97,4 @@ label(); UI.open('menuScreen');
 City.build(); Hud.init(); Game.menu(); View.onstop = fail;
 if (View.init(cv)) requestAnimationFrame(frame); else fail();
 // for the checks in tools/collection-tests
-window.__longshot = { Game, Horde, City, Bal, View, UI, Hud, Snd, KINDS, RIFLE, ZOOMS, Mutant, add, sub, len, anglesOf, dirOf, TICK };
+window.__longshot = { Game, Horde, City, Bal, View, UI, Hud, Snd, Gear, KINDS, ARMS, RIFLE, ROCKET, MACHINE, ZOOMS, Mutant, makeMutant, BODY, RIGS, Mesh, rigHit, bodyLumps, frameAt, MG_DAMAGE, BalRocket, BalGun, add, sub, len, anglesOf, dirOf, TICK };

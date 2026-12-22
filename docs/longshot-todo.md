@@ -13,7 +13,7 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 | Zwei Ansichten, zwei Werkzeuge: draußen alles sehen, aber nicht schießen; im Zielfernrohr schießen, aber nur eine Straße sehen | Das ist die Spannung des Spiels. Kein Schuss ohne Zielfernrohr, keine Minikarte |
 | Das Zielfernrohr öffnet genau auf dem Punkt unter dem Zielpunkt (`Game.setScope`) | Sonst sucht man jedes Ziel zweimal: die Augen stehen 4 m auseinander |
 | Echtes Geschoss mit Flugzeit, Fall und Wind; die Marken im Fadenkreuz kommen aus derselben Formel (`Bal.hold`) | Eine Marke, die nicht stimmt, macht Können wertlos. Marken nie von Hand zeichnen |
-| Getroffen wird, was gezeichnet ist: Mutanten sind die `Lumps`, Mauern die `City.boxes` | Neue sichtbare Körper immer über `putLump` / `City.box`, nie nur im Shader |
+| Getroffen wird, was gezeichnet ist: Mutanten sind die Körper aus `BODY`, Fahrzeuge und Dinge die Kästen und Zylinder aus `RIGS` (`02b-bodies.js`), Mauern die `City.boxes` | Bild (`06a-mesh.js`) und Treffer lesen dieselbe Liste. Neue Körper nur dort eintragen, nie nur im Shader |
 | Der Entfernungsmesser zeigt nur die Entfernung, nicht den Haltepunkt für Wind und Vorhalt | Das ist die Fähigkeit, die man lernt |
 | Mutanten stehen erst herum und ziehen nacheinander los; ein Einschlag in der Nähe weckt sie | Gibt dem ersten Schuss eine Wahl: Einzelgänger zuerst |
 | Spucker verlassen ihr Dach nie und stehen immer voll sichtbar (`City.roofs`) | Sonst ist eine Welle nicht zu beenden (war ein Fehler, `longshot-balance` prüft es) |
@@ -30,7 +30,9 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
   sonst läuft das Spiel in Zeitlupe.
 - Nach jedem Punkt grün: `node tools/collection-tests/longshot.js` und
   `node tools/collection-tests/longshot-balance.js`. Sollwerte der Balance (Welle beim Ende, Median):
-  schwach 4 bis 8, mittel 7 bis 10, gut 12 bis 15 (bei 5 Läufen gemessen: 6, 8, 13).
+  schwach 4 bis 8, mittel 7 bis 10, gut 10 bis 13 (bei 9 Läufen gemessen: 5, 7, 11). Mit `rifle`, `bare`
+  und `max` spielt sie nur mit dem Gewehr, ohne Kisten oder mit allen Verbesserungen: der Unterschied
+  soll bei höchstens zwei Wellen bleiben (gemessen: höchstens eine).
 - Vor dem Commit `node tools/bump-version.mjs`. Texte im Spiel auf Englisch, Kommentare auf
   Englisch und knapp.
 
@@ -52,29 +54,26 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 - [ ] Nur beim allerersten Spiel (`store`), im Pausemenü "Show hints again".
 - Fertig, wenn ein Test die Folge mit echten Eingaben durchspielt und ein zweites Spiel keine Hinweise zeigt.
 
-## 3. Explosive Fässer
+## 3. Explosive Fässer in der Stadt
+
+Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). Offen sind feste in der Stadt.
 
 - [ ] Rote Fässer aus `City.box` (mit eigener Kennung) an 20 bis 25 sichtbaren Straßenstellen, höchstens
-  6 m neben der Mitte. Treffer ruft `Game.blast(p, 9)`, Fässer im Umkreis gehen 0,25 s später hoch.
+  6 m neben der Mitte. Treffer ruft `Game.explode(p, BARREL)`, Fässer im Umkreis gehen 0,25 s später hoch.
 - [ ] Zerstörte Fässer fehlen in Bild, Strahltest und Schatten; zur nächsten Welle stehen sie wieder.
 - [ ] Punkte: je Mutant der normale Wert, ab drei auf einmal "Chain" mit +50 %.
 - Fertig, wenn ein Test ein Fass zwischen drei Mutanten trifft und die Balance im Sollbereich bleibt.
 
 ## 4. Mutanten: Aussehen
 
-- [ ] Je Art eine klare Silhouette aus zusätzlichen Lumps: Husk mit Knochenstacheln am Rücken und
-  ungleichen Armen, Runner mit langen Unterarmen und fast auf allen vieren, Brute mit Helmrand über den
-  Augen (Kopf bleibt treffbar), Spucker mit Schlauch vom Sack zum Mund. Höchstens 30 Lumps je Mutant.
-- [ ] Gelenke wirken noch wie aufgereihte Kugeln: Übergänge an Schulter, Hüfte und Hals mit
-  Zwischenstücken schließen.
-- [ ] Zonen (`head`, `body`, `limb`, `plate`, `sac`) für jedes neue Stück richtig setzen.
-- Fertig, wenn man die vier Arten bei 400 m und Zoom 10 im Bild unterscheiden kann.
+- [x] Je Art eine klare Silhouette, geschlossene Haut statt aufgereihter Kugeln, Zonen für jedes Stück.
+- [ ] Bewegung von Hand prüfen, wenn das Spiel auf einer echten Grafikkarte läuft.
 
 ## 5. Scharfschütze und Gewehr
 
-- [ ] Figur: Hände, Kapuze, Rucksack und Stiefel ausarbeiten; geduckt kniet sie, statt nur
-  gestaucht zu werden. Der Kammergriff folgt `Game.bolt`, die Hand geht mit; Nachladen mit sichtbarem Magazin.
-- [ ] Gewehr: Schaft, Zweibein auf den Sandsäcken, Stoffband am Lauf. Höchstens 16 Kästen (Puffer `gun`).
+- [x] Figur mit Helm, Weste, Rucksack, Händen und Stiefeln; Gewehr, Raketenwerfer und MG als eigene Modelle.
+- [ ] Geduckt kniet sie, statt nur gestaucht zu werden. Der Kammergriff folgt `Game.bolt`, die Hand geht
+  mit; Nachladen mit sichtbarem Magazin.
 
 ## 6. Einschläge und Spuren
 
@@ -127,7 +126,6 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 - Aufträge statt oder neben Endloswellen (Ziel schützen, einzelnes Ziel in der Menge, begrenzte Munition).
 - Kugelkamera bei weiten Kopfschüssen: sieht gut aus, nimmt aber die Übersicht, während andere klettern.
-- Verbesserungen zwischen den Wellen (Magazin, Atem, zweites Gewehr).
 - Stellungswechsel auf dem Kamm: neue Sichtlinien, dann müssen `City.spots` und `City.roofs` je Stellung geprüft werden.
 
 ## Funde

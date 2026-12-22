@@ -26,7 +26,7 @@ const Bal = {
   fire(eye, yaw, pitch, wind) {
     const up = this.G * Math.cos(pitch) * this.ZERO / (2 * this.V * this.V);
     const d = dirOf(yaw, pitch + up);
-    return { o: eye.slice(), v: [d[0] * this.V, d[1] * this.V, d[2] * this.V], ax: wind * this.WIND_PUSH, t: 0, p: eye.slice(), q: eye.slice(), dir: d };
+    return { o: eye.slice(), v: [d[0] * this.V, d[1] * this.V, d[2] * this.V], ax: wind * this.WIND_PUSH, bal: this, t: 0, p: eye.slice(), q: eye.slice(), dir: d };
   },
   at(b, t) { return [b.o[0] + b.v[0] * t + b.ax * t * t / 2, b.o[1] + b.v[1] * t, b.o[2] + b.v[2] * t - this.G * t * t / 2]; },
   // where to aim to hit a point that moves with velocity vel: used by the tests, not by the game
@@ -41,3 +41,7 @@ const Bal = {
     return a;
   }
 };
+// The other weapons fly by the same formula with numbers of their own. The rocket's motor carries part of its
+// weight, so it falls less than its speed would suggest; the marks in its sight come from here too.
+const BalRocket = Object.assign(Object.create(Bal), { V: 170, G: 4.6, ZERO: 100, WIND_PUSH: 0.5, MAX_T: 5, marks: [200, 300, 400, 500, 600] });
+const BalGun = Object.assign(Object.create(Bal), { V: 480, ZERO: 90, MAX_T: 0.95, marks: [] });
