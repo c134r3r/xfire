@@ -1,0 +1,95 @@
+'use strict';
+// LONGSHOT: the mechanics the game stands on. The page's own loop is held after the
+// start and stepped by hand, so a slow software renderer does not change the result.
+// Without WebGL the menu has to say why there is no game.
+const { suite, until } = require('./lib');
+
+suite(async ({ ok, open, mode }) => {
+  const page = await open(null);
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => { if (window.__hold) window.__held = f; else f(t); }); });
+  if (!mode.gl) await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /^webgl/.test(k) ? null : get.call(this, k, ...a); }; });
+  await page.goto('file://' + require('./lib').ROOT + '/longshot.html' + mode.query.replace('flevel=0&fpx=0.3', 'flevel=2&fpx=0.06'));
+  await until(page, () => !!window.__longshot);
+  if (!(await page.evaluate(() => __longshot.View.on))) {
+    ok('without WebGL: says why, offers the way back', !mode.gl && (await page.evaluate(() => !document.getElementById('noGl').classList.contains('hidden') && document.getElementById('noGl').textContent.length > 20 && document.getElementById('startBtn').classList.contains('hidden') && !!document.querySelector('#menuScreen a[href="index.html"]'))));
+    return;
+  }
+  await until(page, () => __longshot.View.time > 0.1);
+  await page.evaluate(() => { __longshot.UI.lock = () => {}; });
+  await page.click('#startBtn');
+  await until(page, () => __longshot.Game.state === 'play' && __longshot.Game.t > 0);
+  await page.evaluate(() => {
+    window.__hold = true; const L = __longshot, G = L.Game;
+    window.T = {
+      run(n) { for (let i = 0; i < n; i++) G.tick(); },
+      // an empty range with a wave that never comes
+      clear() { L.Horde.clear(); G.bullets.length = 0; Object.assign(G, { rest: 1e9, hp: 100, wind: 0, windTo: 0, ammo: 5, bolt: 0, reload: 0, kick: 0, kickV: 0, slipYaw: 0, slipPitch: 0, breath: 1, winded: 0, state: 'play' }); },
+      put(kind, x, y) { const m = new L.Mutant(kind, { p: [0, 0], near: L.City.nodes[5] }, 1e9); m.yaw = m.look = Math.PI; m.p = [x, y, L.City.ground(x, y)]; m.home = [x, y]; m.goal = null; m.cool = 1e9; m.pose(); L.Horde.list.push(m); L.Horde.skin(); return m; },
+      scope() { G.setScope(true); this.run(60); },
+      still() { G.amp = 0; G.sway = [0, 0]; }
+    };
+  });
+
+  // the marks in the scope: aim so that the mark of the range lies on the chest
+  const marks = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, out = []; T.clear(); T.scope();
+    for (const R of [200, 300, 400, 500, 600]) {
+      T.clear(); const spot = L.City.spots.filter((s) => Math.abs(s.d - Math.sqrt(R * R - 8100)) < 12 && L.City.sees(G.eye(), L.add([...s.p, L.City.ground(...s.p)], [0, 0, 1.1])) && L.City.sees(G.eye(), L.add([...s.p, L.City.ground(...s.p)], [0, 0, 1.7])))[0]; if (!spot) { out.push([R, 'no place']); continue; }
+      const m = T.put('husk', spot.p[0], spot.p[1]), c = m.J[1], d = L.sub(c, G.eye()), a = L.anglesOf(d), r = L.len(d); T.still();
+      G.yaw = a[0]; G.pitch = a[1] + L.Bal.hold(r, a[1]); G.trigger(); T.run(110); out.push([Math.round(r), m.dead > 0]);
+    }
+    return out;
+  });
+  ok('range marks: the mark on the chest kills at every range', marks.every((m) => m[1] === true), marks);
+  const drop = await page.evaluate(() => { const L = __longshot, G = L.Game; T.clear(); const s = L.City.spots.filter((q) => q.d > 560 && q.d < 620)[0], m = T.put('husk', s.p[0], s.p[1]), a = L.anglesOf(L.sub(m.J[1], G.eye())); T.still(); G.yaw = a[0]; G.pitch = a[1]; G.trigger(); T.run(120); return { hp: m.hp, streak: G.streak }; });
+  ok('crosshair on the chest at 600 m: falls short', drop.hp === 100 && drop.streak === 0, drop);
+  const lead = await page.evaluate(() => { const L = __longshot, G = L.Game; T.clear(); G.wind = G.windTo = 0; const m = T.put('runner', 0, 300); m.J[1][2] += 0; const v = [5, 0, 0], a = L.Bal.solve(G.eye(), m.J[1], v, 8), b = L.Bal.fire(G.eye(), a[0], a[1], 8), t = L.len(L.sub(m.J[1], G.eye())) / L.Bal.V; let best = 9; for (let k = t - 0.1; k < t + 0.1; k += 0.001) best = Math.min(best, L.len(L.sub(L.Bal.at(b, k), L.add(m.J[1], v, k)))); return best; });
+  ok('lead and wind: the solved shot meets a moving target', lead < 0.2, lead);
+
+  const zones = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, shoot = (m, p) => { G.bullets.length = 0; G.bolt = G.reload = G.kick = G.kickV = 0; G.ammo = 5; T.still(); const a = L.Bal.solve(G.eye(), p, [0, 0, 0], 0); G.yaw = a[0]; G.pitch = a[1]; G.trigger(); T.run(100); };
+    const o = {}; T.clear(); G.setZoom(3); let m = T.put('brute', 0, 217); m.yaw = Math.PI; T.run(1); shoot(m, L.add(m.J[1], [0, -0.3, -0.1])); o.plate = m.hp; T.clear(); m = T.put('brute', 0, 217); shoot(m, m.J[2]); o.head = m.dead > 0;
+    T.clear(); m = T.put('husk', 3, 217); const n = T.put('husk', 10, 217); n.state = 'idle'; shoot(m, m.J[13]); o.lame = m.lame; o.woke = m.state; o.heard = n.wake < 1e8; return o;
+  });
+  ok('brute: armour holds, the head does not', zones.plate > 200 && zones.head, zones);
+  ok('a hit leg slows, shots wake the neighbours', zones.lame < 1 && zones.woke !== 'idle' && zones.heard, zones);
+
+  // both views on the same spot, and back again without drift
+  const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
+  ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));
+
+  // spit: ducking saves you, standing does not, and it can be shot down
+  const spit = await page.evaluate(() => { const L = __longshot, G = L.Game, r = L.City.roofs[0], go = (duck) => { T.clear(); const m = new L.Mutant('spitter', r, 1e9); L.Horde.list.push(m); m.spit(); G.setDuck(duck); T.run(240); G.setDuck(false); T.run(60); return G.hp; }; return { stand: go(false), duck: go(true), roofs: L.City.roofs.length }; });
+  ok('spit hurts, ducking saves', spit.stand < 100 && spit.duck === 100 && spit.roofs > 40, spit);
+
+  const breath = await page.evaluate(() => { const G = __longshot.Game, wide = (n) => { let m = 0; for (let i = 0; i < n; i++) { G.tick(); m = Math.max(m, Math.hypot(...G.sway)); } return m; }; T.clear(); T.scope(); T.run(120); const free = wide(200); G.holding = true; T.run(60); const held = wide(120); T.run(130); const spent = wide(60); G.holding = false; return { free, held, spent }; });
+  ok('held breath steadies, too long makes it worse', breath.held < breath.free * 0.3 && breath.spent > breath.free, breath);
+
+  // real keys and buttons
+  await page.evaluate(() => { T.clear(); __longshot.Game.setScope(false); T.run(90); window.__hold = false; const f = window.__held; if (f) requestAnimationFrame(f); });
+  await page.keyboard.press('f'); await until(page, () => __longshot.Game.aimed());
+  await page.keyboard.press('Enter'); await until(page, () => __longshot.Game.ammo === 4);
+  await page.keyboard.press('r'); await until(page, () => __longshot.Game.reload > 0);
+  await page.keyboard.down('s'); await until(page, () => __longshot.Game.ducking && !__longshot.Game.want); await page.keyboard.up('s');
+  ok('keys: scope, fire, reload, duck', true);
+  await page.mouse.move(600, 300); await page.mouse.down({ button: 'right' }); await until(page, () => __longshot.Game.want); await page.waitForTimeout(400); await page.mouse.up({ button: 'right' }); await until(page, () => !__longshot.Game.want);
+  ok('right button held: scope up, let go: down', true);
+  await page.keyboard.press('p'); const t0 = await page.evaluate(() => __longshot.Game.t); await page.waitForTimeout(400);
+  ok('pause stops the game', await page.evaluate((t) => __longshot.UI.paused && __longshot.Game.t === t && !document.getElementById('pauseScreen').classList.contains('hidden') && document.activeElement.id === 'resumeBtn' && document.getElementById('menuScreen').inert, t0));
+  await page.keyboard.press('Enter'); await until(page, (t) => !__longshot.UI.paused && __longshot.Game.t > t, t0); ok('Enter resumes', true);
+
+  await page.evaluate(() => { const G = __longshot.Game; G.score = 1234; G.hurtBy(500, 'husk'); });
+  await until(page, () => !document.getElementById('overScreen').classList.contains('hidden'));
+  ok('game over with figures and best score', await page.evaluate(() => document.querySelectorAll('#overStats .row').length === 6 && /1,234/.test(document.getElementById('overStats').textContent) && __longshot.Game.best === 1234));
+  await page.click('#againBtn'); await until(page, () => __longshot.Game.state === 'play' && __longshot.Game.t > 0);
+  ok('a new game starts fresh', await page.evaluate(() => __longshot.Game.score === 0 && __longshot.Game.hp === 100 && __longshot.Game.ammo === 5));
+  const err = await page.evaluate(() => { const V = __longshot.View; for (const l of [2, 1, 0]) { V.level = l; V.size(); V.shadow(); V.draw(0.016); } V.level = 2; V.size(); V.shadow(); return __longshot.View.gl.getError(); });
+  ok('no GL error', err === 0, err);
+  await page.close();
+
+  mode.query = mode.query.replace('flevel=0&fpx=0.3', 'flevel=2&fpx=0.06');
+  const phone = await open('longshot.html', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  await until(phone, () => !!window.__longshot && __longshot.View.time > 0.1); await phone.tap('#startBtn'); await until(phone, () => __longshot.Game.state === 'play');
+  await phone.tap('#tScope'); await until(phone, () => __longshot.Game.aimed()); await phone.tap('#tFire'); await until(phone, () => __longshot.Game.shots === 1);
+  ok('touch: scope and fire buttons', true);
+});

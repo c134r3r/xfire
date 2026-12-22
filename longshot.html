@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#100b09">
+<title>LONGSHOT - Sniper over the burnt city</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><circle cx='50' cy='50' r='30' fill='none' stroke='%23ff5a2a' stroke-width='7'/><path d='M50 8v30M50 62v30M8 50h30M62 50h30' stroke='%23ffe0c0' stroke-width='5'/></svg>">
+<!--
+  LONGSHOT - a sniper on a ridge over a burnt city full of mutants.
+  Plain scripts in longshot/, no build step; works from file:// too. Needs WebGL 2.
+-->
+<link rel="stylesheet" href="shared/ui.css?v=20261222p">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --accent: #ff5a2a; }
+html, body { height: 100%; background: var(--ink); color: var(--text); font-family: var(--ui); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.hidden { display: none !important; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#reticle { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+body.playing:not(.touch) #game { cursor: none; }
+.overlay { position: fixed; inset: 0; display: flex; justify-content: center; align-items: center; z-index: 100; padding: 16px; }
+#pauseScreen, #overScreen { background: rgba(12, 8, 6, 0.62); }
+#pauseScreen .panel, #overScreen .panel { width: 100%; max-width: 470px; max-height: 100%; overflow-y: auto; }
+#noGl { margin-top: 18px; color: var(--warn); max-width: 46ch; line-height: 1.5; }
+#best { margin-top: 16px; font: 600 20px var(--hd); color: var(--text); min-height: 1.2em; }
+.touch .kb, body:not(.touch) .tc { display: none; }
+.touch #hud .br { flex-direction: row; align-items: flex-end; } .touch #hud .br .meter { width: 84px; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#hud .row { display: flex; gap: 8px; align-items: flex-start; }
+#hud .card { display: flex; align-items: baseline; }
+#hud .br { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#hud .bl { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.meter { display: block; width: 150px; height: 5px; margin-top: 5px; background: rgba(255, 236, 214, 0.16); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; }
+#hud .card.col { display: block; }
+#ammo { display: flex; gap: 5px; align-items: center; height: 22px; }
+#ammo i { width: 7px; height: 20px; background: rgba(255, 236, 214, 0.18); clip-path: polygon(50% 0, 100% 28%, 100% 100%, 0 100%, 0 28%); }
+#ammo i.on { background: #ffc27a; }
+#ammoText { min-height: 0; font: 600 16px var(--hd); color: var(--warn); }
+#breathBar { background: #ffe0c0; }
+#windArrow { display: inline-block; width: 30px; height: 12px; background: #ffe0c0; clip-path: polygon(0 38%, 62% 38%, 62% 0, 100% 50%, 62% 100%, 62% 62%, 0 62%); }
+#banner { position: absolute; left: 0; right: 0; top: 13%; opacity: 0; transition: opacity 0.35s; }
+#banner small { display: block; }
+#banner.on { opacity: 1; }
+.scoped #banner { font-size: clamp(26px, 5vh, 44px); }
+.note { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font: 600 clamp(20px, 3vh, 28px) var(--hd); color: var(--text); text-shadow: 0 1px 8px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.3s; white-space: pre; }
+.scoped .note { top: 24%; }
+.note.on { opacity: 1; transition: none; } .note.hot { color: #ff8a55; } .note.bad { color: var(--bad); }
+#incoming { position: absolute; left: 50%; top: 80%; transform: translateX(-50%); width: 230px; text-align: center; font: 700 22px var(--hd); color: #d9ff6a; background: rgba(16, 11, 9, 0.85); padding: 5px 14px 10px; }
+#incoming .meter { width: 100%; } #incomingBar { background: #b6ff3a; }
+
+.pads { display: none; }
+.touch.playing .pads { display: block; }
+.pads button { position: fixed; z-index: 20; width: 64px; height: 64px; border: 0; border-radius: 50%; background: rgba(16, 11, 9, 0.62); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, 0.35); color: var(--text); font: 600 15px var(--hd); touch-action: none; }
+.pads button.down { background: rgba(255, 90, 42, 0.75); }
+#tFire { right: calc(18px + env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 88px; height: 88px; font-size: 20px; background: rgba(170, 52, 20, 0.72); }
+#tScope { right: calc(118px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); width: 70px; height: 70px; }
+#tZoom { right: calc(30px + env(safe-area-inset-right)); bottom: calc(176px + env(safe-area-inset-bottom)); }
+#tDuck { left: calc(18px + env(safe-area-inset-left)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 78px; height: 78px; }
+#tBreath { left: calc(108px + env(safe-area-inset-left)); bottom: calc(64px + env(safe-area-inset-bottom)); }
+#tReload { left: calc(24px + env(safe-area-inset-left)); bottom: calc(166px + env(safe-area-inset-bottom)); }
+#tPause { right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 46px; height: 46px; }
+@media (max-width: 620px) { #hud .row { flex-wrap: wrap; padding-right: 56px; } .meter { width: 104px; } }
+@media (max-height: 520px) { #best { margin-top: 8px; min-height: 0; } .note { top: 60%; } }
+@media (max-width: 860px), (orientation: portrait) { .ui .controls { line-height: 1.7; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="reticle"></canvas>
+
+<div id="hud" class="hud-ui hidden">
+  <div class="row">
+    <div class="card"><span class="lbl">Wave</span><span class="val" id="wave">1</span></div>
+    <div class="card"><span class="lbl">Mutants</span><span class="val" id="left">0</span></div>
+    <div class="card"><span class="lbl">Score</span><span class="val" id="score">0</span></div>
+    <div class="card" id="windBox" style="align-items:center"><span class="lbl">Wind</span><i id="windArrow"></i><span class="val" id="wind">0</span></div>
+  </div>
+  <div id="banner"></div>
+  <div class="note" id="note"></div>
+  <div id="incoming" class="hidden">Incoming: duck<span class="meter"><i id="incomingBar"></i></span></div>
+  <div class="bl"><div class="card col"><span class="lbl">Health</span> <span class="val" id="hp">100</span><span class="meter"><i id="hpBar"></i></span></div></div>
+  <div class="br">
+    <div class="card col hidden" id="breath"><span class="lbl">Breath</span><span class="meter"><i id="breathBar"></i></span></div>
+    <div class="card" style="align-items:center"><span id="ammoText"></span><span id="ammo"></span></div>
+  </div>
+</div>
+
+<div class="pads">
+  <button id="tFire" tabindex="-1">Fire</button><button id="tScope" tabindex="-1">Scope</button><button id="tZoom" tabindex="-1">Zoom</button>
+  <button id="tDuck" tabindex="-1">Duck</button><button id="tBreath" tabindex="-1">Steady</button><button id="tReload" tabindex="-1">Reload</button>
+  <button id="tPause" tabindex="-1" aria-label="Pause">II</button>
+</div>
+
+<div class="overlay ui lead" id="menuScreen">
+  <div class="panel">
+    <div class="title">Long<em>shot</em></div>
+    <p class="subtitle">One rifle on a ridge, a burnt city below, and mutants that know the way up. Find them with your eyes, kill them through the scope.</p>
+    <p id="noGl" class="hidden"></p>
+    <div class="actions">
+      <button class="btn" id="startBtn">Start game</button>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
+    </div>
+    <div class="controls kb">
+      <div><span class="key">Mouse</span> look &nbsp; <span class="key">Right</span><span class="key">F</span> scope &nbsp; <span class="key">Left</span> fire</div>
+      <div><span class="key">Wheel</span><span class="key">Q</span><span class="key">E</span> zoom &nbsp; <span class="key">Space</span> hold breath &nbsp; <span class="key">R</span> reload</div>
+      <div><span class="key">S</span> hold to duck &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+    </div>
+    <div class="controls tc">
+      <div>Drag to aim, <span class="key">Scope</span> to zoom in, <span class="key">Fire</span> to shoot</div>
+      <div>Hold <span class="key">Steady</span> for a calm sight, <span class="key">Duck</span> when something flies at you</div>
+    </div>
+    <p class="hint">The scope measures the distance. At 400 m, put the mark 4 on the target, not the crosshair.</p>
+    <div id="best"></div>
+  </div>
+</div>
+
+<div class="overlay ui hidden" id="pauseScreen">
+  <div class="panel plate">
+    <div class="title">Paused</div>
+    <div class="actions">
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="soundBtn">Sound: on</button>
+      <button class="btn secondary" id="sensBtn">Aiming: normal</button>
+      <button class="btn secondary" id="fxBtn">Effects: auto</button>
+      <button class="btn secondary" id="quitBtn">End game</button>
+    </div>
+    <div class="hint" id="fxNote"></div>
+  </div>
+</div>
+
+<div class="overlay ui hidden" id="overScreen">
+  <div class="panel plate">
+    <div class="title" id="overTitle">Overrun</div>
+    <p class="subtitle" id="overNote"></p>
+    <div class="stats" id="overStats"></div>
+    <div class="actions">
+      <button class="btn" id="againBtn">Play again</button>
+      <button class="btn secondary" id="overMenuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared/forge.js?v=20261222p"></script>
+<script src="longshot/00-core.js?v=20261222p"></script>
+<script src="longshot/01-ballistics.js?v=20261222p"></script>
+<script src="longshot/02-city.js?v=20261222p"></script>
+<script src="longshot/03-mutants.js?v=20261222p"></script>
+<script src="longshot/04-game.js?v=20261222p"></script>
+<script src="longshot/05-audio.js?v=20261222p"></script>
+<script src="longshot/06-gl.js?v=20261222p"></script>
+<script src="longshot/07-hud.js?v=20261222p"></script>
+<script src="longshot/08-main.js?v=20261222p"></script>
+</body>
+</html>

@@ -20,7 +20,7 @@ laptop/desktop play with mouse and keyboard.
 
 The start page: the chosen game fills the screen with a picture straight out of
 the game, with its title, a line about it and one Play button; the strip below
-holds all six (two rows of three on a phone held upright). Changing the game
+holds all seven (two rows on a phone held upright). Changing the game
 burns the new picture through the old one, starting at the tile you picked;
 fires in the pictures flicker, embers rise and the view leans with the pointer
 (`shared/stage.js`, one shader). Without WebGL, from `file://` or with reduced
@@ -34,7 +34,7 @@ and `<game>-s.webp` (480x270).
 
 ## Shared by the games (`shared/`)
 
-NEON REGENT stands on its own; the other five games and the launcher share:
+NEON REGENT stands on its own; the other six games and the launcher share:
 
 - **`shared/forge.js`** - one WebGL2 renderer. Lights that throw shadows, ground
   baked from a height field (sand, rock, gravel, craters, tracks, oil), GPU
@@ -57,7 +57,8 @@ NEON REGENT stands on its own; the other five games and the launcher share:
   **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
 
-Every game still runs without WebGL2: it then draws its plain canvas picture. The
+Every game but LONGSHOT (a 3D scene; it says so in its menu) still runs without
+WebGL2: it then draws its plain canvas picture. The
 renderer picks its quality by itself, remembers it, and switches off where even the
 lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
 behind the menu or the loading bar, so their first use does not cost a frame.
@@ -73,7 +74,7 @@ and GPU time, quality level and graphics card (`shared/perf.js`).
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
-XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL (keyboard use
+XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
@@ -708,6 +709,33 @@ scripts in `warhead/`, no build step, works from `file://`.
   `warhead/05-rules.js`. `window.__warhead` exposes the state for
   headless tests.
 
+## LONGSHOT (`longshot.html`) — in development
+
+A sniper on a ridge over a burnt city. Seen from behind the sniper the mutants are
+only glowing dots; the scope brings them close enough to shoot. Endless waves, best
+score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.md`.
+
+- **Two views, two tools:** outside the scope you see everything but cannot shoot, in
+  the scope you see one street. Both look at the same spot when you switch.
+- **Bullet:** a real projectile (520 m/s) that falls, takes time and drifts with the
+  wind (from wave 3). The scope measures the range; the marks 3 to 6 are the drop at
+  300 to 600 m, computed from the same formula the bullet flies by, at every zoom.
+  The rifle is zeroed at 200 m. Lead what moves.
+- **Rifle:** 5 rounds, bolt action, sway, 4 seconds of held breath, zoom 6 / 10 / 16 / 24.
+- **Mutants:** husks walk, runners weave, brutes wear armour (aim for the head),
+  spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
+  They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.
+- **Hits** are tested against exactly the shapes that are drawn: bodies, walls, holes in walls.
+
+Controls: mouse look, right click or `F` scope, left click or `Enter` fire, wheel or
+`Q`/`E` zoom, `Space` or `Shift` hold breath, `R` reload, hold `S` or `C` to duck,
+arrow keys aim, `P` pause, `M` mute. Touch: drag to aim, buttons for the rest.
+
+Files in load order: `00-core` helpers, `01-ballistics`, `02-city` (boxes, ground, ray
+casts, streets), `03-mutants` (body, behaviour, ragdoll), `04-game` (rules; runs without
+a picture), `05-audio`, `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
+`node tools/collection-tests/longshot-balance.js` plays the rules with three levels of skill.
+
 ## NEON REGENT (`neonregent.html`) — in development
 
 Top-down open-world game (working title) in the rainy neon city of HALOGEN, built on the look and tech of IRONCLAD.
@@ -785,6 +813,7 @@ screen.
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
 - `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, specials, display, art, 3D view)
+- `longshot.html` + `longshot/` — LONGSHOT sniper (ballistics, city, mutants, rules, 3D view, readouts)
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic
