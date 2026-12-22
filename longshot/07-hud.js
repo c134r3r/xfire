@@ -46,7 +46,7 @@ const Hints = {
 };
 
 const Hud = {
-  $: {}, ctx: null, texts: {}, marker: 0,
+  $: {}, ctx: null, texts: {}, marker: 0, pops: [],
   init() {
     for (const id of ['hud', 'reticle', 'wave', 'left', 'score', 'hp', 'hpBar', 'ammo', 'ammoText', 'breath', 'breathBar', 'windBox', 'windArrow', 'wind', 'banner', 'note', 'incoming', 'incomingBar', 'hint', 'arms', 'gunText', 'heat', 'heatBar', 'barrels', 'barrelN', 'ups']) this.$[id] = document.getElementById(id);
     this.ctx = this.$.reticle.getContext('2d'); this.size();
@@ -60,6 +60,11 @@ const Hud = {
   note(text, cls = '') { const n = this.$.note; n.textContent = text; n.className = 'note on ' + cls; void n.offsetWidth; clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 1500); },
   handle(name, a, b) {
     Hints.handle(name, a);
+    if (name === 'start') this.pops.length = 0;
+    // the points stand where the mutant fell: from the ridge that is the only way to see which dot is gone
+    if (name === 'kill') this.pops.push({ p: add(a.J[CHEST], [0, 0, 0.8]), text: '+' + fmt(b.pts), hot: /head|sac|rocket|fuel|vent/.test(b.zone), t: 0 });
+    if (name === 'swept') this.pops.push({ p: add(a, [0, 0, 1.5]), text: '+' + fmt(b.pts), hot: true, t: 0 });
+    if (name === 'chain' && a.at) this.pops.push({ p: add(a.at, [0, 0, 1.5]), text: '+' + fmt(a.pts), hot: true, t: 0 });
     if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.', 5: 'Motorbikes. Fast, but one good hit is enough.', 7: 'A tank. Rockets, or the glowing vent at its front.' }[a], air = Game.mood !== Game.moodOf(a - 1) && { dusk: 'The sun is back.', storm: 'Ash storm: strong wind, short sight. Look for their eyes.', night: 'Night. Look for their eyes.' }[Game.mood], tell = [air, fresh].filter(Boolean).join('<br>'); this.say('Wave ' + a, tell || `${Object.values(m).reduce((s, n) => s + n, 0)} mutants in the city`, tell ? 4200 : 2400); }
     if (name === 'clear') this.say('Clear', '+20 health');
     if (name === 'hit') this.marker = /plate|armor|metal/.test(a.zone) ? -1 : 1;
@@ -98,7 +103,16 @@ const Hud = {
     if (Gear.plotting) this.path(c); if (G.aimed()) this.reticle(c, X, Y); else if (G.gunner) this.irons(c, X, Y); else if (G.scope === 0 && G.duck < 0.5) {      // the point the scope will open on
       c.fillStyle = 'rgba(255,240,220,.9)'; c.beginPath(); c.arc(X, Y, 1.8, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,240,220,.5)'; c.lineWidth = 1.2; c.beginPath(); c.arc(X, Y, 13, 0, TAU); c.stroke();
     }
-    this.climbers(c, X, Y);
+    this.climbers(c, X, Y); this.points(c, dt);
+  },
+  points(c, dt) {
+    const P = this.pops; if (!P.length) return; c.font = '700 20px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,7,5,.8)';
+    const R = 0.47 * Math.min(innerWidth, innerHeight);
+    for (let i = P.length - 1; i >= 0; i--) {
+      const o = P[i]; o.t += dt; if (o.t > 1.1) { P.splice(i, 1); continue; } const q = View.project(o.p); if (!q || (Game.aimed() && Math.hypot(q[0] - innerWidth / 2, q[1] - innerHeight / 2) > R * 0.9)) continue;
+      const y = q[1] - 14 - o.t * 34; c.globalAlpha = Math.min(1, (1.1 - o.t) * 2.5); c.strokeText(o.text, q[0], y); c.fillStyle = o.hot ? '#ff8a55' : '#ffe9cf'; c.fillText(o.text, q[0], y);
+    }
+    c.globalAlpha = 1;
   },
   // behind the machine gun: four short lines that open with the heat, the sights are on the gun itself
   irons(c, X, Y) {

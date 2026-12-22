@@ -22,7 +22,7 @@ vec3 lit(vec3 alb, vec3 N, vec3 P, float ao, float sh){
 `;
 const VSB = `uniform mat4 uVP;`;
 // a row of the bone texture holds one figure: 3 texels per bone, then tint + seed, ground plane, state, glow
-const BONES = 20, ROW = 64, ROWS_MAX = 256;
+const BONES = 20, ROW = 64, ROWS_MAX = 256, ASH = 520;
 const VSF = VSB + `uniform highp sampler2D uB; uniform int uRow; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c; layout(location=3) in vec4 k;
 mat3x4 bone(int b,int r){ return mat3x4(texelFetch(uB,ivec2(b*3,r),0),texelFetch(uB,ivec2(b*3+1,r),0),texelFetch(uB,ivec2(b*3+2,r),0)); }
 mat3x4 pose(int r){ return k.z<.004?bone(int(k.x),r):bone(int(k.x),r)*(1.-k.z)+bone(int(k.y),r)*k.z; }
@@ -131,23 +131,29 @@ void main(){ int m=int(mat+.5); vec3 N=normalize(Nn), V=normalize(uEye-P); if(do
   c=mix(c,uSkyHi,smoothstep(0.,.36,z)); vec2 q=d.xy/(z+.09); float n=texture(uN,q*.05+uT*.0006).g*.6+texture(uN,q*.13-uT*.0011).g*.4;
   c=mix(c,mix(uCloudA,uCloudB,smoothstep(.38,.62,n)),smoothstep(.02,.16,z)*.72);
   float m=texture(uN,vec2(atan(d.x,d.y)*.42+.2,.31)).g*.085-.012; c=mix(c,uFogC*.74,smoothstep(m+.004,m-.004,d.z)*.55);
+  if(uShade<.5){ vec2 st=vec2(atan(d.x,d.y),d.z)*160.; float h=fract(sin(dot(floor(st),vec2(12.9898,78.233)))*43758.5453); c+=vec3(.16,.19,.26)*step(.988,h)*smoothstep(.45,.1,length(fract(st)-.5))*smoothstep(.07,.2,d.z)*(1.-smoothstep(.45,.6,n))*(1.-uShade*2.); }
   float s=max(dot(d,uSun),0.); c+=uGlare*pow(s,24.)*.6+uDisc*smoothstep(.9991,.9995,s); o=vec4(c,1.); }`],
       // kinds: 0 smoke, 1 flame, 2 spark, 3 dust, 4 drops, 5 glowing smoke, 6 fireball that turns to soot, 7 signal smoke
-      part: [H + VSB + `uniform vec3 uR,uU,uEye; uniform float uT,uWind; layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d; out vec2 v; out vec3 P; out vec4 col; flat out float kind; out float age; flat out float sd;
+      part: [H + VSB + `uniform vec3 uR,uU,uEye; uniform float uT,uWind,uAsh; layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d; out vec2 v; out vec3 P; out vec4 col; flat out float kind; out float age; flat out float sd;
 void main(){ float lf=abs(b.w), t=uT-a.w; if(b.w<0.) t=mod(t,lf); age=t/lf; kind=c.z; sd=c.w; col=d; v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   if(age<0.||age>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  int k=int(kind); float dr=k==0?.12:k==3?2.4:k==5?1.8:k==6?3.2:k==7?.45:0.; vec3 m=dr>0.?b.xyz*(1.-exp(-dr*t))/dr:b.xyz*t; if(k==2||k==4) m.z-=4.9*t*t;
+  int k=int(kind);
+  if(k==8){ if(uAsh<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+    vec3 box=vec3(28.,28.,14.), q=a.xyz+vec3(uWind*2.2,0.,-.7)*uT+vec3(sin(uT*1.3+sd*30.),cos(uT*.9+sd*50.),0.)*.5; P=uEye+mod(q-uEye,box)-box*.5; col.a*=uAsh*smoothstep(1.5,4.,length(P-uEye))*smoothstep(14.,9.,length(P-uEye));
+    float g=sd*6.28+uT*(2.+sd*3.); vec3 r8=uR*cos(g)+uU*sin(g), u8=(uU*cos(g)-uR*sin(g))*(.35+.3*sd); P+=(r8*v.x+u8*v.y)*c.x; gl_Position=uVP*vec4(P,1.); return; } float dr=k==0?.12:k==3?2.4:k==5?1.8:k==6?3.2:k==7?.45:0.; vec3 m=dr>0.?b.xyz*(1.-exp(-dr*t))/dr:b.xyz*t; if(k==2||k==4) m.z-=4.9*t*t;
   if(k==6) m.z+=t*t*1.1; if(k==0||k==3||k==5||k==7) m.x+=uWind*t*(k==0?.32:.22)+(k==0?sin(sd*40.+t*.3)*t*.12:0.);
   P=a.xyz+m; float s=mix(c.x,c.y,k==0?age:sqrt(age)); vec3 r=uR,u=uU;
+  float far=length(uEye-P); s=min(s,far*(k==2||k==4?.0035:.24));
   if(k==2){ vec3 w=normalize(b.xyz-vec3(0.,0.,9.8*t)); vec3 e=normalize(uEye-P); u=w*7.; r=normalize(cross(w,e)); } else { float g=sd*6.28+t*(sd-.5)*(k==0?.25:.9); if(k==1) g=(sd-.5)*.7; r=uR*cos(g)+uU*sin(g); u=uU*cos(g)-uR*sin(g); }
   P+=(r*v.x+u*v.y*(k==1?1.5:1.))*s; gl_Position=uVP*vec4(P,1.); }`,
         H + G + `in vec2 v; in vec3 P; in vec4 col; flat in float kind,sd; in float age; out vec4 o;
 void main(){ int k=int(kind); float r=length(v); if(r>1.) discard; vec2 u=v*.21+sd*vec2(3.7,9.1);
+  if(k==8){ float f=smoothstep(1.,.4,r)*col.a; o=vec4(fogged(col.rgb*(.3+.7*uShade),P)*f,f); return; }
   if(k==1){ float n=texture(uN,vec2(u.x*1.6,u.y-uT*.55)).g; float f=smoothstep(.0,.5,(1.-r)*1.35-n*.75-age*.42+.12); vec3 c=mix(vec3(2.6,.42,.05),vec3(4.2,2.,.6),f*(1.-age)); o=vec4(c*f*col.a*smoothstep(0.,.12,age),f*.2*col.a); return; }
   if(k==2){ o=vec4(col.rgb*4.*(1.-r)*(1.-age),0.); return; }
-  if(k==4){ float f=smoothstep(1.,.6,r+texture(uN,u).g*.5-.2)*(1.-age*age)*col.a; o=vec4(fogged(col.rgb,P)*f,f); return; }
-  if(k==6){ float n=texture(uN,u*1.3+uT*.01).g*.6+texture(uN,u*3.1-uT*.02).g*.4, d=(1.-r)*1.3+(n-.5)*1.9, f=smoothstep(.1,.5,d)*(1.-smoothstep(.55,1.,age)); float h=clamp((1.-age*1.7)*1.15+(d-.8)*.35-(1.-n)*.5,0.,1.); vec3 c=mix(vec3(.035,.026,.022),vec3(1.5,.23,.025),smoothstep(.0,.3,h)); c=mix(c,vec3(3.6,1.25,.2),smoothstep(.25,.62,h)); c=mix(c,vec3(6.,3.8,1.5),smoothstep(.62,.95,h)); o=vec4(fogged(c,P)*f*col.a,f*col.a); return; }
-  float n=texture(uN,u+uT*.003).g*.65+texture(uN,u*2.3-uT*.006).g*.35, f=smoothstep(.15,.75,(1.-r)*1.25+(n-.5)*1.5)*col.a; f*=k==0?smoothstep(0.,.08,age)*pow(1.-age,.8):(1.-age)*(1.-age*.4);
+  if(k==4){ float f=smoothstep(1.,.6,r+texture(uN,u).g*.5-.2)*(1.-age*age)*col.a; o=vec4(fogged(col.rgb*(.3+.7*uShade),P)*f,f); return; }
+  if(k==6){ float n=texture(uN,u*1.3+uT*.01).g*.6+texture(uN,u*3.1-uT*.02).g*.4, d=(1.-r)*1.3+(n-.5)*1.9, f=smoothstep(.1,.5,d)*(1.-smoothstep(.55,1.,age))*smoothstep(1.,.7,r); float h=clamp((1.-age*1.7)*1.15+(d-.8)*.35-(1.-n)*.5,0.,1.); vec3 c=mix(vec3(.035,.026,.022),vec3(1.5,.23,.025),smoothstep(.0,.3,h)); c=mix(c,vec3(3.6,1.25,.2),smoothstep(.25,.62,h)); c=mix(c,vec3(6.,3.8,1.5),smoothstep(.62,.95,h)); o=vec4(fogged(c,P)*f*col.a,f*col.a); return; }
+  float n=texture(uN,u+uT*.003).g*.65+texture(uN,u*2.3-uT*.006).g*.35, f=smoothstep(.15,.75,(1.-r)*1.25+(n-.5)*1.5)*col.a*smoothstep(1.,.7,r); f*=k==0?smoothstep(0.,.08,age)*pow(1.-age,.8):(1.-age)*(1.-age*.4);
   vec3 N=normalize(vec3(v.x,-.4,v.y)); vec3 c=col.rgb*(uAmbHi*vec3(1.28,1.24,1.1)+uSunC*.34*clamp(-v.x*.6+v.y*.35+(n-.4)*1.2,0.,1.)); if(k==0) c+=vec3(1.5,.4,.08)*exp(-age*22.); if(k==5) c=col.rgb*1.7; if(k==7){ f*=smoothstep(0.,.06,age); c=col.rgb*(.45+.8*clamp(v.y*.4-v.x*.5+(n-.4)*1.8+.3,0.,1.))*(.35+.65*uShade); }
   o=vec4(fogged(c,P)*f,f); }`],
       // flat on the surface: kind 0 a bullet hole with its chipped rim, 1 blood, 2 what a spitter leaves, 3 a scuff in the earth
@@ -155,7 +161,8 @@ void main(){ int k=int(kind); float r=length(v); if(r>1.) discard; vec2 u=v*.21+
 void main(){ v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 n=b.xyz, t=normalize(cross(n,abs(n.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))), s=cross(n,t); P=a.xyz+(t*v.x+s*v.y)*a.w; kind=b.w; sd=fract(dot(a.xyz,vec3(.37,.73,.19))); gl_Position=uVP*vec4(P,1.); }`,
         H + G + `in vec2 v; in vec3 P; flat in float kind, sd; out vec4 o;
 void main(){ float r=length(v), n=texture(uN,v*.23+sd*vec2(5.1,8.7)).g; vec3 c; float f;
-  if(kind>2.5){ float q=r+(n-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
+  if(kind>3.5){ float q=r+(n-.5)*1.1; f=smoothstep(1.,.15,q)*.85; c=mix(vec3(.006,.005,.004),vec3(.05,.035,.025),smoothstep(.2,.8,q)); }
+  else if(kind>2.5){ float q=r+(n-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
   else if(kind<.5){ float q=r+(n-.5)*.7; f=smoothstep(1.,.75,q); c=mix(vec3(.012,.009,.008),vec3(.36,.29,.23),smoothstep(.34,.55,q)); f*=mix(1.,.75,smoothstep(.34,.55,q)); }
   else { float q=r+(n-.5)*1.7; f=smoothstep(.85,.6,q)*.92; c=kind<1.5?vec3(.085,.004,.002):vec3(.09,.15,.012); }
   if(f<.01) discard; o=vec4(fogged(c*uShade,P)*f,f); }`],
@@ -205,7 +212,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     this.shots = set(200);
     this.figures();
     // particles: loops (fires, columns of smoke) stand in the first part, bursts go round in the rest
-    this.MAXP = 2200; const pd = this.loops(); this.ring = this.loopN; this.pv = vao(); this.pb = this.buf(new Float32Array(this.MAXP * 16), gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd); this.attr(this.pb, [[0, 4, 0], [1, 4, 4], [2, 4, 8], [3, 4, 12]], 16, true); this.pend = [];
+    this.MAXP = 2200 + ASH; const pd = this.loops(); this.ring = this.loopN; this.pv = vao(); this.pb = this.buf(new Float32Array(this.MAXP * 16), gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd); this.attr(this.pb, [[0, 4, 0], [1, 4, 4], [2, 4, 8], [3, 4, 12]], 16, true); this.pend = [];
     this.dv = vao(); this.dd = new Float32Array(96 * 8); this.db = this.buf(this.dd, gl.DYNAMIC_DRAW); this.attr(this.db, [[0, 4, 0], [1, 4, 4]], 8, true); this.dn = 0; this.di = 0;
     this.gv = vao(); this.gd = new Float32Array(200 * 8); this.gb = this.buf(this.gd, gl.DYNAMIC_DRAW); this.attr(this.gb, [[0, 4, 0], [1, 4, 4]], 8);
     gl.bindVertexArray(null);
@@ -216,6 +223,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const col = City.smokes.slice().sort((a, b) => b.p[1] - a.p[1]);
     for (const s of col) for (let i = 0; i < 26; i++) { const life = 34, g = rr(0.10, 0.17); out.push(s.p[0] + rr(-1, 1), s.p[1] + rr(-1, 1), s.p[2], -life * i / 26 - 100, rr(-0.2, 0.2), rr(-0.2, 0.2), s.h / life * rr(1.1, 1.6), -life, s.r * 1.3, s.r * rr(5, 8), 0, R(), g * 0.7, g * 0.6, g * 0.58, 0.6); }
     for (const f of City.fires) for (let i = 0; i < 12; i++) { const life = rr(0.7, 1.4); out.push(f.p[0] + rr(-1, 1) * f.r, f.p[1] + rr(-1, 1) * f.r * 0.7, f.p[2] + 0.3, -rr(0, 9) - 100, rr(-0.3, 0.3), 0, rr(1.6, 3.6), -life, f.r * 0.75, f.r * 0.25, 1, R(), 1, 0.5, 0.2, 0.9); }
+    for (let i = 0; i < ASH; i++) out.push(rr(0, 28), rr(0, 28), rr(0, 14), -100, 0, 0, 0, -1, rr(0.022, 0.055), 0, 8, R(), 0.1, 0.082, 0.07, rr(0.6, 0.95));
     this.loopN = out.length / 16; return new Float32Array(out);
   },
   // ---------- figures: skins, rigs and the texture with their bones ----------
@@ -337,9 +345,10 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     if (name === 'start') { this.flash = 0; this.pend.length = 0; this.dn = this.di = 0; }
     if (name === 'shot' && a === MACHINE) { this.flash = 0.55; if (this.ejector) this.spawn(this.ejector, [rand(1.4, 2.4), rand(-0.6, 0), rand(0.8, 1.8)], 0.8, 0.012, 0.012, 4, [0.6, 0.38, 0.12], 1); }
     if (name === 'shot' && a !== MACHINE) { this.flash = 1; this.lens = [rand(-0.05, 0.05), -0.22]; if (a === ROCKET) { this.shake = 0.6; const d = dirOf(...Game.aim()); this.burst(18, add(Game.eye(), d, -0.8), [-d[0], -d[1], 0.05], 0.3, 7, 1.6, 0.25, 1.4, 3, [0.5, 0.45, 0.4], 0.5); } }
-    if (name === 'impact' && b === MACHINE) { const n = a.n; this.burst(3, a.p, n, 0.5, 4, 1.1, 0.12, 0.8, 3, dust, 0.5); this.burst(3, a.p, n, 0.6, 8, 0.6, 0.035, 0.03, a.ground ? 4 : 2, a.ground ? [0.12, 0.09, 0.07] : [1, 0.6, 0.25], 1); if (Math.random() < 0.3) this.decal(a.p, n, 0.09, a.mat === 'earth' ? 3 : 0); return; }
+    if (name === 'impact' && b === MACHINE) { const n = a.n; this.burst(2, a.p, n, 0.5, 4, 0.8, 0.1, 0.55, 3, dust, 0.32); this.burst(3, a.p, n, 0.6, 8, 0.6, 0.035, 0.03, a.ground ? 4 : 2, a.ground ? [0.12, 0.09, 0.07] : [1, 0.6, 0.25], 1); if (Math.random() < 0.3) this.decal(a.p, n, 0.09, a.mat === 'earth' ? 3 : 0); return; }
     if (name === 'boom' || name === 'shell') {
-      const near = name === 'shell', p = near ? [0, 1.8, City.eye[2] - 0.9] : a, r = near ? 4 : b, up = [0, 0, 0.7], d = len(sub(p, Game.eye())); this.boomL = { p, r: r * 1.6, t: 0.45 }; this.shake = Math.max(this.shake, near ? 1 : clamp(1.1 - d / 160, 0, 0.9));
+      const near = name === 'shell', p = near ? [0, 1.8, City.eye[2] - 0.9] : a, r = near ? 4 : b, up = [0, 0, 0.7], d = len(sub(p, Game.eye()));
+      const gz = City.ground(p[0], p[1]); if (p[2] - gz < 2.5) { const s = City.slope(p[0], p[1]); this.decal([p[0], p[1], gz], norm([-s[0], -s[1], 1]), r * 0.55, 4); } this.boomL = { p, r: r * 1.6, t: 0.45 }; this.shake = Math.max(this.shake, near ? 1 : clamp(1.1 - d / 160, 0, 0.9));
       this.burst(18, p, up, 0.9, r * 2.6, 1.15, r * 0.14, r * 0.42, 6, [1, 1, 1], 1); this.burst(8, p, [0, 0, 0.2], 0.4, r * 1.2, 0.8, r * 0.2, r * 0.5, 6, [1, 1, 1], 1); this.burst(14, p, [0, 0, 0.9], 0.8, r * 1.0, 3.6, r * 0.16, r * 0.62, 3, [0.07, 0.058, 0.05], 0.75); this.burst(10, p, [0, 0, 0.12], 1, r * 2.2, 1.6, r * 0.08, r * 0.4, 3, dust, 0.5); this.burst(34, p, [0, 0, 0.7], 1, r * 3.2, 1.1, 0.06, 0.04, 2, [1, 0.6, 0.22], 1); this.burst(16, p, [0, 0, 1], 0.8, r * 2, 1.6, 0.14, 0.1, 4, [0.07, 0.055, 0.045], 1);
     }
     if (name === 'cannon') { const p = a.muzzle(), d = frameDir(a.R, 2, 0, 1, 0); this.burst(12, p, d, 0.25, 12, 0.3, 0.3, 0.9, 5, [3, 1.2, 0.35], 0.9); this.burst(14, p, d, 0.5, 6, 2, 0.4, 2, 3, dust, 0.55); }
@@ -359,7 +368,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     if (name === 'hit') { if (Game.gunner && Math.random() < 0.4) return; const p = a.p, red = a.m.kind === 'spitter' ? [0.2, 0.3, 0.04] : [0.16, 0.012, 0.008], k = a.zone === 'head' ? 1.6 : 1; if (/plate|armor|metal|vent|fuel/.test(a.zone)) this.burst(16, p, [-b[0], -b[1], 0.3], 0.8, 16, 0.4, 0.03, 0.02, 2, [1, 0.7, 0.3], 1); else { this.burst(10 * k, p, b, 0.35, 5, 0.8, 0.12, 0.7 * k, 3, red, 0.75); this.burst(14 * k, p, [b[0], b[1], 0.4], 0.45, 7, 1.1, 0.055, 0.04, 4, red, 1); } }
     if (name === 'blast' || name === 'shotdown') { const g = [0.45, 0.7, 0.12], r = name === 'blast' ? b : 2.5; this.burst(16, a, [0, 0, 0.5], 1, r * 1.6, 1.4, 0.6, r * 0.45, 5, g, 0.55); this.burst(24, a, [0, 0, 0.8], 1, r * 2, 1.2, 0.07, 0.05, 2, [0.6, 1, 0.2], 1); this.burst(8, a, [0, 0, 0.7], 0.7, 4, 3, 0.8, r * 0.6, 3, [0.24, 0.23, 0.14], 0.5); }
     if (name === 'barrel') { this.burst(14, a, [0, 0, 0.6], 1, 9, 0.8, 1.4, 4.5, 1, [1, 0.5, 0.2], 0.9); this.burst(30, a, [0, 0, 0.7], 1, 22, 1.1, 0.08, 0.05, 2, [1, 0.6, 0.2], 1); this.burst(12, a, [0, 0, 0.9], 0.7, 7, 3.5, 1, 6, 3, [0.09, 0.075, 0.07], 0.75); }
-    if (name === 'splash') { const p = [0, 1.6, City.eye[2] - 0.9]; this.shake = 1; this.burst(22, p, [0, -0.2, 0.7], 1, 6, 1, 0.3, 1.4, 5, [0.45, 0.7, 0.12], 0.6); this.burst(30, p, [0, 0, 0.8], 1, 8, 1, 0.05, 0.04, 2, [0.6, 1, 0.2], 1); }
+    if (name === 'splash') { const p = [0, 1.6, City.eye[2] - 0.9]; this.shake = 1; this.burst(12, p, [0, -0.2, 0.7], 1, 6, 0.8, 0.2, 0.8, 5, [0.22, 0.36, 0.06], 0.3); this.burst(30, p, [0, 0, 0.8], 1, 8, 1, 0.05, 0.04, 2, [0.6, 1, 0.2], 1); }
     if (name === 'hurt') this.shake = 1;
   },
   // new particles go round in a ring: one upload, two when the ring closes
@@ -380,7 +389,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
         for (let i = this.rate(5, dt); i > 0; i--) this.spawn(frameAt(m.R, 0, pick([-0.8, 0.8]), -3.05, 1.45), [rand(-0.2, 0.2), 0, rand(1, 1.8)], rand(1.2, 2), 0.16, 0.9, 3, [0.08, 0.07, 0.065], 0.5); if (m.speed > 0.8) for (let i = this.rate(8, dt); i > 0; i--) this.spawn(frameAt(m.R, 0, pick([-1.4, 1.4]), -2.6, 0.2), [rand(-0.6, 0.6), rand(-0.6, 0.6), rand(0.3, 1)], rand(1, 2), 0.3, 1.6, 3, [0.45, 0.36, 0.28], 0.35); if (m.charge > 0) this.spawn(m.muzzle(), [rand(-1, 1), rand(-1, 1), rand(-1, 1)], 0.3, 0.1 + m.charge * 0.2, 0.05, 5, [2, 0.7, 0.2], 0.6);
       }
     } else if (m.kind === 'biker' && m.speed > 3 && m.dead < 4) for (let i = this.rate(14, dt); i > 0; i--) this.spawn(frameAt(m.R, 0, 0, -0.95, 0.1), [rand(-0.7, 0.7), rand(-0.7, 0.7), rand(0.4, 1.3)], rand(0.8, 1.6), 0.18, rand(0.9, 1.5), 3, [0.5, 0.4, 0.31], 0.4);
-    if (Game.gunner && (Game.heat > 0.55 || (Game.reload > 0 && Game.reload > Game.loadTime() * 0.5))) for (let i = this.rate(10, dt); i > 0; i--) this.spawn(add(this.gunMuzzle || City.nest, [rand(-0.04, 0.04), 0, 0]), [0, 0, rand(0.4, 0.9)], rand(0.8, 1.4), 0.03, 0.2, 3, [0.4, 0.37, 0.35], 0.22);
+    if (Game.gunner && (Game.heat > 0.55 || (Game.reload > 0 && Game.reload > Game.loadTime() * 0.5))) for (let i = this.rate(10, dt); i > 0; i--) this.spawn(add(this.gunMuzzle || City.nest, [rand(-0.04, 0.04), 0, 0]), [0, 0, rand(0.4, 0.9)], rand(0.8, 1.4), 0.03, 0.2, 3, [0.4, 0.37, 0.35], 0.12);
   },
 
   // ---------- the sniper and the weapons ----------
@@ -413,7 +422,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   },
   // the machine gun moves with the eye behind it, otherwise it looks out over the city
   mounted(eye, yaw, pitch) {
-    const G = Game, m = G.gunner ? smooth(0.6, 1, G.mount) : 0, f = norm(mix3(dirOf(-0.12, -0.16), dirOf(yaw, pitch), m)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), n = City.nest, S = this.F1.mg, o = add(add(m > 0 ? mix3(n, eye, m) : n, f, 0.62 + 0.1 * m - G.kick * 2.2 * m), u, -0.176 - (G.reload > 0 ? 0.05 * m : 0)); setFrame(S, 1, o, u, r); const load = G.gunner && G.reload > 0 ? 1 - G.reload / G.loadTime() : 1; setFrame(S, 2, add(o, u, load < 0.7 ? -0.5 : 0), u, r);
+    const G = Game, m = G.gunner ? smooth(0.6, 1, G.mount) : 0, f = norm(mix3(dirOf(-0.12, -0.16), dirOf(yaw, pitch), m)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), n = City.nest, S = this.F1.mg, o = add(add(m > 0 ? mix3(n, eye, m) : n, f, 0.62 + 0.1 * m - G.kick * 2.2 * m), u, -0.188 - (G.reload > 0 ? 0.05 * m : 0)); setFrame(S, 1, o, u, r); const load = G.gunner && G.reload > 0 ? 1 - G.reload / G.loadTime() : 1; setFrame(S, 2, add(o, u, load < 0.7 ? -0.5 : 0), u, r);
     const q = add(add(n, dirOf(-0.12, -0.16), 0.62), [0, 0, 1], -0.17); setFrame(S, 0, [q[0], q[1], q[2] - 0.02], [0, 0, 1], [1, 0, 0]); if (m > 0.2) S.fill(0, 0, 9); this.gunMuzzle = frameAt(S, 1, 0, 1.38, 0.06); this.ejector = frameAt(S, 1, 0.06, 0.05, 0.05);
   },
   // weapons not in use lean against the bags
@@ -447,13 +456,13 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     // moving instances
     if (this.flash > 0.95 && !inside) this.flash = 0.95;
     const extra = [], tr = (a, b, rad, col, gl_) => { const o = new Float32Array(LF); putLump(o, 0, a, b, rad, rad, rad, [1, 0, 0], col, gl_, [-1e3, 0, 0], 0); extra.push(o); };
-    for (const b of G.bullets) { if (b.arm === ROCKET || (b.arm === MACHINE && !b.tracer)) continue; const d = len(sub(b.p, eye)), mg = b.arm === MACHINE; tr(add(b.p, sub(b.q, b.p), mg ? Math.min(1, b.t * 40) : 1.3), b.p, (mg ? 0.016 : 0.012) + d * (mg ? 0.0004 : 0.00022), mg ? [1, 0.5, 0.16] : [1, 0.72, 0.4], mg ? 1 : 0.75); }
+    for (const b of G.bullets) { if (b.arm === ROCKET || (b.arm === MACHINE && !b.tracer)) continue; const d = len(sub(b.p, eye)), mg = b.arm === MACHINE; if (mg && d < 14) continue; tr(add(b.p, sub(b.q, b.p), mg ? Math.min(1, b.t * 40) : 1.3), b.p, (mg ? 0.016 : 0.012) + d * (mg ? 0.0004 : 0.00022), mg ? [1, 0.5, 0.16] : [1, 0.72, 0.4], mg ? 1 : 0.75); }
     for (const l of Horde.spits) { if (l.kind === 'shell') { tr(l.p, add(l.p, [0, 0, 0.1]), 0.24, [1, 0.45, 0.14], 1); if (Math.random() < 0.8) this.spawn(l.p, [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.2, 0.4)], 1.3, 0.2, 0.9, 3, [0.16, 0.14, 0.13], 0.5); continue; } tr(l.p, add(l.p, [0, 0, 0.1]), 0.42, KINDS.spitter.glow, 1); if (Math.random() < 0.7) this.spawn(l.p, [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4)], 1.1, 0.3, 0.9, 5, [0.35, 0.55, 0.1], 0.4); }
     this.trails(dt); this.flush();
     if (extra.length > this.shots.cap) extra.length = this.shots.cap; gl.bindBuffer(gl.ARRAY_BUFFER, this.shots.b); extra.forEach((e, i) => gl.bufferSubData(gl.ARRAY_BUFFER, i * LF * 4, e));
     const [ay, ap] = G.state === 'menu' ? [Math.sin(this.time * 0.05) * 0.25, -0.1] : G.aim(), self = !inside && (G.gunner ? 0 : G.scope) < 0.75 && G.mount < 0.3; this.batch.clear(); this.crowd(eye, f, th, asp); let mine = [];
     if (!inside) {
-      const plane = [City.ground(0, 0), 0, 0, 1.15], put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, { seed: 0.4, plane, tint: [0.22, 1, 1] }); this.mounted(G.eye(), ay, ap); put('mg', 3); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
+      const plane = [City.ground(0, 0), 0, 0, 1.15], put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, { seed: 0.4, plane, tint: [0.22, 1, 1], glow: [0.28, 0.28, 0.28] }); this.mounted(G.eye(), ay, ap); put('mg', 3); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
       const hand = G.arm === ROCKET ? 'launcher' : 'rifle'; if (self) { this.figure(ay, ap, smooth(0, 0.7, G.gunner ? 0 : G.scope)); this.add(this.hi.sniper || this.lo.sniper, this.selfF, NJ, BODY.sniper.B, { seed: 0.37, plane }); } if (G.gunner && !self) { this.leaning('rifle', -2.95); this.leaning('launcher', -2.6); } else this.leaning(hand === 'rifle' ? 'launcher' : 'rifle', -2.6);
       put('rifle', RIGS.rifle.n); put('launcher', 2); mine = [this.bagsMesh, this.rigs.perch];
     }
@@ -472,13 +481,13 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (this.dn) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -6); use('decal'); gl.bindVertexArray(this.dv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dn); gl.disable(gl.POLYGON_OFFSET_FILL); }
     if (this.calls.length) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); use('cast'); this.drawFigures(mine); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.STENCIL_TEST); }
-    use('part'); K.f1('uWind', 1.6 + G.wind); gl.bindVertexArray(this.pv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.MAXP);
+    use('part'); K.f1('uWind', 1.6 + G.wind); K.f1('uAsh', inside ? 0 : air.ash); gl.bindVertexArray(this.pv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.MAXP);
     // eyes: the dots by which you find them from the ridge
     let g = 0; const px = this.H / 2 / th;
     for (const m of Horde.list) { if (m.dead || g > 190) continue; const h = m.J[HEAD], look = Math.cos(m.yaw - Math.atan2(eye[0] - h[0], eye[1] - h[1])), k = Math.max(air.eyeK, m.vehicle ? (0.3 + 1.2 * smooth(-0.1, 0.7, look)) * 1.3 : 0.4 + 0.6 * smooth(-0.1, 0.7, look)) + m.charge * 1.5; if (k > 0) this.gd.set([h[0], h[1] - 0.2, h[2] + 0.05, (inside ? 0.2 * m.size + m.charge * 0.2 : 0.9 + m.charge) * air.eyeS, ...m.K.glow, (inside ? 0.2 : 0.55) * k * air.eyeA], g++ * 8); }
     for (const c of Gear.crates) this.gd.set([c.p[0], c.p[1], c.p[2] + 0.75, inside ? 0.6 : 1.4, 0.15, 1, 0.9, (inside ? 0.4 : 0.8) * (0.6 + 0.4 * Math.sin(this.time * 6))], g++ * 8);
     for (const b of Gear.rolling) this.gd.set([b.p[0], b.p[1], b.p[2] + 0.4, 2.2, 1, 0.42, 0.1, 0.7], g++ * 8); for (const b of G.bullets) if (b.arm === ROCKET && g < 198) this.gd.set([...add(b.p, norm(b.v), -0.6), 2.4, 1, 0.55, 0.2, 1.4], g++ * 8);
-    if (this.flash > 0 && G.gunner && this.gunMuzzle) this.gd.set([...this.gunMuzzle, 0.75, 1, 0.55, 0.2, this.flash * 2.6], g++ * 8); else if (this.flash > 0 && self) this.gd.set([...this.muzzle, G.arm === ROCKET ? 2.2 : 1.3, 1, 0.6, 0.25, this.flash * 5], g++ * 8);
+    if (this.flash > 0 && G.gunner && this.gunMuzzle) this.gd.set([...this.gunMuzzle, 0.1, 1, 0.55, 0.2, this.flash * 1.3], g++ * 8);   // small: the eye looks straight over it else if (this.flash > 0 && self) this.gd.set([...this.muzzle, G.arm === ROCKET ? 2.2 : 1.3, 1, 0.6, 0.25, this.flash * 5], g++ * 8);
     if (g) { gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gd, 0, g * 8); use('glint'); K.f1('uPx', px); K.f1('uMin', (inside ? air.eyeMin : 8.5) * this.H / 1000); gl.bindVertexArray(this.gv); gl.drawArrays(gl.POINTS, 0, g); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
