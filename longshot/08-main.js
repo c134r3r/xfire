@@ -74,9 +74,10 @@ document.body.classList.toggle('touch', UI.touch);
 
 // ---------- menus ----------
 const SENS = [[0.6, 'slow'], [1, 'normal'], [1.6, 'fast']];
-function label() { $('soundBtn').textContent = 'Sound: ' + (Snd.muted ? 'off' : 'on'); $('sensBtn').textContent = 'Aiming: ' + (SENS.find((s) => s[0] === UI.sens) || SENS[1])[1]; }
+function label() { $('soundBtn').textContent = 'Sound: ' + (Snd.muted ? 'off' : 'on'); $('musicBtn').textContent = 'Music: ' + (Music.on ? 'on' : 'off'); $('sensBtn').textContent = 'Aiming: ' + (SENS.find((s) => s[0] === UI.sens) || SENS[1])[1]; }
 $('startBtn').addEventListener('click', () => UI.begin()); $('againBtn').addEventListener('click', () => UI.begin()); $('overMenuBtn').addEventListener('click', () => UI.quit());
 $('resumeBtn').addEventListener('click', () => UI.pause(false)); $('quitBtn').addEventListener('click', () => UI.quit());
+$('musicBtn').addEventListener('click', () => { Music.toggle(); label(); });
 $('hintBtn').addEventListener('click', () => { Hints.again(); $('hintBtn').textContent = 'Hints: on resume'; });
 $('soundBtn').addEventListener('click', () => { Snd.init(); Snd.toggle(); if (UI.paused && Snd.ac) Snd.ac.suspend(); label(); });
 $('sensBtn').addEventListener('click', () => { UI.sens = SENS[(SENS.findIndex((s) => s[0] === UI.sens) + 1) % 3][0]; store.set('sens', UI.sens); label(); });
@@ -98,4 +99,4 @@ label(); UI.open('menuScreen');
 City.build(); Hud.init(); Game.menu(); View.onstop = fail;
 if (View.init(cv)) requestAnimationFrame(frame); else fail();
 // for the checks in tools/collection-tests
-window.__longshot = { Hints, Game, Horde, City, Bal, View, UI, Hud, Snd, KINDS, RIFLE, ZOOMS, Mutant, add, sub, len, anglesOf, dirOf, TICK };
+window.__longshot = { Hints, Game, Horde, City, Bal, View, UI, Hud, Snd, Music, KINDS, RIFLE, ZOOMS, Mutant, add, sub, len, anglesOf, dirOf, TICK };

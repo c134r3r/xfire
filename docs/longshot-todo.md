@@ -101,10 +101,10 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 9. Musik und Ton
 
-- [ ] Leise Fläche, die mit der Zahl der Kletterer dichter wird, Schalter "Music" im Pausemenü. Muster:
+- [x] Leise Fläche, die mit der Zahl der Kletterer dichter wird, Schalter "Music" im Pausemenü. Muster:
   `Music` in `warhead/02-audio.js`.
-- [ ] Eigene Laute je Art (Weckruf, Tod), Schritte und Geröll der Kletterer von der richtigen Seite.
-- [ ] Bei angehaltenem Atem wird alles außer dem Herzschlag dumpf (Tiefpass auf `Snd.out`).
+- [x] Eigene Laute je Art (Weckruf, Tod), Schritte und Geröll der Kletterer von der richtigen Seite.
+- [x] Bei angehaltenem Atem wird alles außer dem Herzschlag dumpf (Tiefpass auf `Snd.out`).
 
 ## 10. Bedienung
 

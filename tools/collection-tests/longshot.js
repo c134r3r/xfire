@@ -205,6 +205,23 @@ suite(async ({ ok, open, mode }) => {
   ok('moods: sunset, ash storm, night, four waves each; three seconds from one to the next', moods.seq === 'ddssnnd' && moods.after === 'storm' && moods.before === 'night' && ['storm', 'night'].every((k) => moods.eyes[k].mood === k && moods.eyes[k].half > 0.4 && moods.eyes[k].half < 0.6 && moods.eyes[k].blend === 1), moods);
   ok('moods: the storm blows harder, in storm and night every living mutant shows eyes', moods.wind.storm > 11.5 && moods.wind.storm <= 15 && moods.wind.dusk <= 7 && ['storm', 'night'].every((k) => moods.eyes[k].lit >= moods.eyes[k].alive), moods);
 
+  // sound: a pad that fills as they climb, a voice per kind, all but the heart muffled on a held breath
+  const sound = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, S = L.Snd, M = L.Music, out = { pad: [], calls: {}, deaths: {} }; S.init(); T.clear();
+    const count = (fn) => { let n = 0; const t = S.tone, h = S.hiss; S.tone = function (...a) { n++; return t.apply(this, a); }; S.hiss = function (...a) { n++; return h.apply(this, a); }; fn(); S.tone = t; S.hiss = h; return n; };
+    for (const n of [0, 1, 4, 12]) { M.step(n); out.pad.push(M.level); }
+    for (const kind of ['husk', 'runner', 'brute', 'spitter']) {
+      const m = T.put(kind, 0, 300); S.last.wake = 0; out.calls[kind] = count(() => { m.state = 'idle'; m.setOff(); }); out.deaths[kind] = count(() => S.handle('kill', m, { zone: 'body' }));
+    }
+    T.clear(); G.setScope(true); T.run(60); const beat = []; const tone = S.tone; S.tone = function (...a) { if (a[4] && a[4].to) beat.push(a[4].to === S.beat); return tone.apply(this, a); };
+    G.holding = true; S.last.step = S.last.heart = 0; S.step(G.t + 5); out.held = S.muffled; G.holding = false; S.step(G.t + 7); out.free = S.muffled; S.tone = tone; out.beat = beat; G.setScope(false); T.run(90);
+    const m = T.put('brute', -20, 80); m.state = 'march'; S.last.foot = 0; S.last.growl = 1e9; out.steps = count(() => S.step(G.t + 9)); out.climb = M.level; T.clear();
+    const b = document.getElementById('musicBtn'); b.click(); out.off = [M.on, b.textContent, M.g.gain.value]; b.click(); out.on = [M.on, b.textContent];
+    return out;
+  });
+  ok('sound: the pad fills with the climbers, every kind calls and dies in its own voice', sound.pad.join() === '1,2,3,5' && ['husk', 'runner', 'brute', 'spitter'].every((k) => sound.calls[k] > 0 && sound.deaths[k] > 0) && sound.steps > 0 && sound.climb === 2, sound);
+  ok('sound: a held breath muffles everything but the heart; Music can be switched off', sound.held === true && sound.free === false && sound.beat.length === 2 && sound.beat.every(Boolean) && sound.off[0] === false && sound.off[1] === 'Music: off' && sound.on[0] === true, sound);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));
