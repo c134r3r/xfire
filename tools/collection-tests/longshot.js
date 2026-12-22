@@ -237,6 +237,14 @@ suite(async ({ ok, open, mode }) => {
     const m = { K: L.KINDS.husk, kind: 'husk' }; o.near = G.damage(m, 'body', L.MACHINE, 90); o.far = G.damage(m, 'body', L.MACHINE, 400); return o;
   });
   ok('machine gun: 5 s of fire, longer in bursts, weak far away', Math.abs(gun.burst - 5) < 0.3 && gun.short > 6 && gun.far < gun.near * 0.2, gun);
+  // the belt: pulled on by every shot, its end runs into the gun, nothing left when empty, a new one with the reload
+  const belt = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, V = L.View, o = {}, look = () => { V.mounted(G.eye(), ...G.aim()); return V.belt(); }, first = () => { look(); return L.len(L.sub([...V.beltF[0].slice(9, 12)], [...V.F1.mg.slice(21, 24)])); };
+    T.clear(); G.setScope(false); T.run(40); T.take(2); G.ammo = 75; o.full = look(); G.press(); const a = first(); T.run(3); const b = first(); o.moves = +Math.abs(a - b).toFixed(4); G.firing = false; T.run(20);
+    G.ammo = 4; o.four = look(); G.heat = 0; G.press(); let n = 0; while (G.ammo && n++ < 200) G.tick(); G.firing = false; o.empty = look(); while (!G.reload && n++ < 400) G.tick(); G.reload = G.loadTime() * 0.7; o.early = look(); G.reload = G.loadTime() * 0.35; o.feeding = look(); G.reload = 0.01; T.run(2); o.loaded = look();
+    G.ammo = 0; G.setArm(0); T.run(60); o.away = look(); T.clear(); return o;
+  });
+  ok('machine gun: the belt moves with every shot, is gone when empty and comes back with the reload', belt.full >= 9 && belt.moves > 0.004 && belt.four === 4 && belt.empty === 0 && belt.early === 0 && belt.feeding > 0 && belt.feeding < belt.full && belt.loaded === belt.full && belt.away === 0, belt);
 
   // ---------- crates and barrels ----------
   const crate = await page.evaluate(() => {

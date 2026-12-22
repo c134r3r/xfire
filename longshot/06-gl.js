@@ -232,7 +232,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const gl = this.gl; this.far = {}; this.lo = {}; this.hi = {}; this.rigs = {}; for (const k in BODY) { this.lo[k] = this.mesh(Mesh.skin(BODY[k].prims, 0.04)); if (k !== 'sniper') this.far[k] = this.mesh(Mesh.skin(BODY[k].prims, 0.075)); } for (const k in RIGS) this.rigs[k] = this.mesh(Mesh.rig(RIGS[k]));
     this.bagsMesh = this.mesh(Mesh.skin(this.bags(), 0.045)); this.todo = ['sniper', 'husk', 'spitter', 'runner', 'brute', 'biker'];
     this.bt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.bt); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ROW, ROWS_MAX); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
-    this.bd = new Float32Array(ROW * ROWS_MAX * 4); this.batch = new Map(); this.selfF = new Float32Array(NJ * 12); this.selfJ = Array.from({ length: NJ }, () => [0, 0, 0]); this.F1 = {}; for (const k of ['rifle', 'launcher', 'mg']) this.F1[k] = new Float32Array(RIGS[k].n * 12); this.one = new Float32Array(12); setFrame(this.one, 0, [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+    this.bd = new Float32Array(ROW * ROWS_MAX * 4); this.batch = new Map(); this.selfF = new Float32Array(NJ * 12); this.selfJ = Array.from({ length: NJ }, () => [0, 0, 0]); this.F1 = {}; for (const k of ['rifle', 'launcher', 'mg']) this.F1[k] = new Float32Array(RIGS[k].n * 12); this.beltF = Array.from({ length: BELT.n + 1 }, () => new Float32Array(12)); this.one = new Float32Array(12); setFrame(this.one, 0, [0, 0, 0], [0, 0, 1], [1, 0, 0]);
     this.perchF = new Float32Array(12); const x = City.nest[0], y = 0.72; setFrame(this.perchF, 0, [x, y, City.ground(x, y) - 0.02], [0, 0, 1], [0.99, 0.1, 0]);
   },
   // the fine skins are made a few milliseconds at a time, first behind the menu; until then the coarse ones serve
@@ -422,8 +422,19 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   },
   // the machine gun moves with the eye behind it, otherwise it looks out over the city
   mounted(eye, yaw, pitch) {
-    const G = Game, m = G.gunner ? smooth(0.6, 1, G.mount) : 0, f = norm(mix3(dirOf(-0.12, -0.16), dirOf(yaw, pitch), m)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), n = City.nest, S = this.F1.mg, o = add(add(m > 0 ? mix3(n, eye, m) : n, f, 0.62 + 0.1 * m - G.kick * 2.2 * m), u, -0.188 - (G.reload > 0 ? 0.05 * m : 0)); setFrame(S, 1, o, u, r); const load = G.gunner && G.reload > 0 ? 1 - G.reload / G.loadTime() : 1; setFrame(S, 2, add(o, u, load < 0.7 ? -0.5 : 0), u, r);
+    const G = Game, m = G.gunner ? smooth(0.6, 1, G.mount) : 0, f = norm(mix3(dirOf(-0.12, -0.16), dirOf(yaw, pitch), m)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), n = City.nest, S = this.F1.mg, o = add(add(m > 0 ? mix3(n, eye, m) : n, f, 0.62 + 0.1 * m - G.kick * 2.2 * m), u, -0.188 - (G.reload > 0 ? 0.05 * m : 0)); setFrame(S, 1, o, u, r);
     const q = add(add(n, dirOf(-0.12, -0.16), 0.62), [0, 0, 1], -0.17); setFrame(S, 0, [q[0], q[1], q[2] - 0.02], [0, 0, 1], [1, 0, 0]); if (m > 0.2) S.fill(0, 0, 9); this.gunMuzzle = frameAt(S, 1, 0, 1.38, 0.06); this.ejector = frameAt(S, 1, 0.06, 0.05, 0.05);
+  },
+  // The belt: every shot pulls it on by one round, and only rounds that are left are there, so its end comes
+  // out of the box and runs into the gun. Loading: what is left slides back into the box, a new belt comes up.
+  belt() {
+    const G = Game, S = this.F1.mg, on = G.gunner, mag = G.mags.mg, load = on && G.reload > 0 ? 1 - G.reload / G.loadTime() : -1, fresh = load > 0.4, left = fresh ? MACHINE.mag : on ? G.ammo : mag === undefined ? MACHINE.mag : mag;
+    const back = load < 0 ? 0 : fresh ? 1 - smooth(0.5, 0.85, load) : smooth(0.02, 0.25, load), pull = on ? smooth(0, 1, G.bolt / MACHINE.bolt) : 0, shiver = on && load < 0 ? Math.max(0, 1 - G.aired / 0.25) * 0.004 : 0, u = frameDir(S, 1, 0, 0, 1), r = frameDir(S, 1, 1, 0, 0); let n = 0;
+    for (let i = 0; i < Math.min(left, BELT.n + 1); i++) {
+      const s = (i + pull) * BELT.pitch + back * BELT.L; if (s >= BELT.L) break; const [x, z, tx, tz] = BELT.at(s), F = this.beltF[n++];
+      setFrame(F, 0, frameAt(S, 1, x, 0, z + Math.sin(s / BELT.L * Math.PI) * Math.sin(G.t * 70 - s * 45) * shiver), add(add([0, 0, 0], u, tx), r, -tz), add(add([0, 0, 0], r, tx), u, tz));
+    }
+    return n;
   },
   // weapons not in use lean against the bags
   leaning(name, x) { const S = this.F1[name], y = 0.72, z = City.ground(x, y), f = norm([0.12, 0.28, 1]), r = norm([1, -0.3, 0]), side = norm(add(r, f, -dot(r, f))), u = cross(side, f); for (let k = 0; k < RIGS[name].n; k++) setFrame(S, k, [x, y - 0.08, z + (name === 'launcher' ? 0.58 : 0.24)], u, side); if (name === 'rifle') { setFrame(S, 3, add([x, y - 0.08, z + 0.24], f, 0.82), add([0, 0, 0], f, -1), side); S.fill(0, 48, 57); } },
@@ -462,7 +473,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     if (extra.length > this.shots.cap) extra.length = this.shots.cap; gl.bindBuffer(gl.ARRAY_BUFFER, this.shots.b); extra.forEach((e, i) => gl.bufferSubData(gl.ARRAY_BUFFER, i * LF * 4, e));
     const [ay, ap] = G.state === 'menu' ? [Math.sin(this.time * 0.05) * 0.25, -0.1] : G.aim(), self = !inside && (G.gunner ? 0 : G.scope) < 0.75 && G.mount < 0.3; this.batch.clear(); this.crowd(eye, f, th, asp); let mine = [];
     if (!inside) {
-      const plane = [City.ground(0, 0), 0, 0, 1.15], put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, { seed: 0.4, plane, tint: [0.22, 1, 1], glow: [0.28, 0.28, 0.28] }); this.mounted(G.eye(), ay, ap); put('mg', 3); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
+      const plane = [City.ground(0, 0), 0, 0, 1.15], look = { seed: 0.4, plane, tint: [0.22, 1, 1], glow: [0.28, 0.28, 0.28] }, put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, look); this.mounted(G.eye(), ay, ap); put('mg', 2); for (let i = this.belt(); i-- > 0;) this.add(this.rigs.cartridge, this.beltF[i], 1, null, look); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
       const hand = G.arm === ROCKET ? 'launcher' : 'rifle'; if (self) { this.figure(ay, ap, smooth(0, 0.7, G.gunner ? 0 : G.scope)); this.add(this.hi.sniper || this.lo.sniper, this.selfF, NJ, BODY.sniper.B, { seed: 0.37, plane }); } if (G.gunner && !self) { this.leaning('rifle', -2.95); this.leaning('launcher', -2.6); } else this.leaning(hand === 'rifle' ? 'launcher' : 'rifle', -2.6);
       put('rifle', RIGS.rifle.n); put('launcher', 2); mine = [this.bagsMesh, this.rigs.perch];
     }

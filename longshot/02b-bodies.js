@@ -271,7 +271,7 @@ const RIGS = {
   // the round in flight: nose along y
   rocket: rig(['body'], (box, cyl) => { cyl('body', '', [0, 0.1, 0], 0.055, 0.12, OLIVE, { r2: 0.075, bevel: 0 }); cyl('body', '', [0, 0.3, 0], 0.075, 0.09, [0.13, 0.12, 0.07], { r2: 0.012, bevel: 0 }); cyl('body', '', [0, -0.18, 0], 0.03, 0.2, STEEL); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; box('body', '', [Math.cos(a) * 0.07, -0.34, Math.sin(a) * 0.07], [0.06, 0.06, 0.004], STEEL, { rot: [0, -a, 0] }); } }),
   // tripod and gun; the origin of the gun is its pivot
-  mg: rig(['stand', 'gun', 'belt'], (box, cyl) => {
+  mg: rig(['stand', 'gun'], (box, cyl) => {
     for (const [x, y] of [[-0.42, -0.42], [0.42, -0.42], [0, 0.55]]) { const l = Math.hypot(x, y, 0.62) / 2, a = Math.atan2(x, y), t = Math.atan2(0.62, Math.hypot(x, y)); parts3(cyl, 'stand', [x / 2, y / 2, -0.39], 0.02, l, STEEL, a, t); box('stand', '', [x, y, -0.69], [0.05, 0.05, 0.014], STEEL); } cyl('stand', '', [0, 0, -0.08], 0.035, 0.07, STEEL, { ax: 'z' });
     box('gun', '', [0, 0.02, 0.05], [0.045, 0.25, 0.068], STEEL, { bevel: 0.01 }); box('gun', '', [0, 0.02, 0.124], [0.04, 0.2, 0.012], [0.085, 0.08, 0.075], { bevel: 0.006 }); box('gun', '', [0, -0.245, 0.05], [0.04, 0.014, 0.06], [0.085, 0.08, 0.075]);
     cyl('gun', '', [0, 0.58, 0.06], 0.036, 0.32, STEEL, { n: 16 }); for (let i = 0; i < 6; i++) for (const a of [0.5, 1.57, 2.64]) box('gun', '', [Math.cos(a) * 0.035, 0.33 + i * 0.1, 0.06 + Math.sin(a) * 0.035], [0.006, 0.03, 0.006], [0.018, 0.016, 0.015]); cyl('gun', '', [0, 1.05, 0.06], 0.0155, 0.22, STEEL); cyl('gun', '', [0, 1.29, 0.06], 0.026, 0.05, STEEL, { r2: 0.032 });
@@ -279,8 +279,9 @@ const RIGS = {
     // sights: a ring at the back, a post at the front, both on the line of the eye
     mirror((d) => box('gun', '', [d * 0.02, -0.12, 0.165], [0.0035, 0.006, 0.03], STEEL)); box('gun', '', [0, -0.12, 0.14], [0.022, 0.008, 0.006], STEEL); box('gun', '', [0, 0.87, 0.135], [0.0028, 0.005, 0.045], STEEL); box('gun', '', [0, 0.87, 0.183], [0.0034, 0.004, 0.004], [1, 0.45, 0.12], { m: M.glow, bevel: 0 }); mirror((d) => box('gun', '', [d * 0.024, 0.87, 0.15], [0.0025, 0.005, 0.045], STEEL, { rot: [0, d * -0.12, 0] }));
     box('gun', '', [-0.15, 0.02, -0.06], [0.07, 0.13, 0.09], OLIVE, { bevel: 0.008 }); box('gun', '', [-0.15, 0.02, 0.034], [0.073, 0.133, 0.006], OLIVE); box('gun', '', [-0.224, 0.02, -0.05], [0.002, 0.06, 0.03], [0.34, 0.24, 0.08]);
-    for (let i = 0; i < 7; i++) { const t = i / 6, x = -0.15 + t * 0.12, z = 0.045 + Math.sin(t * Math.PI) * 0.05 + t * 0.03; cyl('belt', '', [x, 0.03, z], 0.0068, 0.036, BRASS, { n: 8 }); cyl('belt', '', [x, 0.082, z], 0.0055, 0.018, [0.3, 0.13, 0.07], { n: 8, r2: 0.001, bevel: 0 }); }
   }),
+  // one round of its belt with the link to the next; it moves by itself (BELT)
+  cartridge: rig(['body'], (box, cyl) => { cyl('body', '', [0, 0.03, 0], 0.0082, 0.036, BRASS, { n: 10, bevel: 0.0015 }); cyl('body', '', [0, 0.082, 0], 0.0062, 0.018, [0.3, 0.13, 0.07], { n: 8, r2: 0.001, bevel: 0 }); box('body', '', [0.0095, 0.035, 0], [0.0045, 0.011, 0.0035], STEEL, { bevel: 0.001 }); cyl('body', '', [0, 0.035, 0], 0.0092, 0.011, STEEL, { n: 10, bevel: 0 }); }),
   // crates under the tripod and beside the sniper
   perch: rig(['body'], (box) => { const W = [0.13, 0.082, 0.046], b = (c, h, a = 0) => { box('body', '', c, h, W, { m: M.wood, rot: [0, 0, a], bevel: 0.012 }); for (const x of [-0.7, 0.7]) box('body', '', [c[0] + Math.cos(a) * h[0] * x, c[1] + Math.sin(a) * h[0] * x, c[2]], [0.035, h[1] + 0.012, h[2] + 0.012], [0.13, 0.08, 0.045], { m: M.wood, rot: [0, 0, a] }); }; b([-0.02, 0.02, 0.14], [0.6, 0.46, 0.14]); b([0.03, 0, 0.42], [0.55, 0.44, 0.14], 0.06); box('body', '', [0.78, -0.12, 0.1], [0.09, 0.17, 0.1], OLIVE, { rot: [0, 0, 0.4] }); box('body', '', [0.82, 0.1, 0.09], [0.08, 0.15, 0.09], OLIVE, { rot: [0, 0, -0.2] }); }),
   tank: rig(['hull', 'turret', 'gun'], (box, cyl) => {
@@ -315,3 +316,12 @@ const RIGS = {
 };
 // a rod with its middle at c, pointing to compass angle a and falling by angle t
 function parts3(cyl, g, c, r, l, col, a, t) { cyl(g, '', c, r, l, col, { rot: [-t, 0, -a], n: 8 }); }
+
+// The way of the machine gun's belt, across the gun (x, z): out of the box, over an arch, into the left
+// side. at(s): place and direction s metres before the feed; both ends lie hidden inside box and gun.
+const BELT = (() => {
+  const P = [[-0.03, 0.07], [-0.09, 0.16], [-0.155, 0.16], [-0.15, -0.01]], N = 32, way = [], pitch = 0.0195;
+  for (let i = 0, l = 0; i <= N; i++) { const t = i / N, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t], q = [0, 1].map((k) => w.reduce((a, v, j) => a + v * P[j][k], 0)); if (i) l += Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1]); way.push([...q, l]); }
+  const L = way[N][2];
+  return { L, pitch, n: Math.ceil(L / pitch), at(s) { let i = 1; while (i < N && way[i][2] < s) i++; const a = way[i - 1], b = way[i], d = b[2] - a[2], t = (s - a[2]) / d; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), (a[0] - b[0]) / d, (a[1] - b[1]) / d]; } };
+})();

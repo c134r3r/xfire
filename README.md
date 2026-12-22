@@ -728,6 +728,7 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   for a tank, one for anything else.
 - **Machine gun** (key 3): bolted to the nest, iron sights, no scope. 5 s of fire and the
   barrel is too hot; short bursts last longer. Full effect up to 130 m, next to none past 320 m.
+  The belt shows the rounds that are left: every shot pulls it on, the last one takes its end into the gun.
 - **Vehicles:** motorbikes from wave 5, tanks from wave 7. A tank stops to fire at the ridge
   (duck) and takes bullets only in the glowing vent and the fuel drums.
 - **Crates** come down by parachute from wave 2; shoot one open. Magazine +1, reload -12 %,
