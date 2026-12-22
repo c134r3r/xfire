@@ -288,6 +288,20 @@ kbd {
 .sel-vet { font-size: 12px; color: #ffd14a; }
 .sel-tech { font-size: 12px; color: var(--tech); }
 .sel-hint { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+.sel-guard { font-size: 12px; color: #7cc8ff; }
+.sel-guard:empty { display: none; }
+.sel-repair {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    width: 100%; margin-top: 5px; padding: 5px 8px;
+    border: 1px solid #050607; border-radius: 4px;
+    background: #1f4f63; color: #eafaff;
+    box-shadow: inset 0 0 0 1px rgba(143, 232, 255, 0.45);
+    font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation;
+}
+.sel-repair:hover { background: #2a6a85; }
+.sel-repair.on { background: #3a3222; box-shadow: inset 0 0 0 1px var(--amber); }
+.sel-repair span { font-size: 12px; color: #bfe9f7; }
+.sel-repair.on span { color: var(--amber-hi); }
 .sel-queue { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .sel-qi {
     --p: 0;
@@ -696,6 +710,10 @@ body.touch-device #touchCmdBar { display: flex; }
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }
+#touchCmdBar #tcRepair { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 54px; padding: 0 9px; border-radius: 27px; background: rgba(31, 79, 99, 0.92); border-color: #8fe8ff; }
+#touchCmdBar #tcRepair.show { display: flex; }
+#touchCmdBar #tcRepair.on { background: rgba(58, 50, 34, 0.92); border-color: var(--amber); }
+#tcRepair small { font: 600 12px/1 var(--font-num); white-space: nowrap; }
 #touchCmdBar button:active { background: rgba(242, 162, 58, 0.35); border-color: var(--amber); }
 
 body.touch-device #canvas { touch-action: none; }

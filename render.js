@@ -378,7 +378,9 @@ function drawBuilding(building) {
     const dw = spr.logicalWidth * zoom, dh = spr.logicalHeight * zoom;
     const isSelected = game.selection.includes(building);
 
-    if (isSelected || game.hover === building) drawFootprint(building, isSelected ? (building.playerId === 0 ? '#5dff7a' : '#ff5544') : 'rgba(255,255,255,0.55)');
+    const offer = game.hover === building && !game.attackMoveMode && guardOffer(building);
+    if (isSelected || game.hover === building) drawFootprint(building, isSelected ? (building.playerId === 0 ? '#5dff7a' : '#ff5544') : offer ? '#7cc8ff' : 'rgba(255,255,255,0.55)');
+    if (offer) drawRangeRing(building.x, building.y, targetRadius(building) + GUARD_ROAM, 'rgba(124,200,255,0.6)');
 
     if (building.isUnderConstruction) {
         const progress = building.buildProgress / building.buildTime;
@@ -602,6 +604,62 @@ function drawUnit(unit) {
     }
 }
 
+// A small shield: guards, and the click that sends them. h = height in pixels
+function drawShield(x, y, h, label) {
+    const u = h / 27;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    const path = (k) => {
+        const w = 11 * u * k, t = 13.5 * u * k;
+        ctx.beginPath();
+        ctx.moveTo(x, y - t);
+        ctx.lineTo(x + w, y - t * 0.7);
+        ctx.lineTo(x + w, y - t * 0.05);
+        ctx.quadraticCurveTo(x + w * 0.96, y + t * 0.7, x, y + t);
+        ctx.quadraticCurveTo(x - w * 0.96, y + t * 0.7, x - w, y - t * 0.05);
+        ctx.lineTo(x - w, y - t * 0.7);
+        ctx.closePath();
+    };
+    path(1);
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3.2 * Math.max(1, u); ctx.stroke();
+    ctx.fillStyle = '#2b86c9'; ctx.fill();
+    if (!label) {
+        // light on the left half, like the cursor
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x - h, y - h, h, 2 * h); ctx.clip();
+        path(0.72); ctx.fillStyle = '#7cc8ff'; ctx.fill();
+        ctx.restore();
+        path(1);
+    }
+    ctx.strokeStyle = '#e8f6ff'; ctx.lineWidth = 1.5 * Math.max(1, u); ctx.stroke();
+    if (label) {
+        ctx.font = `700 ${Math.round(h * 0.62)}px Barlow Condensed, Arial Narrow, Arial`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x, y);
+    }
+    ctx.restore();
+}
+
+// Open-end wrench next to the bar of a building under repair
+function drawWrench(x, y, r, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 4);
+    ctx.lineCap = 'round';
+    for (const [c, w] of [['rgba(0,0,0,0.75)', r * 0.95], [color, r * 0.45]]) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.15, 0); ctx.lineTo(r * 0.3, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(r * 0.95, 0, r * 0.62, 0.75, Math.PI * 2 - 0.75);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
 // Health bar, veterancy chevrons and control-group tag
 function drawEntityOverlay(e) {
     const isUnit = !!UNIT_TYPES[e.type];
@@ -611,7 +669,10 @@ function drawEntityOverlay(e) {
     const hovered = game.hover === e;
     const damaged = e.hp < type.hp;
     const showAll = keys['Alt'];
-    if (!(selected || hovered || damaged || showAll || e.isUnderConstruction)) return;
+    // guards show on their building when it, or one of them, is looked at
+    const guards = isUnit || e.playerId !== 0 ? 0 : guardsOf(e).length;
+    const guarded = guards > 0 && (selected || hovered || showAll || game.selection.some(u => u._guard?.b === e));
+    if (!(selected || hovered || damaged || showAll || guarded || e.isUnderConstruction)) return;
     if (e.playerId !== 0 && !isVisible(e.x, e.y)) return;
 
     const zoom = getZoom();
@@ -657,6 +718,12 @@ function drawEntityOverlay(e) {
         ctx.fillStyle = '#66ffaa';
         ctx.fillRect(cx - a, cy - b, 2 * a, 2 * b);
         ctx.fillRect(cx - b, cy - a, 2 * b, 2 * a);
+    }
+
+    if (guarded) drawShield(x - 11 * k, y + h / 2, 19 * k, guards);
+    if (!isUnit && e.repairing) {
+        const hold = repairHold(e);
+        drawWrench(x + w + 10 * k, y + h / 2, 5.5 * k, hold ? '#ffb030' : game.tick % 40 < 20 ? '#8fe8ff' : '#ffffff');
     }
 
     // production / research progress under the building's bar
@@ -727,8 +794,8 @@ function drawRallyAndPaths() {
         } else if (UNIT_TYPES[e.type]) {
             const pts = [];
             if (e.attackTarget && isAlive(e.attackTarget)) pts.push([e.attackTarget.x, e.attackTarget.y, '#ff5544']);
-            else if (e.targetX !== undefined) pts.push([e.targetX, e.targetY, e.attackMove ? '#ffaa33' : '#5dff7a']);
-            for (const wp of e.waypoints || []) pts.push([wp.x, wp.y, wp.attackMove ? '#ffaa33' : '#5dff7a']);
+            else if (e.targetX !== undefined) pts.push([e.targetX, e.targetY, e.attackMove ? '#ffaa33' : e._guard ? '#7cc8ff' : '#5dff7a']);
+            for (const wp of e.waypoints || []) pts.push([wp.x, wp.y, wp.attackMove ? '#ffaa33' : wp.guard ? '#7cc8ff' : '#5dff7a']);
             let a = worldToScreen(e.x, e.y);
             for (const [x, y, c] of pts) {
                 const b = worldToScreen(x, y);
@@ -1150,6 +1217,14 @@ function drawOrderMarkers() {
     for (const m of game.orderMarkers) {
         const s = worldToScreen(m.x, m.y);
         const t = 1 - m.life;
+        if (m.kind === 'guard') {
+            // a shield that settles over the building
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, m.life * 2);
+            drawShield(s.x, s.y - (34 + t * 10) * zoom, (58 - Math.min(1, t * 5) * 18) * zoom);
+            ctx.restore();
+            continue;
+        }
         const col = m.kind === 'attack' ? '#ff5533' : m.kind === 'rally' ? '#5dff7a' : '#5dff7a';
         ctx.save();
         ctx.globalAlpha = Math.min(1, m.life * 1.4);
@@ -1354,6 +1429,7 @@ function drawHelpOverlay() {
             ['Double-click', 'Select all of that type on screen'],
             ['Right-click', 'Move · attack target · set rally point'],
             ['Shift + right-click', 'Queue a waypoint'],
+            ['Click own building', 'Selected units guard it (shield cursor)'],
             ['A, then left-click', 'Attack-move (engage everything on the way)'],
             ['S / X', 'Stop'],
             ['Q  ·  F2 / Ctrl+A', 'Select idle army  ·  whole army']
@@ -1372,6 +1448,7 @@ function drawHelpOverlay() {
             ['W E R T D F G C V', 'Sidebar button hotkeys'],
             ['Right-click unit button', 'Cancel one queued unit (refund)'],
             ['Shift + place', 'Place several structures'],
+            ['B', 'Repair the selected building / the one under the mouse'],
             ['P / Esc', 'Pause  ·  F1 closes this help']
         ]]
     ];
@@ -1474,10 +1551,19 @@ function hoverTipHTML(e) {
         } else if (e.researching) {
             html += `<div class="ht-status">Forscht: Tech-Stufe ${e.researching.level} (${Math.round(e.researching.progress / e.researching.time * 100)} %)</div>`;
         }
+        if (canRepair(e)) {
+            const q = repairQuote(e), hold = e.repairing ? repairHold(e) : null;
+            html += `<div class="ht-status">` + (hold === 'fire' ? 'Reparatur wartet: unter Beschuss' : hold === 'oil' ? 'Reparatur wartet: kein Öl'
+                : `${e.repairing ? 'Wird repariert, noch' : 'Reparieren (Taste B):'} ${q.oil} Öl · ${Math.ceil(q.time)} s`) + `</div>`;
+        }
+        const guards = isUnit ? 0 : guardsOf(e).length;
+        if (guards) html += `<div class="ht-status">Beschützt von ${guards} Einheit${guards === 1 ? '' : 'en'}</div>`;
+        if (e._guard) html += `<div class="ht-status">Beschützt: ${buildingDisplayName(e._guard.b.type, faction)}</div>`;
         if (e.type === 'derrick' && e.oilLeft !== undefined) html += `<div class="ht-status">Ölreserve: ${Math.floor(e.oilLeft)}</div>`;
         const rank = isUnit ? veterancyRank(e.kills) : 0;
         if (rank) html += `<div class="ht-status">${'★'.repeat(rank)} Veteran · +${rank * 15} % Schaden</div>`;
-        if (!isUnit && type.produces && type.produces.length) html += `<div class="ht-hint">Klick: auswählen · Einheiten über die Seitenleiste ausbilden</div>`;
+        if (guardOffer(e)) html += `<div class="ht-hint">Klick: ausgewählte Einheiten beschützen dieses Gebäude · Umschalt+Klick: Gebäude auswählen</div>`;
+        else if (!isUnit && type.produces && type.produces.length) html += `<div class="ht-hint">Klick: auswählen · Einheiten über die Seitenleiste ausbilden</div>`;
         else if (isUnit) html += `<div class="ht-hint">Klick: auswählen · Doppelklick: alle dieses Typs</div>`;
     } else if (game.selection.some(s => s.playerId === 0 && UNIT_TYPES[s.type])) {
         html += `<div class="ht-hint">Rechtsklick: ausgewählte Einheiten greifen an</div>`;

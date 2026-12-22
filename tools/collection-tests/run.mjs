@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const CHECKS = ['pace', 'underworks', 'warhead', 'xfire', 'ironclad', 'effects', 'keyboard', 'launcher', 'longshot'];
+const CHECKS = ['pace', 'underworks', 'warhead', 'xfire', 'ironclad', 'xfire-base', 'effects', 'keyboard', 'launcher', 'longshot'];
 let failed = 0;
 const run = (name) => new Promise((done) => {
   const t0 = Date.now();

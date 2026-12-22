@@ -19,7 +19,7 @@
         // that (bump XFIRE_VERSION and the ?v= values on each release); if
         // startup still fails, reload once (revalidates the cache), then
         // show the error instead of hanging on the loading screen.
-        window.XFIRE_VERSION = '20261222o';
+        window.XFIRE_VERSION = '20261222p';
         window.addEventListener('error', function (e) {
             if (window.__xfireBooted) return;
             var key = 'xfire_boot_retry';
@@ -37,12 +37,12 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
         });
     </script>
-    <link rel="stylesheet" href="shared/ui.css?v=20261222o">
-    <link rel="stylesheet" href="styles.css?v=20261222o">
-    <script src="constants.js?v=20261222o"></script>
-    <script src="audio.js?v=20261222o"></script>
-    <script src="sfx.js?v=20261222o"></script>
-    <script src="spriteGenerator.js?v=20261222o"></script>
+    <link rel="stylesheet" href="shared/ui.css?v=20261222p">
+    <link rel="stylesheet" href="styles.css?v=20261222p">
+    <script src="constants.js?v=20261222p"></script>
+    <script src="audio.js?v=20261222p"></script>
+    <script src="sfx.js?v=20261222p"></script>
+    <script src="spriteGenerator.js?v=20261222p"></script>
     <!-- pre-rendered 3D asset pack (tools/asset-baker); optional - the game
          falls back to procedural sprites if these are missing -->
     <script src="assets/sprites/survivors.bundle.js?v=20261221d" defer></script>
@@ -99,6 +99,7 @@
         <div id="touchCmdBar">
             <button id="tcAttack" title="Attack-move">&#9876;</button>
             <button id="tcDeselect" title="Deselect">&#10005;</button>
+            <button id="tcRepair" title="Repair"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.6 6.3l-3.7 3.7-3-.9-.9-3 3.7-3.7a6 6 0 0 0-7.6 7.7L2.6 17.6a2.7 2.7 0 0 0 3.8 3.8l7.5-7.5a6 6 0 0 0 7.7-7.6z"/></svg><small></small></button>
         </div>
         <button id="tcPause" title="Pause">| |</button>
         <button id="tcFullscreen" title="Fullscreen">&#x26F6;</button>
@@ -317,12 +318,12 @@
     </div>
 
     <script src="assets/sprites-hq/desert-props.bundle.js?v=20261221e" defer></script>
-    <script defer src="shared/forge.js?v=20261222o"></script>
-    <script defer src="shared/painter.js?v=20261222o"></script>
-    <script defer src="battle-fx.js?v=20261222o"></script>
-    <script defer src="terrain.js?v=20261222o"></script>
-    <script defer src="render.js?v=20261222o"></script>
-    <script defer src="game-engine.js?v=20261222o"></script>
+    <script defer src="shared/forge.js?v=20261222p"></script>
+    <script defer src="shared/painter.js?v=20261222p"></script>
+    <script defer src="battle-fx.js?v=20261222p"></script>
+    <script defer src="terrain.js?v=20261222p"></script>
+    <script defer src="render.js?v=20261222p"></script>
+    <script defer src="game-engine.js?v=20261222p"></script>
     <script>
         // Menu background FX: spots in image pixels of keyart.webp
         // (1536x1024); styles.css maps them onto the cover background.
