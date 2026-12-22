@@ -16,7 +16,7 @@
   back here (no direct links between games). Works from file:// too: the pictures then
   fade instead of burning (shared/stage.js needs http to read them).
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222n">
+<link rel="stylesheet" href="shared/ui.css?v=20261222o">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--ink); }
@@ -52,7 +52,7 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* all games */
-.strip { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(8px, 1vw, 18px); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
+.strip { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(8px, 1vw, 18px); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
 .tile { position: relative; display: block; min-width: 0; color: var(--muted); text-decoration: none; outline: 0; }
 .tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--plate-3); clip-path: var(--cut); opacity: 0.62; transition: opacity 0.2s, transform 0.3s var(--ease); }
 .tile::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1; background: var(--c); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.35s var(--ease); }
@@ -75,13 +75,13 @@ body.launch .fade { opacity: 1; }
   .tile img { aspect-ratio: 16 / 7; }
   .tile .nm { margin-top: 5px; font-size: 16px; }
 }
-/* upright: picture on top, text below it, games in two rows of three */
+/* upright: picture on top, text below it, games in two rows */
 @media (orientation: portrait) {
   .stage { bottom: 38%; }
   .stage::after { background: linear-gradient(0deg, #100b09 0%, rgba(16, 11, 9, 0.9) 30%, rgba(16, 11, 9, 0.62) 46%, rgba(16, 11, 9, 0) 74%), linear-gradient(180deg, rgba(16, 11, 9, 0.6) 0%, rgba(16, 11, 9, 0) 20%); }
   .lead { align-self: end; padding-bottom: 22px; }
   .lead .title { font-size: clamp(60px, 19vw, 150px); }
-  .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding-bottom: 20px; }
+  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; padding-bottom: 20px; }
   .tile .nm { font-size: 17px; margin-top: 6px; }
 }
 @media (orientation: portrait) and (max-width: 440px) { .tile .gn { white-space: normal; } }
@@ -107,12 +107,13 @@ body.launch .fade { opacity: 1; }
     <a class="tile" href="warhead.html" data-key="warhead" style="--c:#ffb03a"><img src="assets/collection/warhead-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Warhead</span><span class="gn">Pinball</span></a>
     <a class="tile" href="neonregent.html" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Neon Regent</span><span class="gn">Open world</span></a>
     <a class="tile" href="dustline.html" data-key="dustline" style="--c:#ff9438"><img src="assets/collection/dustline-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Dustline</span><span class="gn">Turn-based strategy</span></a>
+    <a class="tile" href="longshot.html" data-key="longshot" style="--c:#ff5a2a"><img src="assets/collection/longshot-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Longshot</span><span class="gn">Sniper</span></a>
   </nav>
 </div>
 <div class="fade"></div>
 
-<script src="shared/forge.js?v=20261222n"></script>
-<script src="shared/stage.js?v=20261222n"></script>
+<script src="shared/forge.js?v=20261222o"></script>
+<script src="shared/stage.js?v=20261222o"></script>
 <script>
 (function () {
   'use strict';
@@ -121,7 +122,8 @@ body.launch .fade { opacity: 1; }
     "underworks": {"t": ["UNDER", "WORKS"], "g": "Run and gun", "d": "Down into the machine works. Shoot them until they reel, then smash them. Alone or side by side.", "f": ["1 or 2 players", "Keyboard, controller or touch"], "c": "#57e0c8", "x": 0.6, "y": 0.55},
     "warhead": {"t": ["WAR", "HEAD"], "g": "Pinball", "d": "Ramps, multiball and a cannon on a table that fights back: the sentry gun shoots at your ball.", "f": ["1 player", "Keyboard or touch"], "c": "#ffb03a", "x": 0.82, "y": 0.45},
     "neonregent": {"t": ["NEON", " REGENT"], "g": "Open world", "d": "Forty-one years later: HALOGEN, a city of rain and neon built from what was left.", "f": ["1 player", "In development"], "c": "#ff4fa3", "x": 0.64, "y": 0.45},
-    "dustline": {"t": ["DUST", "LINE"], "g": "Turn-based strategy", "d": "The war for the pipelines. Take the oil regions turn by turn and fight every clash out on the field.", "f": ["1 player", "In development"], "c": "#ff9438", "x": 0.58, "y": 0.45}};
+    "dustline": {"t": ["DUST", "LINE"], "g": "Turn-based strategy", "d": "The war for the pipelines. Take the oil regions turn by turn and fight every clash out on the field.", "f": ["1 player", "In development"], "c": "#ff9438", "x": 0.58, "y": 0.45},
+    "longshot": {"t": ["LONG", "SHOT"], "g": "Sniper", "d": "One rifle on a ridge, a burnt city below. Find the mutants with your eyes, kill them through the scope before they climb up to you.", "f": ["1 player", "Mouse, keyboard or touch", "In development"], "c": "#ff5a2a", "x": 0.8, "y": 0.5}};
   const $ = (id) => document.getElementById(id), page = $('page'), stage = $('stage'), lead = $('lead'), play = $('play');
   const tiles = [...document.querySelectorAll('.tile')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {

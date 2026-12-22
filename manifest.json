@@ -1,7 +1,7 @@
 {
   "name": "THE XFIRE COLLECTION",
   "short_name": "XFIRE",
-  "description": "XFire and its sister games: RTS, tank combat, run-and-gun, pinball, open world",
+  "description": "XFire and its sister games: RTS, tank combat, run-and-gun, pinball, open world, sniper",
   "start_url": "index.html",
   "display": "fullscreen",
   "background_color": "#0d0d1a",
