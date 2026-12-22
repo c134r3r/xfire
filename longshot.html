@@ -13,7 +13,7 @@
   LONGSHOT - a sniper on a ridge over a burnt city full of mutants.
   Plain scripts in longshot/, no build step; works from file:// too. Needs WebGL 2.
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222w">
+<link rel="stylesheet" href="shared/ui.css?v=20261222x">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root { --accent: #ff5a2a; }
@@ -142,14 +142,29 @@ body.playing:not(.touch) #game { cursor: none; }
 <div class="overlay ui hidden" id="pauseScreen">
   <div class="panel plate">
     <div class="title">Paused</div>
-    <div class="actions">
+    <div class="actions" id="pauseMenu">
       <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="helpBtn">Controls</button>
       <button class="btn secondary" id="soundBtn">Sound: on</button>
       <button class="btn secondary" id="musicBtn">Music: on</button>
       <button class="btn secondary" id="sensBtn">Aiming: normal</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="hintBtn">Show hints again</button>
       <button class="btn secondary" id="quitBtn">End game</button>
+    </div>
+    <div class="pause-help hidden" id="pauseHelp">
+      <div class="controls kb">
+        <div><span class="key">Mouse</span> look &nbsp; <span class="key">Right</span><span class="key">F</span> scope &nbsp; <span class="key">Left</span> fire</div>
+        <div><span class="key">Wheel</span><span class="key">Q</span><span class="key">E</span> zoom &nbsp; <span class="key">Space</span> hold breath &nbsp; <span class="key">R</span> reload</div>
+        <div><span class="key">1</span> rifle &nbsp; <span class="key">2</span> rocket launcher &nbsp; <span class="key">3</span> machine gun &nbsp; <span class="key">G</span> roll a barrel</div>
+        <div><span class="key">S</span> hold to duck &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+      </div>
+      <div class="controls tc">
+        <div>Drag to aim, <span class="key">Scope</span> to zoom in, <span class="key">Fire</span> to shoot</div>
+        <div><span class="key">Weapon</span> switches between rifle, rocket launcher and machine gun</div>
+        <div>Hold <span class="key">Steady</span> for a calm sight, <span class="key">Duck</span> when something flies at you</div>
+      </div>
+      <div class="actions"><button class="btn secondary" id="helpBackBtn">Back</button></div>
     </div>
     <div class="hint" id="fxNote"></div>
   </div>
@@ -167,19 +182,19 @@ body.playing:not(.touch) #game { cursor: none; }
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222w"></script>
-<script src="longshot/00-core.js?v=20261222w"></script>
-<script src="longshot/01-ballistics.js?v=20261222w"></script>
-<script src="longshot/02-city.js?v=20261222w"></script>
-<script src="longshot/02b-bodies.js?v=20261222w"></script>
-<script src="longshot/03-mutants.js?v=20261222w"></script>
-<script src="longshot/03b-vehicles.js?v=20261222w"></script>
-<script src="longshot/04-game.js?v=20261222w"></script>
-<script src="longshot/04b-gear.js?v=20261222w"></script>
-<script src="longshot/05-audio.js?v=20261222w"></script>
-<script src="longshot/06a-mesh.js?v=20261222w"></script>
-<script src="longshot/06-gl.js?v=20261222w"></script>
-<script src="longshot/07-hud.js?v=20261222w"></script>
-<script src="longshot/08-main.js?v=20261222w"></script>
+<script src="shared/forge.js?v=20261222x"></script>
+<script src="longshot/00-core.js?v=20261222x"></script>
+<script src="longshot/01-ballistics.js?v=20261222x"></script>
+<script src="longshot/02-city.js?v=20261222x"></script>
+<script src="longshot/02b-bodies.js?v=20261222x"></script>
+<script src="longshot/03-mutants.js?v=20261222x"></script>
+<script src="longshot/03b-vehicles.js?v=20261222x"></script>
+<script src="longshot/04-game.js?v=20261222x"></script>
+<script src="longshot/04b-gear.js?v=20261222x"></script>
+<script src="longshot/05-audio.js?v=20261222x"></script>
+<script src="longshot/06a-mesh.js?v=20261222x"></script>
+<script src="longshot/06-gl.js?v=20261222x"></script>
+<script src="longshot/07-hud.js?v=20261222x"></script>
+<script src="longshot/08-main.js?v=20261222x"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@
   wasteland: Survivors hold a ridge against the Series 9 machines.
   Plain scripts in warhead/, no build step; works from file:// too.
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222w">
+<link rel="stylesheet" href="shared/ui.css?v=20261222x">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body {
@@ -66,34 +66,50 @@ html, body {
 <div class="overlay ui hidden" id="pauseScreen">
   <div class="panel plate">
     <div class="title">Paused</div>
-    <div class="actions">
+    <div class="actions" id="pauseMenu">
       <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="helpBtn">Controls</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="quitBtn">End game</button>
+    </div>
+    <div class="pause-help hidden" id="pauseHelp">
+      <div class="controls">
+        <div id="pauseKb">
+          <div><span class="key">Shift</span><span class="key">Z</span><span class="key">&larr;</span> left flipper &nbsp; <span class="key">Shift</span><span class="key">/</span><span class="key">&rarr;</span> right flipper</div>
+          <div><span class="key">Space</span> hold and let go to plunge, fires the loaded cannon</div>
+          <div><span class="key">&uarr;</span><span class="key">W</span> nudge &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+        </div>
+        <div id="pauseTouch" class="hidden">
+          <div>Tap the left or right half to flip</div>
+          <div><span class="key">Launch</span> hold and let go to plunge, tap to fire</div>
+          <div>Two fingers up to nudge, too hard and the table tilts</div>
+        </div>
+      </div>
+      <div class="actions"><button class="btn secondary" id="helpBackBtn">Back</button></div>
     </div>
     <div class="hint" id="fxNote"></div>
   </div>
 </div>
 
 <script src="assets/keyart.bundle.js?v=20261221a"></script>
-<script src="shared/forge.js?v=20261222w"></script>
+<script src="shared/forge.js?v=20261222x"></script>
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/util.js?v=20261222w"></script>
-<script src="warhead/00-core.js?v=20261222w"></script>
-<script src="warhead/01-table.js?v=20261222w"></script>
-<script src="warhead/02-audio.js?v=20261222w"></script>
-<script src="warhead/03-physics.js?v=20261222w"></script>
-<script src="warhead/04-dmd.js?v=20261222w"></script>
-<script src="warhead/05-rules.js?v=20261222w"></script>
-<script src="warhead/05b-specials.js?v=20261222w"></script>
-<script src="warhead/06-art.js?v=20261222w"></script>
-<script src="warhead/07-render.js?v=20261222w"></script>
-<script src="warhead/07b-scene.js?v=20261222w"></script>
-<script src="warhead/07c-photo.js?v=20261222w"></script>
-<script src="warhead/07d-mesh.js?v=20261222w"></script>
-<script src="warhead/07e-gl.js?v=20261222w"></script>
-<script src="warhead/07f-panels.js?v=20261222w"></script>
-<script src="warhead/08-main.js?v=20261222w"></script>
+<script src="shared/util.js?v=20261222x"></script>
+<script src="warhead/00-core.js?v=20261222x"></script>
+<script src="warhead/01-table.js?v=20261222x"></script>
+<script src="warhead/02-audio.js?v=20261222x"></script>
+<script src="warhead/03-physics.js?v=20261222x"></script>
+<script src="warhead/04-dmd.js?v=20261222x"></script>
+<script src="warhead/05-rules.js?v=20261222x"></script>
+<script src="warhead/05b-specials.js?v=20261222x"></script>
+<script src="warhead/06-art.js?v=20261222x"></script>
+<script src="warhead/07-render.js?v=20261222x"></script>
+<script src="warhead/07b-scene.js?v=20261222x"></script>
+<script src="warhead/07c-photo.js?v=20261222x"></script>
+<script src="warhead/07d-mesh.js?v=20261222x"></script>
+<script src="warhead/07e-gl.js?v=20261222x"></script>
+<script src="warhead/07f-panels.js?v=20261222x"></script>
+<script src="warhead/08-main.js?v=20261222x"></script>
 </body>
 </html>

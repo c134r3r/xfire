@@ -455,10 +455,14 @@ async function endTurn() {
 function setPaused(p) {
   if (game.mode === 'menu' || game.mode === 'over') return;
   if (p) showFx();
-  game.paused = p; show('pauseScreen', p);
+  game.paused = p; show('pauseScreen', p); pauseHelp(false);
   $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'If you quit now the battle is abandoned, and the campaign resumes from the start of this turn.' : 'The campaign is saved each turn.';
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
+// the controls list from the pause menu
+function pauseHelp(on) { $('pauseMenu').classList.toggle('hidden', on); $('pauseHelp').classList.toggle('hidden', !on); }
+$('helpBtn').addEventListener('click', () => pauseHelp(true));
+$('helpBackBtn').addEventListener('click', () => pauseHelp(false));
 $('musicToggleBtn').addEventListener('click', () => Music.toggle());
 Music.label();
 const showFx = window.Forge ? Forge.control($('fxBtn'), $('fxNote')) : () => {};

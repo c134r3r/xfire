@@ -19,8 +19,10 @@ const UI = {
   },
   pause(on) {
     if (Game.state !== 'play' || on === this.paused) return; this.paused = on; this.release();
-    if (on) { showFx(); $('hintBtn').textContent = 'Show hints again'; this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); $('resumeBtn').focus({ preventScroll: true }); } else { this.open(null); this.lock(); clock.reset(); if (Snd.ac) Snd.ac.resume(); }
+    if (on) { showFx(); this.helpView(false); $('hintBtn').textContent = 'Show hints again'; this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); $('resumeBtn').focus({ preventScroll: true }); } else { this.open(null); this.lock(); clock.reset(); if (Snd.ac) Snd.ac.resume(); }
   },
+  // the controls list from the pause menu (keyboard or touch, by the CSS class on <body>)
+  helpView(on) { $('pauseMenu').classList.toggle('hidden', on); $('pauseHelp').classList.toggle('hidden', !on); },
   quit() { this.paused = false; if (Snd.ac) Snd.ac.resume(); Game.menu(); this.open('menuScreen'); $('startBtn').focus({ preventScroll: true }); },
   release() { this.keys = {}; Game.holding = false; Game.firing = false; Gear.plot(false); Game.setDuck(false); },
   over() {
@@ -79,6 +81,8 @@ $('startBtn').addEventListener('click', () => UI.begin()); $('againBtn').addEven
 $('resumeBtn').addEventListener('click', () => UI.pause(false)); $('quitBtn').addEventListener('click', () => UI.quit());
 $('musicBtn').addEventListener('click', () => { Music.toggle(); label(); });
 $('hintBtn').addEventListener('click', () => { Hints.again(); $('hintBtn').textContent = 'Hints: on resume'; });
+$('helpBtn').addEventListener('click', () => UI.helpView(true));
+$('helpBackBtn').addEventListener('click', () => UI.helpView(false));
 $('soundBtn').addEventListener('click', () => { Snd.init(); Snd.toggle(); if (UI.paused && Snd.ac) Snd.ac.suspend(); label(); });
 $('sensBtn').addEventListener('click', () => { UI.sens = SENS[(SENS.findIndex((s) => s[0] === UI.sens) + 1) % 3][0]; store.set('sens', UI.sens); label(); });
 const fxShow = Forge.control($('fxBtn'), $('fxNote')), fxNote = () => { $('fxNote').textContent = 'Effects apply at the next start. Off: lowest quality.'; }, showFx = () => { fxShow(); fxNote(); }; $('fxBtn').addEventListener('click', fxNote);

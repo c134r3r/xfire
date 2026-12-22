@@ -19,7 +19,7 @@
         // that (bump XFIRE_VERSION and the ?v= values on each release); if
         // startup still fails, reload once (revalidates the cache), then
         // show the error instead of hanging on the loading screen.
-        window.XFIRE_VERSION = '20261222w';
+        window.XFIRE_VERSION = '20261222x';
         window.addEventListener('error', function (e) {
             if (window.__xfireBooted) return;
             var key = 'xfire_boot_retry';
@@ -37,12 +37,12 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
         });
     </script>
-    <link rel="stylesheet" href="shared/ui.css?v=20261222w">
-    <link rel="stylesheet" href="styles.css?v=20261222w">
-    <script src="constants.js?v=20261222w"></script>
-    <script src="audio.js?v=20261222w"></script>
-    <script src="sfx.js?v=20261222w"></script>
-    <script src="spriteGenerator.js?v=20261222w"></script>
+    <link rel="stylesheet" href="shared/ui.css?v=20261222x">
+    <link rel="stylesheet" href="styles.css?v=20261222x">
+    <script src="constants.js?v=20261222x"></script>
+    <script src="audio.js?v=20261222x"></script>
+    <script src="sfx.js?v=20261222x"></script>
+    <script src="spriteGenerator.js?v=20261222x"></script>
     <!-- pre-rendered 3D asset pack (tools/asset-baker); optional - the game
          falls back to procedural sprites if these are missing -->
     <script src="assets/sprites/survivors.bundle.js?v=20261221d" defer></script>
@@ -253,6 +253,7 @@
     <div id="pauseScreen" class="fullscreen-overlay hidden">
         <div class="menu-container">
             <h1 class="menu-title">Paused</h1>
+            <div id="pauseMenu">
             <div class="pause-settings">
                 <div class="mixer-row">
                     <label for="musicVolume">Music</label>
@@ -281,7 +282,41 @@
             </div>
             <div class="menu-buttons">
                 <button id="resumeBtn" class="menu-btn">Resume (P)</button>
-                <button id="quitBtn" class="menu-btn secondary">Quit to Menu</button>
+                <div class="pause-row">
+                    <button id="helpBtn" class="menu-btn secondary">Controls</button>
+                    <button id="quitBtn" class="menu-btn secondary">Quit to Menu</button>
+                </div>
+            </div>
+            </div>
+            <div id="pauseHelp" class="hidden">
+                <div class="pause-help-title">Controls</div>
+                <div id="pauseKb">
+                    <b>Left-click / drag</b><span>Select, box-select units</span>
+                    <b>Double-click</b><span>Select all of that type on screen</span>
+                    <b>Right-click</b><span>Move, attack, set rally point</span>
+                    <b>Click own building</b><span>Selected units guard it</span>
+                    <b>A + left-click</b><span>Attack-move, engage on the way</span>
+                    <b>S</b><span>Stop</span>
+                    <b>Q  ·  F2</b><span>Select idle army  ·  whole army</span>
+                    <b>Ctrl+1-9 / 1-9</b><span>Assign / recall a group</span>
+                    <b>Wheel  ·  +/-</b><span>Zoom toward the cursor</span>
+                    <b>Arrows / screen edge</b><span>Scroll the map</span>
+                    <b>B</b><span>Repair the selected building</span>
+                    <b>Tab  ·  P / Esc</b><span>Sidebar tabs  ·  pause</span>
+                    <b>F1</b><span>Full controls list, in the game</span>
+                </div>
+                <div id="pauseTouch">
+                    <b>Tap a unit or building</b><span>Select it. Hold and drag to box-select</span>
+                    <b>Tap the map</b><span>With units selected: move or attack there</span>
+                    <b>&#9876; button</b><span>Attack-move on the next tap</span>
+                    <b>Drag  ·  pinch</b><span>Pan the camera  ·  zoom</span>
+                    <b>Double-tap</b><span>Select all units of that type</span>
+                    <b>&#9654; button</b><span>Open or close the build menu</span>
+                    <b>Wrench</b><span>Repair a damaged building (tap it first)</span>
+                </div>
+                <div class="menu-buttons">
+                    <button id="helpBackBtn" class="menu-btn secondary">Back</button>
+                </div>
             </div>
         </div>
     </div>
@@ -318,12 +353,12 @@
     </div>
 
     <script src="assets/sprites-hq/desert-props.bundle.js?v=20261221e" defer></script>
-    <script defer src="shared/forge.js?v=20261222w"></script>
-    <script defer src="shared/painter.js?v=20261222w"></script>
-    <script defer src="battle-fx.js?v=20261222w"></script>
-    <script defer src="terrain.js?v=20261222w"></script>
-    <script defer src="render.js?v=20261222w"></script>
-    <script defer src="game-engine.js?v=20261222w"></script>
+    <script defer src="shared/forge.js?v=20261222x"></script>
+    <script defer src="shared/painter.js?v=20261222x"></script>
+    <script defer src="battle-fx.js?v=20261222x"></script>
+    <script defer src="terrain.js?v=20261222x"></script>
+    <script defer src="render.js?v=20261222x"></script>
+    <script defer src="game-engine.js?v=20261222x"></script>
     <script>
         // Menu background FX: spots in image pixels of keyart.webp
         // (1536x1024); styles.css maps them onto the cover background.

@@ -5052,12 +5052,19 @@ function startGame() {
     if (typeof MusicEngine !== 'undefined') MusicEngine.start();
 }
 
+// the controls list from the pause menu
+function pauseHelpView(on) {
+    document.getElementById('pauseMenu').classList.toggle('hidden', on);
+    document.getElementById('pauseHelp').classList.toggle('hidden', !on);
+}
+
 function togglePause() {
     if (game.status !== 'PLAYING' && game.status !== 'PAUSED') return;
 
     if (game.status === 'PLAYING') {
         game.status = 'PAUSED';
         game.paused = true;
+        pauseHelpView(false);
         showScreen('pauseScreen');
         if (typeof MusicEngine !== 'undefined') MusicEngine.stop();
     } else if (game.status === 'PAUSED') {
@@ -5372,6 +5379,8 @@ function setupMenuHandlers() {
     // In-game HUD buttons and the command bar under the selection panel
     document.getElementById('hudPause')?.addEventListener('click', () => togglePause());
     document.getElementById('hudHelp')?.addEventListener('click', () => { game.showHelp = !game.showHelp; });
+    document.getElementById('helpBtn')?.addEventListener('click', () => pauseHelpView(true));
+    document.getElementById('helpBackBtn')?.addEventListener('click', () => pauseHelpView(false));
     document.querySelectorAll('#commandBar .cmd-btn').forEach(btn => {
         btn.addEventListener('mousedown', (e) => {
             e.stopPropagation();

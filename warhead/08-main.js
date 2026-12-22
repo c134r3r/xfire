@@ -19,13 +19,23 @@ const UI = {
     if (p) showFx();
     else if (this.pause.contains(document.activeElement)) document.activeElement.blur();
     this.pause.classList.toggle('hidden', !p);
+    this.helpView(false);
     if (Snd.ac) { if (p) Snd.ac.suspend(); else Snd.ac.resume(); }
+  },
+  // the controls list from the pause menu
+  helpView(on) {
+    document.getElementById('pauseMenu').classList.toggle('hidden', on);
+    document.getElementById('pauseHelp').classList.toggle('hidden', !on);
   }
 };
 if (UI.touch) {
   document.getElementById('kbControls').classList.add('hidden');
   document.getElementById('touchControls').classList.remove('hidden');
+  document.getElementById('pauseKb').classList.add('hidden');
+  document.getElementById('pauseTouch').classList.remove('hidden');
 }
+document.getElementById('helpBtn').addEventListener('click', () => UI.helpView(true));
+document.getElementById('helpBackBtn').addEventListener('click', () => UI.helpView(false));
 Snd.muted = store.get('muted', false);
 
 // ---------- flipper and action controls (shared by keys and touch) ----------
