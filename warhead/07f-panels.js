@@ -1,17 +1,26 @@
 'use strict';
 // ============================================================
-// WARHEAD - what stands beside the table when the GPU draws it (07e-gl.js)
+// WARHEAD - what stands beside the table, with and without the GPU
 // Left the backglass with the shots of the table: the lamp in front of a
 // name is lit when that shot is worth something right now. Right the
 // display, the score and what is collected so far. Each part is redrawn
 // only when something in it changed; the table never waits for text.
 // ============================================================
 const Panels = {
-  sig: {}, art: null, pops: false,
+  sig: {}, art: null, pops: false, layers: {},
   hd: (w, s) => `${w} ${s}px "Barlow Condensed", "Arial Narrow", sans-serif`,
   ui: (w, s) => `${w} ${s}px Barlow, "Segoe UI", sans-serif`,
   reset() { this.sig = {}; this.art = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); },
   changed(name, s) { if (this.sig[name] === s) return false; this.sig[name] = s; return true; },
+  // Without the GPU the whole screen is painted anew every frame, so each side
+  // keeps a layer of its own that is repainted only when something in it changed.
+  layer(name, r) {
+    const d = view.dpr;
+    let c = this.layers[name];
+    if (!c || c.width !== Math.ceil(r.w * d) || c.height !== Math.ceil(r.h * d)) { c = this.layers[name] = mkCanvas(r.w * d, r.h * d); delete this.sig[name]; }
+    this[name](r, c.getContext('2d'), r.x, r.y);
+    ctx.drawImage(c, Math.round(r.x * d) / d, Math.round(r.y * d) / d, c.width / d, c.height / d);
+  },
 
   SHOTS: [
     ['orbit', 'Orbit', 'Two spins light a mission', '#57e07a'], ['rampL', 'Supply run', 'Ramps charge the cannon', '#ff7a2e'], ['rampR', 'Ridge run', 'Jackpots in multiball', '#5fd4e6'],
@@ -40,12 +49,12 @@ const Panels = {
     return ['Clear the barricade', 'Three drop targets open the bunker'];
   },
 
-  left(r) {
+  left(r, g = ctx, ox = 0, oy = 0) {
     const lit = this.SHOTS.map(s => this.shotLit(s[0])), fl = Math.min(1, FX.flashes.reduce((a, f) => a + f.a, 0)), q = Math.round(fl * 6);
     const beat = game.state === 'play' ? (game.mb ? (game.t >> 3) % 2 : 0) : (game.t >> 5) % 4;
     if (!this.changed('left', lit.join() + q + beat + r.w + r.h + (backglass.naturalWidth || 0) + GLT.font)) return;
-    const g = ctx, d = view.dpr;
-    if (!this.art || this.art.width !== Math.round(r.w * d)) {
+    const d = view.dpr;
+    if (!this.art || this.art.width !== Math.ceil(r.w * d)) {
       const c = this.art = mkCanvas(r.w * d, r.h * d), b = c.getContext('2d'); b.scale(d, d); b.fillStyle = '#100b09'; b.fillRect(0, 0, r.w, r.h);
       if (backglass.complete && backglass.naturalWidth) {   // the tower and the battle below the logo of the key art
         const iw = backglass.naturalWidth, ih = backglass.naturalHeight, H2 = r.h * 0.66, sh = ih * 0.6, sw = Math.min(iw, sh * r.w / H2); b.drawImage(backglass, iw * 0.5 - sw / 2, ih * 0.4, sw, sh, 0, 0, r.w, H2);
@@ -54,7 +63,7 @@ const Panels = {
       const fs = Math.min(r.w * 0.235, r.h * 0.13); b.font = this.hd(700, fs); b.textBaseline = 'alphabetic'; const w1 = b.measureText('WAR').width, w2 = b.measureText('HEAD').width, x0 = r.w * 0.075;
       b.fillStyle = '#f6ede2'; b.fillText('WAR', x0, fs * 0.98); b.fillStyle = '#ff7a2e'; b.fillText('HEAD', x0 + w1, fs * 0.98); void w2;
     }
-    g.setTransform(d, 0, 0, d, 0, 0); g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.drawImage(this.art, r.x, r.y, r.w, r.h);
+    g.setTransform(d, 0, 0, d, -ox * d, -oy * d); g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.drawImage(this.art, r.x, r.y, r.w, r.h);
     // the lamps behind the glass
     const gl = game.state === 'play' ? 0.18 + 0.8 * q / 6 + beat * 0.12 : 0.14 + 0.05 * beat, y0 = r.y + r.h * 0.33, R = r.w * 0.85; g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, gl);
     const gr = g.createRadialGradient(r.x + r.w / 2, y0, 0, r.x + r.w / 2, y0, R); gr.addColorStop(0, 'rgba(255,146,62,0.5)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gr; g.fillRect(r.x, r.y, r.w, r.h * 0.62); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -69,12 +78,12 @@ const Panels = {
     g.restore();
   },
 
-  right(r) {
+  right(r, g = ctx, ox = 0, oy = 0) {
     const gm = game, [t1, t2] = this.goal(), live = gm.state === 'play' || gm.state === 'bonus';
     const s = [gm.state, gm.score, gm.ball, gm.extraBalls, gm.bonusX, gm.locks, gm.lockLit, gm.arm, gm.missionsWon, gm.mission && gm.mission.id, gm.missionLit, gm.nextMission, gm.lanes, gm.tiltWarn, gm.tilted, gm.mb, gm.jackpots, t1, t2, r.w, r.h, GLT.font, gm.last].join();
     if (!this.changed('right', s)) return; this.sig.dmd = 0;
-    const g = ctx, d = view.dpr, D = view.dmd, x = r.x + r.w * 0.075, w = r.w * 0.85, top = D.y + D.h + 14;
-    g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#100b09'; g.fillRect(r.x, r.y, r.w, r.h); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    const d = view.dpr, D = view.dmd, x = r.x + r.w * 0.075, w = r.w * 0.85, top = D.y + D.h + 14;
+    g.setTransform(d, 0, 0, d, -ox * d, -oy * d); g.fillStyle = '#100b09'; g.fillRect(r.x, r.y, r.w, r.h); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     const f = clamp(r.w / 20, 13, 19); let y = top;
     const label = (t, yy, xx = x) => { g.font = this.hd(600, f); g.fillStyle = '#b9aa9b'; g.fillText(t, xx, yy); };
     const score = fmt(live ? gm.score : gm.hiscores[0][1]); let fs = clamp(r.w * 0.17, 34, 76); g.font = this.hd(700, fs); while (g.measureText(score).width > w && fs > 22) { fs -= 2; g.font = this.hd(700, fs); }

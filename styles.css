@@ -138,7 +138,7 @@ kbd {
 .hud-chip.time { color: var(--text-2); }
 .hud-sub {
     font-family: var(--font-num);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--good);
 }
@@ -255,7 +255,7 @@ kbd {
     text-transform: uppercase;
     font-size: 12px;
 }
-.sel-empty small { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; line-height: 1.35; }
+.sel-empty small { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; line-height: 1.35; }
 
 .sel-single { display: flex; gap: 8px; }
 .sel-portrait {
@@ -271,7 +271,7 @@ kbd {
 .sel-portrait img { width: 56px; height: 56px; }
 .sel-body { flex: 1; min-width: 0; }
 .sel-name { font-weight: 700; font-size: 15px; color: var(--text); line-height: 1.1; }
-.sel-name em { font-style: normal; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--enemy); margin-left: 4px; }
+.sel-name em { font-style: normal; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--enemy); margin-left: 4px; }
 .sel-hp {
     height: 7px;
     margin: 5px 0 2px;
@@ -281,13 +281,13 @@ kbd {
     box-shadow: inset 0 0 0 1px #000;
 }
 .sel-hp i { display: block; height: 100%; transition: width 0.2s; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.sel-hptext { font-family: var(--font-num); font-size: 11px; color: var(--text-2); }
-.sel-stats { font-size: 11px; color: var(--text-2); margin-top: 2px; }
-.sel-good { font-size: 11px; color: var(--good); }
-.sel-bad { font-size: 11px; color: var(--bad); }
-.sel-vet { font-size: 11px; color: #ffd14a; }
-.sel-tech { font-size: 11px; color: var(--tech); }
-.sel-hint { font-size: 10px; color: var(--text-3); margin-top: 3px; }
+.sel-hptext { font-family: var(--font-num); font-size: 12px; color: var(--text-2); }
+.sel-stats { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.sel-good { font-size: 12px; color: var(--good); }
+.sel-bad { font-size: 12px; color: var(--bad); }
+.sel-vet { font-size: 12px; color: #ffd14a; }
+.sel-tech { font-size: 12px; color: var(--tech); }
+.sel-hint { font-size: 12px; color: var(--text-3); margin-top: 3px; }
 .sel-queue { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .sel-qi {
     --p: 0;
@@ -322,7 +322,7 @@ kbd {
 .sel-cell img { width: 28px; height: 28px; margin-top: -3px; }
 .sel-cell i { position: absolute; left: 2px; bottom: 2px; height: 3px; border-radius: 1px; }
 .sel-cell:hover { border-color: var(--team); }
-.sel-more { display: grid; place-items: center; font-size: 11px; color: var(--text-2); }
+.sel-more { display: grid; place-items: center; font-size: 12px; color: var(--text-2); }
 
 #commandBar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 7px; }
 #commandBar.dim .cmd-btn { opacity: 0.4; }
@@ -338,17 +338,18 @@ kbd {
     font-size: 14px;
 }
 .cmd-btn:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px var(--amber); color: var(--amber-hi); }
-.cmd-btn kbd { position: absolute; right: 2px; bottom: 2px; font-size: 8px; line-height: 10px; padding: 0 2px; }
+.cmd-btn kbd { position: absolute; right: 1px; bottom: 1px; font-size: 12px; line-height: 12px; padding: 0 2px; }
 
 /* ---- build tabs ---- */
 .panel-build { display: flex; flex-direction: column; gap: 6px; }
-#buildTabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+#buildTabs { display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 2px; }
 .build-tab {
     position: relative;
     min-width: 0;
     overflow: visible;
     white-space: nowrap;
     height: 26px;
+    padding: 0;
     border: 1px solid #050607;
     border-radius: 4px 4px 1px 1px;
     background: linear-gradient(180deg, #20242a, #16191d);
@@ -415,8 +416,9 @@ kbd {
     border-radius: 3px;
     background: radial-gradient(ellipse at 50% 60%, rgba(160, 140, 100, 0.22), rgba(0, 0, 0, 0) 70%);
 }
-.build-btn img { width: 50px; height: 50px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
+.build-btn img { width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
 .build-btn-label {
+    margin-top: 2px;
     font-size: 10.5px;
     font-weight: 700;
     line-height: 1.05;
@@ -775,7 +777,6 @@ body.touch-device #sidebar { padding-right: max(6px, env(safe-area-inset-right))
 }
 @media (max-width: 900px) {
     :root { --sidebar-width: 214px; }
-    .build-tab { font-size: 9.5px; letter-spacing: 0; }
     #buildMenu { grid-template-columns: repeat(2, 1fr); }
     .hud-logo { font-size: 15px; letter-spacing: 3px; }
 }
@@ -803,11 +804,9 @@ body.touch-device #sidebar { padding-right: max(6px, env(safe-area-inset-right))
     #buildMenu { grid-template-columns: repeat(2, 1fr); }
     .build-btn { min-height: 70px; }
     .bb-icon { height: 38px; }
-    .build-btn img { width: 40px; height: 40px; }
+    .build-btn img { width: 36px; height: 36px; }
     #commandBar { display: none; }
-    .build-tab { font-size: 9px; letter-spacing: 0; }
-    .build-tab span { display: block; overflow: hidden; text-overflow: ellipsis; }
-    #selectionInfo { min-height: 40px; font-size: 11px; }
+    #selectionInfo { min-height: 40px; font-size: 12px; }
     .sel-portrait { width: 44px; height: 44px; }
     .sel-portrait img { width: 40px; height: 40px; }
 }
@@ -843,7 +842,7 @@ body.touch-device #sidebar { padding-right: max(6px, env(safe-area-inset-right))
 .hover-tip .ht-good { color: var(--good); font-size: 11.5px; }
 .hover-tip .ht-bad { color: var(--bad); font-size: 11.5px; }
 .hover-tip .ht-status { color: #9fd4ff; font-size: 11.5px; margin-top: 3px; }
-.hover-tip .ht-hint { color: var(--text-3); font-size: 11px; margin-top: 5px; }
+.hover-tip .ht-hint { color: var(--text-3); font-size: 12px; margin-top: 5px; }
 body.touch-device .hover-tip { display: none !important; }
 
 /* ============================================
@@ -990,16 +989,36 @@ body.touch-device .hover-tip { display: none !important; }
 }
 .menu-btn:hover { filter: none; transform: none; box-shadow: none; background: #ff9450; }
 .menu-btn:active { transform: none; background: #e8661b; }
-.menu-btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
 .menu-btn.secondary { background: #2c221c; box-shadow: none; font-weight: 600; }
 .menu-btn.secondary:hover { background: #40322a; color: var(--text); box-shadow: none; }
+.menu-btn:focus-visible, .menu-btn.secondary:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
 .settings-panel, .stats-box, .pause-settings { background: none; box-shadow: none; border-radius: 0; padding: 0; }
 .setting-group { margin-bottom: 0; padding: 7px 0; border-bottom: 1px solid rgba(255, 236, 214, 0.1); }
+.setting-note { font: 400 13px/1.4 var(--font-ui); color: #8f8175; padding: 4px 0; border-bottom: 1px solid rgba(255, 236, 214, 0.1); }
 .setting-group label { font: 500 16px var(--font-ui); letter-spacing: 0; text-transform: none; color: #b9aa9b; }
 .setting-group select { border: 0; border-bottom: 2px solid rgba(255, 236, 214, 0.26); border-radius: 0; background: #2c221c; font: 500 15px var(--font-ui); padding: 7px 10px; }
 .setting-group select:focus-visible { border-color: var(--accent); outline: 0; }
 .mixer-row label { text-align: left; font-size: 15px; } .toggle-setting { justify-content: flex-start; margin-left: 82px; }
 .loading-text { font: 600 18px var(--font-display); letter-spacing: 0; }
 .hud-logo { font: 700 24px/1 var(--font-display); letter-spacing: 0; }
-.hud-faction { font: 600 15px var(--font-display); letter-spacing: 0; text-transform: capitalize; }
+.hud-faction { font: 600 15px var(--font-display); letter-spacing: 0; text-transform: none; }
 .build-tab { font: 600 14.5px/1 var(--font-display); letter-spacing: 0; }
+/* narrow sidebars: the four tab names must fit side by side */
+@media (max-width: 1200px) { .build-tab { font-size: 13px; } }
+@media (pointer: coarse) and (max-width: 1000px) { .build-tab { font-size: 12px; } }
+
+/* the setup screen: room for the longest faction line */
+#settingsMenu .menu-container { width: min(92vw, 520px); }
+.setting-group select { max-width: 310px; }
+/* fingers: nothing lower than 40px */
+@media (pointer: coarse) {
+    .setting-group select { min-height: 40px; }
+    #tcPause, #tcFullscreen { height: 40px; }
+    .build-tab { min-height: 40px; }
+}
+/* a phone on its side: end screens whole without scrolling, the menu below the painted logo */
+@media (max-height: 520px) {
+    .menu-title, .menu-title.victory-title, .menu-title.defeat-title { font-size: 30px; }
+    .stats-box > div:last-child { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
+    #mainMenu { align-items: flex-end; padding-bottom: 8px; }
+}

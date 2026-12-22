@@ -54,10 +54,18 @@ Every game still runs without WebGL2: it then draws its plain canvas picture. Th
 renderer picks its quality by itself, remembers it, and switches off where even the
 lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
 behind the menu or the loading bar, so their first use does not cost a frame.
+The player's own choice is "Effects: auto / on / off" (`Forge.setting`): a button
+in the pause menu, in XFIRE a field in "Skirmish setup". It counts for all games
+and applies at the next start; the line beside it says why the effects are off.
+All menus and dialogs work from the keyboard: Tab, Enter and Space; what lies
+behind an open screen is out of reach (`inert`).
 
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
-megapixels, `&fres=0.4` bakes the ground smaller. Main-thread cost per frame:
+megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
+XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL (keyboard use
+without only):
+`node tools/collection-tests/run.mjs`. Main-thread cost per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`.
 
 ## DUSTLINE (`dustline.html`)
@@ -633,10 +641,11 @@ scripts in `warhead/`, no build step, works from `file://`.
   a glass sheet catches the room light, and fine grain at the top quality
   level. Where pixels can't be read (pages opened from `file://`) the
   balls keep the painted look.
-- **With WebGL2** (`07d-mesh.js`, `07e-gl.js`, `07f-panels.js`) the table is real
+- **With WebGL2** (`07d-mesh.js`, `07e-gl.js`) the table is real
   geometry: ramps, rails and toys as meshes, balls that mirror the table, inserts
-  that light the playfield from below, a baked shadow per lamp, and side panels
-  drawn in the same light. The points below describe the canvas version.
+  that light the playfield from below and a baked shadow per lamp. The side panels
+  (`07f-panels.js`) are the same with and without it. The points below describe the
+  canvas version.
 - **Resolution:** the canvas renders at the screen's pixel density (at
   least 1.5x for supersampling, up to 3x on phones). If the frame rate
   drops, quality steps down - bloom first, then resolution - and the step
@@ -714,11 +723,19 @@ Tests (all headless): `smoke.mjs` (scenes, errors, timing), `walk.mjs` (zone pla
 
 GitHub Pages lets browsers cache files for 10 minutes, so right after a
 deploy a browser can combine the new `xfire.html` with old scripts. Every
-local script and stylesheet therefore carries a `?v=` version: **bump the
-`?v=` values of all pages, `XFIRE_VERSION` (`xfire.html`) and `Forge.VERSION`
-(`shared/forge.js`) together on every release**; bundles under `assets/` only
-when they change. If startup still fails, a boot guard reloads once and then
-shows the error on the loading screen.
+local script and stylesheet therefore carries a `?v=` version. **Bump it on
+every release**:
+
+```
+node tools/bump-version.mjs              # today's date + next letter
+node tools/bump-version.mjs 20261230a    # or a given version
+```
+
+It writes one version into the `?v=` values of all pages, `XFIRE_VERSION`
+(`xfire.html`) and `Forge.VERSION` (`shared/forge.js`). Bundles under `assets/`
+keep their own stamps; change those only when the bundle changes. If startup
+still fails, a boot guard reloads once and then shows the error on the loading
+screen.
 
 ## Files
 
@@ -726,7 +743,8 @@ shows the error on the loading screen.
 - `shared/` — renderer, launcher picture and interface styles for all games
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
-- `tools/collection-tests/` — frame-cost measurement for all games
+- `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),
+  frame-cost measurement
 - `xfire.html` / `styles.css` — XFire UI shell, menus, HUD, sidebar
 - `constants.js` — factions, unit/building stats, weapon tables, tech tree
 - `spriteGenerator.js` — procedural isometric sprite factory (16-direction

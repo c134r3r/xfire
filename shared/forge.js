@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261222a' };
+const Forge = window.Forge = { VERSION: '20261222g' };
 
 // ---- GLSL shared by several programs ----
 const NOISE = `
@@ -380,6 +380,18 @@ Forge.setting = function (v) {
   } catch { return 'auto'; }
 };
 Forge.why = '';
+// The switch in the pause menus: the line beside it says when a choice applies and,
+// while the GPU graphics are off, why. control() cycles auto, on, off on a button
+// and returns what to call when its menu opens.
+Forge.note = () => { Forge.supported(); return 'Applies at the next start.' + (Forge.why ? ' GPU graphics off: ' + Forge.why + '.' : ''); };
+Forge.control = function (button, note) {
+  const next = { auto: 'on', on: 'off', off: 'auto' };
+  const label = () => { button.textContent = 'Effects: ' + Forge.setting(); };
+  const show = () => { label(); note.textContent = Forge.note(); };
+  button.addEventListener('click', () => { Forge.setting(next[Forge.setting()] || 'auto'); show(); });
+  label();
+  return show;
+};
 // ?fres=0.4 bakes smaller, ?fpx=0.4 renders at most 0.4 megapixels: for tests on software GL
 Forge.testRes = +(/[?&]fres=([\d.]+)/.exec(location.search) || [0, 1])[1];
 const forceLevel = +(/[?&]flevel=(\d)/.exec(location.search) || [0, -1])[1];

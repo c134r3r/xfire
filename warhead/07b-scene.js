@@ -366,7 +366,7 @@ function drawPiece(g, p) {
   if (p.layers) drawLayers(g, p.layers);
   if (p.text) {
     g.save(); planeAt(g, p.text.x, p.text.y, p.text.z);
-    g.font = '900 6.5px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Panels.hd(700, 7.5); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(p.text.s, 0.6, 0.8);
     g.fillStyle = '#fff'; g.fillText(p.text.s, 0, 0);
     g.restore();
@@ -860,7 +860,7 @@ function drawPops(g, R) {
     const sc = t < 0.14 ? 0.5 + 0.65 * (t / 0.14) : t < 0.24 ? 1.15 - 0.15 * ((t - 0.14) / 0.1) : 1;
     const fs = (13 + 5 * p.k) * q.s * sc;
     const txt = '+' + fmt(p.n);
-    g.font = GLT.on ? `700 ${fs * 1.25}px "Barlow Condensed", Arial, sans-serif` : `900 ${fs}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = Panels.hd(700, fs * 1.25); g.textAlign = 'center'; g.textBaseline = 'middle';
     const tw = g.measureText(txt).width;
     const x = clamp(q.x, R.x + tw / 2 + 6, R.x + R.w - tw / 2 - 6);
     g.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.5) : 1;

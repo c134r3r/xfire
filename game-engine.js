@@ -4603,14 +4603,12 @@ function updateCamera(frameDt = 1 / 60) {
 // MENU SYSTEM
 // ============================================
 
+// Shows one screen, or none (null). The game behind a screen is out of reach (inert).
 function showScreen(screenId) {
     document.querySelectorAll('.fullscreen-overlay').forEach(el => {
-        el.classList.add('hidden');
+        el.classList.toggle('hidden', el.id !== screenId);
     });
-    const screen = document.getElementById(screenId);
-    if (screen) {
-        screen.classList.remove('hidden');
-    }
+    for (const id of ['header', 'gameContainer', 'footer']) document.getElementById(id).inert = !!screenId;
 }
 
 function goToMainMenu() {
@@ -4645,6 +4643,11 @@ function goToMainMenu() {
 }
 
 function goToSettings() {
+    // the GPU graphics switch of all games (shared/forge.js)
+    if (window.Forge) {
+        document.getElementById('effectsSelect').value = Forge.setting();
+        document.getElementById('effectsNote').textContent = Forge.note();
+    }
     showScreen('settingsMenu');
 }
 
@@ -4710,8 +4713,7 @@ function startGame() {
     game.status = 'PLAYING';
     const hf = document.getElementById('hudFaction');
     if (hf) hf.textContent = FACTIONS[game.players[0].faction].name + ' vs ' + FACTIONS[game.players[1].faction].name;
-    showScreen('mainMenu');
-    document.getElementById('mainMenu').classList.add('hidden');
+    showScreen(null);
     
 
     // Show game interface
@@ -4750,8 +4752,7 @@ function togglePause() {
     } else if (game.status === 'PAUSED') {
         game.status = 'PLAYING';
         game.paused = false;
-        showScreen('mainMenu');
-        document.getElementById('mainMenu').classList.add('hidden');
+        showScreen(null);
         if (typeof MusicEngine !== 'undefined') MusicEngine.start();
     }
 }
@@ -4944,6 +4945,9 @@ function restoreSavedSettings() {
 }
 
 function setupMenuHandlers() {
+    const effects = document.getElementById('effectsSelect');
+    effects.addEventListener('change', () => { if (window.Forge) Forge.setting(effects.value); });
+
     // Add click sound to ALL menu buttons
     document.querySelectorAll('.menu-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -5018,8 +5022,7 @@ function setupMenuHandlers() {
         resetGame();
         initGame();
         game.status = 'PLAYING';
-        showScreen('mainMenu');
-        document.getElementById('mainMenu').classList.add('hidden');
+        showScreen(null);
         
         // Show game interface
         document.getElementById('header').classList.add('game-active');
@@ -5037,8 +5040,7 @@ function setupMenuHandlers() {
         resetGame();
         initGame();
         game.status = 'PLAYING';
-        showScreen('mainMenu');
-        document.getElementById('mainMenu').classList.add('hidden');
+        showScreen(null);
         
         // Show game interface
         document.getElementById('header').classList.add('game-active');

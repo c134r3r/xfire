@@ -11,7 +11,7 @@ const ctx = canvas.getContext('2d');
 const view = { W: 0, H: 0, dpr: 1, port: false, dmd: null, left: null, right: null, launch: null, table: null, ballSpr: null };
 const backglass = new Image();
 backglass.src = window.XFIRE_KEYART || 'assets/keyart.webp';
-backglass.onload = () => { view.bg = null; if (view.W) layout(); };   // the playfield art uses it too
+backglass.onload = () => { if (view.W) layout(); };   // the playfield art uses it too
 
 // Render resolution: the device's pixel density, at least 1.5x (ordinary
 // screens get a little supersampling, which smooths edges and the warped
@@ -110,14 +110,9 @@ function layout() {
   } else {
     view.table = camFit(W * 0.2, 6 + sa.t, W * 0.6, Hh - 12 - sa.t - sa.b);
     const t = view.table, side = Math.min(t.x - sa.l, W - t.x - t.w - sa.r) - 20;
-    if (side > 140 && GLT.on) {   // full height, edge to edge: the table stands between two plates
+    if (side > 140) {   // full height, edge to edge: the table stands between two plates
       view.left = { x: 0, y: 0, w: Math.min(t.x - 16, 400) + sa.l, h: Hh }; const rw = Math.min(W - t.x - t.w - 16, 440) + sa.r; view.right = { x: W - rw, y: 0, w: rw, h: Hh };
       const dmdW = Math.min(view.right.w * 0.88, 520); view.dmd = { x: view.right.x + (view.right.w - dmdW) / 2, y: 18 + sa.t, w: dmdW, h: Math.round(dmdW / 4.1) };
-    } else if (side > 140) {
-      view.left = { x: 10 + sa.l, y: 10, w: t.x - 20 - sa.l, h: Hh - 20 };
-      view.right = { x: t.x + t.w + 10, y: 10, w: W - t.x - t.w - 20 - sa.r, h: Hh - 20 };
-      const dmdW = Math.min(view.right.w, 520), dmdH = Math.round(dmdW / 4.2);
-      view.dmd = { x: view.right.x + (view.right.w - dmdW) / 2, y: view.right.y + 10, w: dmdW, h: dmdH };
     } else if (Math.max(t.x - sa.l, W - t.x - t.w - sa.r) >= 110) {
       // phone on its side: the display goes in a strip beside the table
       // (the one the notch leaves wider), clear of the W-A-R lanes
@@ -136,6 +131,7 @@ function layout() {
   // pause for touch screens: top right, over the empty corner beside the arch
   view.pauseBtn = { x: view.dmd.side === 'right' ? sa.l + 26 : W - sa.r - 26, y: view.port ? view.dmd.y + view.dmd.h + 26 : 26 + sa.t, r: 17 };
   if (GLT.on) { layoutGL(); return; }
+  Panels.sig = {}; Panels.art = null;
   QUAL.settle = 90;
   const front = P(XC, TH, BALL_R).s * dpr;
   view.ballSpr = ballSprite(Math.round(BALL_R * 2 * front * 1.15 + 4));
@@ -143,7 +139,6 @@ function layout() {
   for (let d = 0; d < 16; d++) { Art.cell('turret190', d, '#c8a23c'); Art.cell('turret135', d, SENTRY_COL); Art.cell('turret135', d, '#3a3330'); }
   const t = view.table;
   buildScene({ x: Math.floor(t.x - 6), y: Math.floor(t.y - 6), w: Math.ceil(t.w + 12), h: Math.ceil(t.h + 12) });
-  view.bg = null;
 }
 
 function ballSprite(px) {
@@ -279,117 +274,10 @@ const FX = {
 function blinkOn(st) { return st === 1 || (st === 2 && (game.t >> 4) % 2 === 0) || (st === 3 && (game.t >> 2) % 2 === 0); }
 
 // ---------- side panels ----------
-function drawBackglass(r) {
-  const g = ctx;
-  if (!view.bg || view.bg.w !== r.w || view.bg.h !== r.h) {
-    const c = mkCanvas(r.w * view.dpr, r.h * view.dpr), b = c.getContext('2d');
-    b.scale(view.dpr, view.dpr);
-    b.fillStyle = '#1a100b'; b.fillRect(0, 0, r.w, r.h);
-    // XFire key art, cropped to the battle below its logo, fills the middle band
-    const band = { y: r.h * 0.3, h: r.h * 0.5 };
-    if (backglass.complete && backglass.naturalWidth) {
-      const iw = backglass.naturalWidth, ih = backglass.naturalHeight;
-      const sh0 = ih * 0.44, sw0 = Math.min(iw, sh0 * r.w / band.h);
-      const shh = sw0 * band.h / r.w;
-      b.drawImage(backglass, (iw - sw0) / 2, ih * 0.41, sw0, Math.min(shh, ih * 0.57), 0, band.y, r.w, band.h);
-    }
-    const sh = b.createLinearGradient(0, 0, 0, r.h);
-    sh.addColorStop(0, 'rgba(18,12,10,1)'); sh.addColorStop(0.3, 'rgba(18,12,10,0.9)'); sh.addColorStop(0.38, 'rgba(18,12,10,0.05)');
-    sh.addColorStop(0.72, 'rgba(18,12,10,0.1)'); sh.addColorStop(0.8, 'rgba(18,12,10,0.95)'); sh.addColorStop(1, 'rgba(18,12,10,1)');
-    b.fillStyle = sh; b.fillRect(0, 0, r.w, r.h);
-    // bulbs around the title, like the light boxes on a real backglass
-    for (let i = 0; i < 18; i++) {
-      const x = r.w * (0.08 + 0.84 * i / 17);
-      for (const y of [r.h * 0.06, r.h * 0.27]) { b.fillStyle = 'rgba(255,179,92,0.5)'; b.beginPath(); b.arc(x, y, 2.4, 0, TAU); b.fill(); }
-    }
-    const fs = Math.min(r.w / 6.5, 64);
-    b.font = `900 ${fs}px Arial Black, Arial, sans-serif`;
-    b.textAlign = 'center'; b.textBaseline = 'middle';
-    if ('letterSpacing' in b) b.letterSpacing = (fs * 0.12) + 'px';
-    b.shadowColor = 'rgba(255,122,46,0.8)'; b.shadowBlur = 24;
-    b.fillStyle = '#ff7a2e'; b.fillText('WARHEAD', r.w / 2, r.h * 0.14);
-    b.shadowBlur = 0;
-    b.font = `700 ${Math.max(10, fs * 0.22)}px Segoe UI, Arial, sans-serif`;
-    if ('letterSpacing' in b) b.letterSpacing = (fs * 0.08) + 'px';
-    b.fillStyle = '#f3e9dc'; b.fillText('WASTELAND PINBALL', r.w / 2, r.h * 0.14 + fs * 0.8);
-    b.strokeStyle = 'rgba(255,122,46,0.5)'; b.lineWidth = 2; b.strokeRect(1, 1, r.w - 2, r.h - 2);
-    view.bg = { w: r.w, h: r.h, c };
-  }
-  g.drawImage(view.bg.c, r.x, r.y, r.w, r.h);
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 18; i++) {
-    const on = game.state === 'play' ? (game.t >> 3) % 18 === i || (game.t >> 3) % 18 === 17 - i : ((game.t >> 2) + i) % 6 === 0;
-    if (!on) continue;
-    const x = r.x + r.w * (0.08 + 0.84 * i / 17);
-    for (const y of [r.y + r.h * 0.06, r.y + r.h * 0.27]) g.drawImage(glowSprite('#ffb35c'), x - 10, y - 10, 20, 20);
-  }
-  g.globalCompositeOperation = 'source-over';
-  // the backglass lights chase during attract and flash on big moments
-  const fl = FX.flashes.reduce((a, f) => a + f.a, 0);
-  if (fl > 0.05) { g.fillStyle = `rgba(255,140,60,${Math.min(0.35, fl * 0.3)})`; g.fillRect(r.x, r.y, r.w, r.h); }
-  // shot guide at the bottom
-  g.fillStyle = 'rgba(243,233,220,0.75)';
-  g.font = `600 ${Math.max(10, Math.min(13, r.w / 26))}px Segoe UI, Arial, sans-serif`;
-  g.textAlign = 'left'; g.textBaseline = 'top';
-  const lines = [
-    'SUPPLY RUN / RIDGE RUN  ramps: arm the cannon, jackpots in multiball',
-    'BUNKER  behind the barricade: locks and missions',
-    'AMMO  loads the cannon, LAUNCH fires at the lit target',
-    'ORBIT  lights missions and extra ball',
-    'W-A-R lanes start a special: SENTRY GUN, MINEFIELD, BARRAGE'
-  ];
-  const lh = Math.max(14, Math.min(19, r.w / 20));
-  let y = r.y + r.h - lines.length * lh - 14;
-  for (const ln of lines) { wrapText(g, ln, r.x + 14, y, r.w - 28, lh); y += lh; }
-}
-function wrapText(g, s, x, y, w) {
-  if (g.measureText(s).width <= w) { g.fillText(s, x, y); return; }
-  let t = s;
-  while (t.length > 4 && g.measureText(t + '…').width > w) t = t.slice(0, -1);
-  g.fillText(t + '…', x, y);
-}
-
-function drawRightPanel(r) {
-  const g = ctx;
-  g.fillStyle = 'rgba(18,12,10,0.6)'; g.fillRect(r.x, r.y, r.w, r.h);
-  g.strokeStyle = 'rgba(255,122,46,0.3)'; g.lineWidth = 1; g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-  const d = view.dmd;
-  let y = d.y + d.h + 22;
-  const fs = Math.max(11, Math.min(15, r.w / 24));
-  g.textAlign = 'left'; g.textBaseline = 'top';
-  const row = (label, val, color = '#ffb35c') => {
-    g.font = `600 ${fs * 0.8}px Segoe UI, Arial`; g.fillStyle = '#a8968a'; g.fillText(label, r.x + 16, y);
-    g.font = `900 ${fs}px Arial Black, Arial`; g.fillStyle = color; g.textAlign = 'right'; g.fillText(val, r.x + r.w - 16, y - 2); g.textAlign = 'left';
-    y += fs * 1.9;
-  };
-  const gm = game;
-  if (gm.state === 'play' || gm.state === 'bonus') {
-    row('SCORE', fmt(gm.score), '#ffd84a');
-    row('BALL', gm.ball + ' / ' + BALLS_PER_GAME + (gm.extraBalls ? '  +' + gm.extraBalls : ''));
-    row('BONUS', gm.bonusX + 'X');
-    row('LOCKS', gm.mb ? 'MULTIBALL' : gm.locks + ' / 3' + (gm.lockLit ? '  LIT' : ''));
-    row('ARTILLERY', gm.mb ? (gm.superLit ? 'SUPER LIT' : '-') : (gm.arm >= 3 ? 'ARMED' : gm.arm + ' / 3'));
-    row('MISSIONS', gm.missionsWon.filter(Boolean).length + ' / 4' + (gm.mission ? '  ' + gm.mission.def.name : gm.missionLit ? '  LIT' : ''));
-    row('SPECIAL', gm.special ? gm.special.def.name + '  ' + Math.ceil(gm.special.left / 60) : gm.specialPending ? 'READY' : 'W-A-R ' + gm.lanes.filter(Boolean).length + ' / 3',
-      gm.special ? '#ff4b3e' : '#ffb35c');
-    if (gm.tiltWarn) row('TILT', 'WARNING ' + gm.tiltWarn, '#ff4b3e');
-  } else {
-    row('HIGH SCORE', fmt(gm.hiscores[0][1]), '#ffd84a');
-    row('LAST GAME', fmt(gm.last));
-  }
-  y += 6;
-  g.font = `600 ${fs * 0.78}px Segoe UI, Arial`; g.fillStyle = 'rgba(168,150,138,0.9)';
-  const help = UI.touch ? ['LEFT / RIGHT half: flippers', 'LAUNCH: plunge, fire cannon', 'Two-finger swipe up: nudge']
-    : ['SHIFT  Z  /  ←  →   flippers', 'SPACE  plunge / fire / nudge', '↑  W   nudge     P  pause     M  mute'];
-  for (const h of help) { g.fillText(h, r.x + 16, y); y += fs * 1.35; }
-}
-
 function drawDMD() {
-  const d = view.dmd, g = ctx;
+  const d = view.dmd, g = ctx, pad = 6;
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  const pad = Math.max(5, d.w * 0.018);
-  g.fillStyle = '#2b2f33'; g.fillRect(d.x - pad, d.y - pad, d.w + pad * 2, d.h + pad * 2);
-  g.strokeStyle = '#6b7178'; g.lineWidth = 1.5; g.strokeRect(d.x - pad + 0.75, d.y - pad + 0.75, d.w + pad * 2 - 1.5, d.h + pad * 2 - 1.5);
+  g.fillStyle = '#060403'; g.fillRect(d.x - pad, d.y - pad, d.w + pad * 2, d.h + pad * 2);
   // draw the dots at device resolution
   g.setTransform(1, 0, 0, 1, 0, 0);
   DMD.render(g, d.x * view.dpr, d.y * view.dpr, d.w * view.dpr, d.h * view.dpr);
@@ -422,7 +310,7 @@ function drawLaunchButton() {
       g.fillStyle = gr; g.fill();
       g.strokeStyle = on ? '#ffb07a' : 'rgba(255,122,46,0.45)'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = on ? '#fff' : 'rgba(243,233,220,0.75)';
-      g.font = `900 ${Math.min(16, r.w * 0.14)}px Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = Panels.hd(700, Math.min(18, r.w * 0.16)); g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(text, r.x + r.w / 2, r.y + r.h / 2);
       g.restore();
     };
@@ -437,7 +325,7 @@ function drawLaunchButton() {
   g.fillStyle = UI.launchHeld ? '#ff8a3c' : 'rgba(217,80,26,0.85)';
   g.beginPath(); g.arc(L.x, L.y, L.r, 0, TAU); g.fill();
   g.strokeStyle = '#ffb07a'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#fff'; g.font = `900 ${L.r * 0.34}px Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#fff'; g.font = Panels.hd(700, L.r * 0.4); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(label, L.x, L.y);
   g.restore();
 }
@@ -457,8 +345,8 @@ function render(dt, alpha) {
   const bg = g.createRadialGradient(view.W / 2, view.H * 0.3, 0, view.W / 2, view.H * 0.3, Math.max(view.W, view.H));
   bg.addColorStop(0, '#2a1a12'); bg.addColorStop(0.7, '#120c0a');
   g.fillStyle = bg; g.fillRect(0, 0, view.W, view.H);
-  if (view.left) drawBackglass(view.left);
-  if (view.right) drawRightPanel(view.right);
+  if (view.left && UI.menu.classList.contains('hidden')) Panels.layer('left', view.left);   // the menu covers that side
+  if (view.right) Panels.layer('right', view.right);
   drawTable();
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawDMD();

@@ -16,7 +16,7 @@
   back here (no direct links between games). Works from file:// too: the pictures then
   fade instead of burning (shared/stage.js needs http to read them).
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222a">
+<link rel="stylesheet" href="shared/ui.css?v=20261222g">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--ink); }
@@ -84,6 +84,7 @@ body.launch .fade { opacity: 1; }
   .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; padding-bottom: 20px; }
   .tile .nm { font-size: 17px; margin-top: 6px; }
 }
+@media (orientation: portrait) and (max-width: 440px) { .tile .gn { white-space: normal; } }
 @media (orientation: portrait) and (max-height: 700px) { .tile .gn, .lead .facts { display: none; } .lead .text { font-size: 15px; min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -110,8 +111,8 @@ body.launch .fade { opacity: 1; }
 </div>
 <div class="fade"></div>
 
-<script src="shared/forge.js?v=20261222a"></script>
-<script src="shared/stage.js?v=20261222a"></script>
+<script src="shared/forge.js?v=20261222g"></script>
+<script src="shared/stage.js?v=20261222g"></script>
 <script>
 (function () {
   'use strict';

@@ -444,12 +444,14 @@ async function endTurn() {
 // ---------- pause ----------
 function setPaused(p) {
   if (game.mode === 'menu' || game.mode === 'over') return;
+  if (p) showFx();
   game.paused = p; show('pauseScreen', p);
   $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'If you quit now the battle is abandoned, and the campaign resumes from the start of this turn.' : 'The campaign is saved each turn.';
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
 $('musicToggleBtn').addEventListener('click', () => Music.toggle());
 Music.label();
+const showFx = window.Forge ? Forge.control($('fxBtn'), $('fxNote')) : () => {};
 $('quitBtn').addEventListener('click', () => {
   setPaused(false);
   Battle.active = false; Battle.over = null; Mini.active = false; Mini.kind = null; miniPending = null; show('miniPrompt', false);
