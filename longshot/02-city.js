@@ -8,7 +8,8 @@
 const City = {
   boxes: [],              // {c, h, ax, ay, az, q, col, seed, cx, cy, r}
   fires: [], smokes: [], roofs: [], nodes: [], spots: [], mounds: [], craters: [],
-  xs: null, ys: null, H: null, barrels: []      // {p, r, boxes, gone}
+  xs: null, ys: null, H: null, barrels: [],     // {p, r, boxes, gone}
+  landmarks: []   // {name, p, boxes}
 };
 
 (function () {
@@ -23,7 +24,7 @@ const City = {
     const q = [q1[0] * cy - q1[2] * sy, q1[3] * sy + q1[1] * cy, q1[2] * cy + q1[0] * sy, q1[3] * cy - q1[1] * sy];
     const [i, j, k, w] = q;
     const e = {
-      c: [x, y, z], h: [hx, hy, hz], q, col, mat: o.mat || (col[0] > col[1] * 1.35 ? 'brick' : 'concrete'), seed: R(), cx: o.cx === undefined ? x : o.cx, cy: o.cy === undefined ? y : o.cy, r: Math.hypot(hx, hy, hz),
+      c: [x, y, z], h: [hx, hy, hz], q, col, mat: o.mat || (col[0] > col[1] * 1.35 ? 'brick' : 'concrete'), seed: o.seed === undefined ? R() : o.seed, cx: o.cx === undefined ? x : o.cx, cy: o.cy === undefined ? y : o.cy, r: Math.hypot(hx, hy, hz),
       ax: [1 - 2 * (j * j + k * k), 2 * (i * j + k * w), 2 * (i * k - j * w)],
       ay: [2 * (i * j - k * w), 1 - 2 * (i * i + k * k), 2 * (j * k + i * w)],
       az: [2 * (i * k + j * w), 2 * (j * k - i * w), 1 - 2 * (i * i + j * j)]
@@ -34,6 +35,7 @@ const City = {
 
   // ---------- ground ----------
   const RIM = 1.1;
+  const LANDMARKS = [['church', 162, 352], ['water', -216, 352], ['highway', 108, 514], ['fuel', 0, 190], ['crane', -216, 514], ['billboard', 216, 244]];
   function rawGround(x, y) {
     const rim = RIM + (vnoise(x * 0.23 + 5, 3) - 0.5) * smooth(2, 9, Math.abs(x)) * 5 - smooth(4, 60, Math.abs(x)) * 3;
     const t = clamp((y - rim) / 128, 0, 1);
@@ -72,7 +74,7 @@ const City = {
   City.slope = (x, y) => [(City.ground(x + 1, y) - City.ground(x - 1, y)) / 2, (City.ground(x, y + 1) - City.ground(x, y - 1)) / 2];
 
   // ---------- buildings ----------
-  const BAY = 4.2, STOREY = 3.6;
+  const BAY = 4.2, STOREY = 3.6, broken = [], doors = [];
   const WALLS = [[0.27, 0.245, 0.225], [0.33, 0.305, 0.28], [0.25, 0.15, 0.11], [0.29, 0.195, 0.15], [0.21, 0.205, 0.21], [0.35, 0.30, 0.245]];
   function building(cx, cy, yaw, nx, ny, floors, dmg) {
     const wall = WALLS[(R() * WALLS.length) | 0], slab = [0.215, 0.20, 0.195], th = 0.2;
@@ -91,10 +93,11 @@ const City = {
         const w = (al, zz, hl, hz, o) => { const c = shade(); return turned ? put(off, al, zz, hl, th, hz, true, c, o) : put(al, off, zz, hl, th, hz, false, c, o); };
         if (t < f + 0.12) continue;
         const full = t > f + 0.85, hz = full ? STOREY / 2 : STOREY / 2 * clamp(t - f, 0.15, 0.85) * rr(0.8, 1.1);
-        w(a + 0.45, z + hz, 0.45, hz);                                             // pier
+        const pier = w(a + 0.45, z + hz, 0.45, hz); if (!full) broken.push(pier);   // pier
         if (i === n - 1) w(a + BAY - 0.2, z + hz * rr(0.8, 1), 0.2, hz * rr(0.8, 1));
         const kind = hash2(i * 7 + edge * 13 + (turned ? 31 : 0), (s0 * 10 | 0) + (f === 0 ? 1 : 0));
         if (full && kind > 0.86) { w(a + 0.9 + (BAY - 0.9) / 2, z + STOREY / 2, (BAY - 0.9) / 2, STOREY / 2); continue; }   // closed bay
+        if (f === 0 && kind < 0.3 && full) { const d = a + 0.9 + (BAY - 0.9) / 2; doors.push([turned ? at(off, d) : at(d, off), yaw + (turned ? Math.PI / 2 : 0)]); }
         if (!(f === 0 && kind < 0.3) && !chance(0.12)) { const h = full ? 0.5 : Math.min(0.5, hz * 0.7); w(a + 0.9 + (BAY - 0.9) / 2, z + h, (BAY - 0.9) / 2, h); }   // sill
         if (full && !chance(0.1)) w(a + 0.9 + (BAY - 0.9) / 2, z + STOREY - 0.35, (BAY - 0.9) / 2, 0.35);                       // lintel
         if (full && chance(0.16)) { const b = w(a + 0.9 + (BAY - 0.9) / 2, z + 1.9, 0.05, 0.95); b.col = [0.13, 0.1, 0.085]; }  // window bar
@@ -140,6 +143,8 @@ const City = {
       lots.push({ x, y, b });
     }
     for (let n = 0; n < 16; n++) City.craters.push({ x: rr(-230, 230), y: rr(165, 640), r: rr(2, 5) });
+    // the lots the landmarks take are level
+    City.craters = City.craters.filter((c) => !LANDMARKS.some(([, x, y]) => Math.hypot(c.x - x, c.y - y) < 12));
     bakeGround();
     // burnt-out cars at the kerbs, lamps, scattered blocks
     for (let n = 0; n < 95; n++) {
@@ -157,17 +162,109 @@ const City = {
       const a = rr(0, TAU), d = m.r * Math.sqrt(R()), x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d, s = rr(0.2, 0.9);
       box(x, y, City.ground(x, y) + s * 0.2, s * rr(0.6, 1.6), s * rr(0.4, 1), s * rr(0.2, 0.5), rr(0, 3), pickR(WALLS), { tilt: rr(-0.7, 0.7), roll: rr(-0.5, 0.5) });
     }
+    landmarks(); details();
     grid();
     // fires in the ruins; some of them carry a column of smoke
     const burning = lots.filter((l) => l.b);
+    // a column of smoke must not stand between the ridge and a landmark
+    const hides = (l) => LANDMARKS.some(([, x, y]) => l.b.hole[1] < y + 30 && Math.abs(Math.atan2(l.b.hole[0], l.b.hole[1]) - Math.atan2(x, y)) < 0.11);
     for (let n = 0; n < 15; n++) {
-      const l = burning.splice((R() * burning.length) | 0, 1)[0], x = l.b.hole[0], y = l.b.hole[1];
+      const free = n < 9 ? burning.filter((l) => !hides(l)) : burning, from = free.length ? free : burning;
+      const l = from[(R() * from.length) | 0], x = l.b.hole[0], y = l.b.hole[1];
+      burning.splice(burning.indexOf(l), 1);
       City.fires.push({ p: [x, y, City.ground(x, y) + 0.4], r: rr(1.4, 3.4) });
       if (n < 9) City.smokes.push({ p: [x, y, City.ground(x, y) + 3], r: rr(2.4, 5), h: rr(70, 170) });
     }
     network();
     barrels();
   };
+
+  // ---------- landmarks ----------
+  // Six shapes nobody mistakes for one another, on lots that were only craters. They and the
+  // small things below have random numbers of their own, so the city around them stays as it was.
+  function landmarks() {
+    const R3 = mulberry(815), rn = (a, b) => a + R3() * (b - a);
+    const builders = {
+      church(B) {
+        const stone = [0.4, 0.35, 0.28], dark = [0.16, 0.12, 0.1];
+        for (const y of [-6, 6]) for (let i = 0; i < 6; i++) { const x = -8 + i * 4, h = [7.5, 8, 5.5, 3, 6.5, 8][i] + (y > 0 ? 1 : -1) * rn(0, 1.2); B(x, y, h / 2, 0.8, 0.45, h / 2, stone); if (i < 5) { B(x + 2, y, 0.7, 1.2, 0.3, 0.7, stone); if (i !== 2 && i !== 3) B(x + 2, y, 5.6, 1.2, 0.3, 0.6, stone); } }
+        B(12.4, 0, 3.6, 0.45, 6, 3.6, stone); for (const s of [-1, 1]) B(12.4, s * 2.6, 8.7, 0.45, 3.4, 0.5, stone, { tilt: -s * 0.62 });        // gable
+        // the tower: two walls to the top, the other two torn off halfway
+        for (const [x, y, hx, hy, h] of [[-13.6, 0, 0.5, 3.4, 26], [-10.2, -3.4, 3.4, 0.5, 24], [-6.8, 0, 0.5, 3.4, 13], [-10.2, 3.4, 3.4, 0.5, 11]]) { B(x, y, h / 2, hx, hy, h / 2, stone); for (let z = 8; z < h - 3; z += 6) B(x + (hx < 1 ? (x < -10 ? -0.3 : 0.3) : 0), y + (hy < 1 ? (y < 0 ? -0.3 : 0.3) : 0), z, hx < 1 ? 0.3 : 0.6, hy < 1 ? 0.3 : 0.6, 1.3, dark); }
+        B(-12.4, -1.7, 28.6, 0.3, 2.8, 3.6, dark, { roll: 0.5 }); B(-13.6, -3.4, 31, 0.14, 0.14, 2.4, dark);                                       // what is left of the spire
+        return 22;
+      },
+      water(B) {
+        const rust = [0.34, 0.11, 0.055], iron = [0.13, 0.11, 0.1], tin = { mat: 'tin' };
+        for (const [x, y] of [[-3.6, -3.6], [3.6, -3.6], [3.6, 3.6], [-3.6, 3.6]]) B(x, y, 9, 0.28, 0.28, 9, iron, tin);
+        for (const z of [6, 12]) for (const s of [-1, 1]) { B(0, s * 3.6, z, 3.6, 0.12, 0.12, iron, tin); B(s * 3.6, 0, z, 0.12, 3.6, 0.12, iron, tin); B(0, s * 3.6, z - 3, 4.6, 0.08, 0.1, iron, { roll: 0.66, mat: 'tin' }); }
+        for (const [z, h, hz, col] of [[21.5, 4.6, 3.5, rust], [21.5, 4.75, 0.25, iron], [25.6, 3.4, 0.6, rust], [26.8, 1.5, 0.6, iron]]) for (const yaw of [0, Math.PI / 4]) B(0, 0, z, h, h, hz, col, tin, yaw);
+        return 22;
+      },
+      highway(B) {
+        const grey = [0.3, 0.29, 0.28], deck = [0.19, 0.18, 0.175], rail = [0.36, 0.34, 0.3];
+        for (const x of [-15, -5, 5, 15]) for (const y of [-2.8, 2.8]) B(x, y, x === 5 ? 1.8 : 4.4, 0.75, 0.75, x === 5 ? 1.8 : 4.4, grey);
+        for (const x of [-10, 15]) { const hx = x < 0 ? 6.4 : 2.6; B(x, 0, 9.3, hx, 4.6, 0.55, deck); for (const y of [-4.4, 4.4]) B(x, y, 10.3, hx, 0.18, 0.5, rail); }
+        B(3.4, 0, 5.3, 8, 4.6, 0.55, deck, { roll: 0.5 }); for (const y of [-4.4, 4.4]) B(3.4, y, 6.2, 8, 0.18, 0.5, rail, { roll: 0.5 });               // the span that came down
+        for (let i = 0; i < 14; i++) B(rn(5, 13), rn(-5, 5), rn(0.2, 0.9), rn(0.3, 1.4), rn(0.3, 1), rn(0.2, 0.6), grey, { tilt: rn(-0.6, 0.6) }, rn(0, 3));
+        return 9.5;
+      },
+      fuel(B) {
+        const white = [0.66, 0.63, 0.56], red = [0.6, 0.06, 0.03], teal = [0.07, 0.3, 0.3], iron = [0.14, 0.12, 0.11], tin = { mat: 'tin' };
+        for (const [x, y] of [[-6, -3], [6, -3], [-6, 3], [6, 3]]) B(x, y, 2.6, 0.22, 0.22, 2.6, white, tin);
+        B(0, 0, 5.5, 7.6, 4.6, 0.35, white, tin); for (const y of [-4.65, 4.65]) B(0, y, 5.5, 7.65, 0.1, 0.4, red, tin);
+        for (const x of [-4, -1.3, 1.3, 4]) { B(x, 0, 0.85, 0.35, 0.55, 0.85, red, tin); B(x, 0, 1.85, 0.4, 0.6, 0.14, white, tin); }
+        B(0, 9, 1.9, 7, 2.6, 1.9, teal); B(0, 6.35, 1.3, 1, 0.1, 1.3, iron); for (const x of [-4.2, 4.2]) B(x, 6.35, 2, 1.9, 0.08, 0.9, iron);
+        B(11.5, -2, 5, 0.28, 0.28, 5, iron, tin); B(11.5, -2, 11.3, 2.2, 0.35, 1.7, red, tin); B(11.5, -2.4, 11.3, 1.5, 0.08, 0.45, white, tin);
+        return 6;
+      },
+      crane(B) {
+        const yellow = [0.66, 0.44, 0.03], iron = [0.14, 0.12, 0.11], tin = { mat: 'tin' }, top = 34;
+        for (const [x, y] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]]) B(x, y, top / 2, 0.2, 0.2, top / 2, yellow, tin);
+        for (let z = 1.5, s = 1; z < top; z += 3, s = -s) { for (const y of [-1.3, 1.3]) B(0, y, z, 1.95, 0.08, 0.1, yellow, { roll: s * 0.85, mat: 'tin' }); for (const x of [-1.3, 1.3]) B(x, 0, z, 0.08, 1.95, 0.1, yellow, { tilt: s * 0.85, mat: 'tin' }); }
+        B(0, 0, top + 0.3, 1.9, 1.9, 0.3, iron, tin); B(1.2, 0, top + 1.6, 1.1, 1.3, 1, yellow, tin);
+        for (const z of [top + 0.9, top + 2.7]) B(z > top + 2 ? 7 : 9, 0, z, z > top + 2 ? 8 : 12, 0.18, 0.18, yellow, tin);
+        for (let x = 3; x < 20; x += 2.6) B(x, 0, top + 1.8, 0.09, 0.09, 1.25, yellow, { roll: (x * 10 | 0) % 2 ? 0.7 : -0.7, mat: 'tin' });
+        B(-6, 0, top + 0.9, 4.6, 0.6, 0.18, yellow, tin); B(-9.6, 0, top - 0.1, 1.3, 0.9, 1, iron, tin);
+        B(17, 0, top - 7.5, 0.05, 0.05, 8.3, iron, tin); B(17, 0, top - 16.4, 0.55, 0.55, 0.45, yellow, tin);
+        return 30;
+      },
+      billboard(B) {
+        const iron = [0.14, 0.12, 0.11], blue = [0.07, 0.2, 0.52], white = [0.72, 0.68, 0.58], red = [0.62, 0.07, 0.03], tin = { mat: 'tin' };
+        for (const x of [-6, 6]) { B(x, 0.5, 6, 0.35, 0.35, 6, iron, tin); B(x, 2.6, 4, 0.14, 0.14, 4.6, iron, { tilt: 0.5, mat: 'tin' }); }
+        B(0, 0, 14.5, 10, 0.18, 4.2, blue, tin); B(-4.2, -0.22, 15.6, 4.6, 0.05, 1.1, white, tin); B(-5.6, -0.22, 12.6, 3.2, 0.05, 0.5, white, tin); B(5.4, -0.22, 14.2, 2.6, 0.05, 2.6, red, { roll: 0.78, mat: 'tin' });
+        for (const z of [10.2, 18.8]) B(0, 0, z, 10.3, 0.3, 0.18, iron, tin);
+        B(9.2, -0.5, 9.4, 2.4, 0.1, 1.5, blue, { roll: 0.55, mat: 'tin' });                                                              // a torn sheet
+        return 15;
+      }
+    };
+    for (const [name, x, y] of LANDMARKS) {
+      const z = City.ground(x, y), boxes = [];
+      const B = (bx, by, bz, hx, hy, hz, col, o, yaw = 0) => boxes.push(box(x + bx, y + by, z + bz, hx, hy, hz, yaw, col, { ...o, seed: R3() }));
+      const h = builders[name](B);
+      City.landmarks.push({ name, p: [x, y, z + h], boxes });
+    }
+  }
+
+  // ---------- small things: bare steel on broken piers, door frames, cables off the roofs ----------
+  function details() {
+    const R4 = mulberry(1337), rn = (a, b) => a + R4() * (b - a), steel = [0.2, 0.085, 0.045], wood = [0.11, 0.07, 0.045], black = [0.035, 0.03, 0.03];
+    const some = (list, n) => { const all = list.slice(), out = []; while (all.length && out.length < n) out.push(all.splice((R4() * all.length) | 0, 1)[0]); return out; };
+    for (const e of some(broken, 1100)) for (const s of [-1, 1]) { const x = e.c[0] + e.ax[0] * s * rn(0.12, 0.36), y = e.c[1] + e.ax[1] * s * rn(0.12, 0.36), hz = rn(0.25, 0.7); box(x, y, e.c[2] + e.h[2] + hz * 0.85, 0.028, 0.028, hz, 0, steel, { tilt: rn(-0.5, 0.5), roll: rn(-0.5, 0.5), mat: 'tin', seed: R4(), cx: e.cx, cy: e.cy }); }
+    for (const [p, yaw] of some(doors, 380)) {
+      const co = Math.cos(yaw), si = Math.sin(yaw), z = City.ground(p[0], p[1]);
+      for (const s of [-0.72, 0.72]) box(p[0] + s * co, p[1] + s * si, z + 1.15, 0.08, 0.26, 1.2, yaw, wood, { seed: R4() });
+      box(p[0], p[1], z + 2.4, 0.86, 0.26, 0.1, yaw, wood, { seed: R4() });
+    }
+    // a cable off the edge of a floor: two lengths, the lower one swung out
+    for (const r of some(City.roofs.filter((q) => q.edge && q.p[2] > 4), 260)) {
+      const dx = r.p[0] - r.cx, dy = r.p[1] - r.cy, x = r.p[0] + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * 2.3 : rn(-1.5, 1.5)), y = r.p[1] + (Math.abs(dx) > Math.abs(dy) ? rn(-1.5, 1.5) : Math.sign(dy) * 2.3);
+      const a = rn(0.8, 2.2), b = rn(0.5, 1.6), t = rn(-0.45, 0.45), gz = City.ground(x, y), z = r.p[2] - 0.2;
+      if (z - 2 * (a + b) < gz) continue;
+      box(x, y, z - a, 0.025, 0.025, a, 0, black, { seed: R4(), mat: 'tin' });
+      box(x + Math.sin(t) * b, y, z - 2 * a - Math.cos(t) * b, 0.025, 0.025, b, 0, black, { roll: -t, seed: R4(), mat: 'tin' });
+    }
+  }
 
   // ---------- red barrels ----------
   // They stand in streets the ridge can see, a third of the places hold two. Placed after

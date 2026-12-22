@@ -86,11 +86,11 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 7. Stadt mit Merkpunkten
 
-- [ ] Sechs unverwechselbare Bauten, damit man Orte wiederfindet: Kirchenruine mit halbem Turm,
+- [x] Sechs unverwechselbare Bauten, damit man Orte wiederfindet: Kirchenruine mit halbem Turm,
   Wasserturm, eingestürzte Hochstraße, Tankstelle, Kran, Reklametafel. Nur aus `City.box`, auf
   freien Grundstücken (`open`), Straßen bleiben frei.
-- [ ] `City.spots.length` bleibt über 500 (heute 549), `City.roofs.length` über 300 (heute 446).
-- [ ] Hängende Kabel, Türrahmen, Betonstahl an Bruchkanten; zusammen höchstens 28000 Kästen (heute 19100).
+- [x] `City.spots.length` bleibt über 500 (heute 549), `City.roofs.length` über 300 (heute 446).
+- [x] Hängende Kabel, Türrahmen, Betonstahl an Bruchkanten; zusammen höchstens 28000 Kästen (heute 19100).
 
 ## 8. Tageszeiten
 

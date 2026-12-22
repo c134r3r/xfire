@@ -174,6 +174,19 @@ suite(async ({ ok, open, mode }) => {
   });
   ok('marks: blood behind a hit, a hole where a bullet struck, 96 at most; a wake in the scope', marks96.n === 1 && marks96.blood === 1 && marks96.hole === 3 && marks96.up > 0.5 && marks96.most === 96 && marks96.gl === 0 && marks96.wake > 20 && marks96.mats.join() === 'brick,concrete,tin', marks96);
 
+  // six landmarks the ridge can see, the streets free; enough places and roofs; within the box budget
+  const town = await page.evaluate(() => {
+    const L = __longshot, C = L.City, G = L.Game, mod = (v) => ((v % 54) + 54) % 54;
+    const reach = (e, k) => Math.abs(e.ax[k]) * e.h[0] + Math.abs(e.ay[k]) * e.h[1] + Math.abs(e.az[k]) * e.h[2];
+    // streets run every 54 m, at x = 27 and y = 163: how close does a landmark come to the middle of one,
+    // with anything a mutant could run into (what hangs higher may reach over)
+    const low = C.landmarks.flatMap((l) => l.boxes).filter((e) => e.c[2] - reach(e, 2) < C.ground(e.c[0], e.c[1]) + 3.5);
+    const clear = Math.min(...low.map((e) => Math.min(Math.abs(mod(e.c[0]) - 27) - reach(e, 0), Math.min(mod(e.c[1] - 163), 54 - mod(e.c[1] - 163)) - reach(e, 1))));
+    const seen = C.landmarks.map((l) => { let n = 0; for (const e of l.boxes) { const h = C.cast(G.eye(), e.c); if (h && L.len(L.sub(h.p, e.c)) < 3) n++; } return [l.name, n]; });
+    return { seen, clear: +clear.toFixed(1), boxes: C.boxes.length, spots: C.spots.length, roofs: C.roofs.length, high: Math.max(...C.boxes.map((e) => e.c[2] + reach(e, 2))) };
+  });
+  ok('city: six landmarks in view, over 500 places and 300 roofs, at most 28000 boxes, nothing above 40 m', town.seen.length === 6 && town.seen.every((s) => s[1] >= 3) && town.clear > 8 && town.boxes <= 28000 && town.spots > 500 && town.roofs > 300 && town.high < 40, town);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

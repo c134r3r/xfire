@@ -208,7 +208,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]);
     // an upright box around the city as the sun sees it
     const d = [-SUN[0], -SUN[1], -SUN[2]], v = viewMat([0, 400, 0], d); let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (const x of [-250, 250]) for (const y of [150, 670]) for (const z of [-2, 34]) for (let k = 0; k < 3; k++) { const q = v[k] * x + v[4 + k] * y + v[8 + k] * z + v[12 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); }
+    for (const x of [-250, 250]) for (const y of [150, 670]) for (const z of [-2, 40]) for (let k = 0; k < 3; k++) { const q = v[k] * x + v[4 + k] * y + v[8 + k] * z + v[12 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); }
     const o = new Float32Array(16); for (let k = 0; k < 3; k++) { const s = k === 2 ? -1 : 1; o[k * 5] = s * 2 / (hi[k] - lo[k]); o[12 + k] = -s * (hi[k] + lo[k]) / (hi[k] - lo[k]); } o[15] = 1;
     this.sm = { t, f, S, m: mul4(o, v) };
     gl.viewport(0, 0, S, S); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
