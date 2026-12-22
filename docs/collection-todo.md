@@ -35,19 +35,19 @@ Grundlagen:
 DUSTLINE hat `tools/dustline-tests/`; `lib.js` und `run.mjs` dort sind das Muster.
 Startwege in die Spiele stehen in `tools/collection-tests/frame-cost.js` (`PLAY`).
 
-- [ ] `tools/collection-tests/lib.js` und je Spiel ein Skript. Jedes läuft mit und ohne WebGL
+- [x] `tools/collection-tests/lib.js` und je Spiel ein Skript. Jedes läuft mit und ohne WebGL
   und schlägt bei jedem Seitenfehler (`pageerror`) fehl. `run.mjs` startet alle, drei
   gleichzeitig, eine Zeile je Skript, Exit-Code 1 bei Fehlern.
-- [ ] Launcher: sechs Kacheln, alle Ziele und Bilder vorhanden, Pfeiltasten wechseln Titel
+- [x] Launcher: sechs Kacheln, alle Ziele und Bilder vorhanden, Pfeiltasten wechseln Titel
   und Play-Ziel, Enter startet, das zuletzt gestartete Spiel ist nach der Rückkehr gewählt.
   Auf Berührung wählt der erste Tipp, der zweite startet. Über einen kleinen eigenen
   HTTP-Server (Node, ohne Paket) zusätzlich: `launcher.GL.ready` wird wahr.
-- [ ] XFIRE: starten, Schlacht läuft, Einheit bauen und bewegen, Pause, beenden, ein zweites
+- [x] XFIRE: starten, Schlacht läuft, Einheit bauen und bewegen, Pause, beenden, ein zweites
   Spiel starten; Karte `small` und `medium`.
-- [ ] IRONCLAD: starten, fahren, schießen, Pause, verlieren (`game.player.hp = 0`), neu starten.
-- [ ] UNDERWORKS: alle Abschnitte aller Level einmal mit `beginLevel(l, s)` laden und je 60
+- [x] IRONCLAD: starten, fahren, schießen, Pause, verlieren (`game.player.hp = 0`), neu starten.
+- [x] UNDERWORKS: alle Abschnitte aller Level einmal mit `beginLevel(l, s)` laden und je 60
   Bilder laufen lassen; Koop starten; Pause, Neustart des Abschnitts.
-- [ ] WARHEAD: Kugel abschießen, 20 Sekunden mit Flippern im Takt, Pause, Spielende und
+- [x] WARHEAD: Kugel abschießen, 20 Sekunden mit Flippern im Takt, Pause, Spielende und
   Neustart (Zustand über `window.__warhead`).
 - Fertig, wenn `node tools/collection-tests/run.mjs` dreimal nacheinander grün ist.
 
@@ -148,3 +148,4 @@ nächsten Laden. Es fehlt nur die Bedienung.
 | Fund | Stand |
 | --- | --- |
 | Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | wartet auf Freigabe zum Löschen |
+| UNDERWORKS: Ebenen im Koop-Modus und "Co-op keys" brachen mit `TypeError` ab (`#coopScreen .pre` gibt es seit dem neuen Menü nicht mehr), Koop war damit nicht startbar | in Punkt 2 behoben (die eine Zeile entfernt), sonst wäre der Rauchtest nicht grün |

@@ -57,7 +57,9 @@ behind the menu or the loading bar, so their first use does not cost a frame.
 
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
-megapixels, `&fres=0.4` bakes the ground smaller. Main-thread cost per frame:
+megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
+XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL:
+`node tools/collection-tests/run.mjs`. Main-thread cost per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`.
 
 ## DUSTLINE (`dustline.html`)
@@ -734,7 +736,8 @@ screen.
 - `shared/` — renderer, launcher picture and interface styles for all games
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
-- `tools/collection-tests/` — frame-cost measurement for all games
+- `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),
+  frame-cost measurement
 - `xfire.html` / `styles.css` — XFire UI shell, menus, HUD, sidebar
 - `constants.js` — factions, unit/building stats, weapon tables, tech tree
 - `spriteGenerator.js` — procedural isometric sprite factory (16-direction
