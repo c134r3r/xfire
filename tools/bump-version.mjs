@@ -40,7 +40,7 @@ function next() {
 }
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args[0] && !/^[0-9A-Za-z._-]+$/.test(args[0]))) die('usage: node tools/bump-version.mjs [version]');
+if (args.length > 1 || (args[0] && !/^[0-9A-Za-z][0-9A-Za-z._-]*$/.test(args[0]))) die('usage: node tools/bump-version.mjs [version]');
 const version = args[0] || next();
 
 for (const [f, old] of text) {

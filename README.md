@@ -228,11 +228,27 @@ screen made everything except movement run 2.4x faster).
   hit from there are left to the towers. Without towers they defend
   within 9 tiles of the struck building. Afterwards they return to their
   post. Units on a player order are never pulled away.
+- **Guarding a building**: with units selected, the pointer turns into a
+  **shield** over your own buildings; a click (left or right, or a tap)
+  sends the units there. They take posts around it and are no longer idle
+  army (Q skips them). Raiders that are seen within 9 tiles of its walls
+  are met outside, up to 6 tiles out; whoever shoots at the building or
+  its guards is chased up to 10 tiles, which reaches artillery. After
+  that they always return to their posts, also from the Repair Bay. Any
+  other order ends the duty. Clicking the building again, or Shift+click,
+  selects it.
+- **Repairing buildings**: select a damaged building and press **Repair**
+  (key **B**, which also works on the building under the mouse; a wrench
+  button on touch). Full repair takes **half the building time** and
+  costs **half the price**, less damage proportionally less (the HQ is
+  priced as if it cost 1500). Work waits for 3 seconds after every hit
+  and while the oil is out, then goes on by itself.
 - **Repair retreat**: with a Repair Bay, vehicles below 20% HP that are
   defending (fighting without a player order) fall back to the nearest
   bay, get patched up and return to their post (green cross on the
   health bar). Vehicles sent on an attack by the player keep fighting.
-  Infantry can't be repaired and never retreat.
+  Infantry can't be repaired and never retreat. The computer player does
+  not repair its buildings.
 - **Target priority**: auto-targeting prefers threats already in range
   and targets the weapon is good against.
 - Population cap of 70 (AI cap scales with difficulty).
@@ -324,6 +340,8 @@ never attacks in the opening minutes.
 | Double-click               | Select all units of that type on screen        |
 | Right click                | Move / attack the target under the cursor / set rally point |
 | **Shift** + right click    | Queue a waypoint                               |
+| Click an own building with units selected | Guard it (shield cursor); click again or Shift+click selects it |
+| **B**                      | Repair the selected building, or the one under the mouse |
 | **A** + left click         | Attack-move                                    |
 | **S** or **X**             | Stop                                           |
 | **Q** / **F2** / Ctrl+A    | Select idle army / whole army                  |
@@ -339,8 +357,8 @@ never attacks in the opening minutes.
 | **P** / **Esc**            | Pause / cancel                                 |
 | **F1**                     | Controls overlay                               |
 
-The cursor always tells you what a click will do (move, attack, can't
-go there, rally point), and the footer spells out the current mouse
+The cursor always tells you what a click will do (move, attack, guard,
+can't go there, rally point), and the footer spells out the current mouse
 actions.
 
 ## Graphics

@@ -208,7 +208,8 @@ const UNIT_TYPES = {
 // ============================================
 const BUILDING_TYPES = {
     hq: {
-        name: 'HQ', tech: 1, cost: 0, hp: 2200, size: 3, sight: 150,
+        // value: what its repairs are priced by, as it can't be bought
+        name: 'HQ', tech: 1, cost: 0, value: 1500, hp: 2200, size: 3, sight: 150,
         produces: []
     },
     powerStation: {

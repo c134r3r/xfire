@@ -918,6 +918,7 @@ function update(dt) {
     updateDying(dt);
     updateRemnantsPing();
     updateLowFundsHint();
+    updateRepairHint();
 
     // Battle heat decays; the music engine crossfades its layers
     game.combatHeat = Math.max(0, (game.combatHeat || 0) - dt * 0.08);
@@ -1213,6 +1214,7 @@ function issueMove(unit, x, y, attackMove = false) {
     unit.closeTarget = null;
     unit._defend = null;
     unit._repairing = null;
+    unit._guard = null;
     unit._hunt = false;
     unit._opp = null;
     if (!attackMove) { unit.resumeX = undefined; unit.resumeY = undefined; }
@@ -1230,6 +1232,7 @@ function issueAttack(unit, target) {
     unit._leash = null;
     unit._defend = null;
     unit._repairing = null;
+    unit._guard = null;
     unit._hunt = false;
     unit._opp = null;
     unit._chaseFails = 0;
@@ -1249,6 +1252,7 @@ function stopUnit(unit) {
     unit._leash = null;
     unit._defend = null;
     unit._repairing = null;
+    unit._guard = null;
     unit._hunt = false;
     unit._opp = null;
 }
@@ -1343,6 +1347,7 @@ function onUnitDamaged(victim, attacker) {
         const t = UNIT_TYPES[u.type];
         if (!t || t.damage <= 0 || u._repairing) return;
         if (u.attackTarget && isAlive(u.attackTarget)) return;
+        if (u._guard) { guardEngage(u, attacker); return; }
         if (u.targetX !== undefined && !u.attackMove) return;
         if (u.attackMove) {
             u.resumeX = u.targetX; u.resumeY = u.targetY;
@@ -1355,6 +1360,7 @@ function onUnitDamaged(victim, attacker) {
         u.path = null;
     };
     victim._hurtTick = game.tick;
+    if (victim._guard) noteAssailant(victim._guard.b, attacker);
     respond(victim);
     if (game.tick - (victim._helpTick || -999) < 30) return;
     victim._helpTick = game.tick;
@@ -1447,7 +1453,9 @@ function updateUnits(dt) {
 
         // Auto-acquire: idle units engage enemies within sight
         // (staggered scan keeps big battles cheap)
-        if (!unit.attackTarget && unit.targetX === undefined && type.damage > 0 &&
+        if (unit._guard) {
+            if ((game.tick + i) % 12 === 0) updateGuard(unit);
+        } else if (!unit.attackTarget && unit.targetX === undefined && type.damage > 0 &&
             !unit._repairing && (game.tick + i) % 12 === 0) {
             const t = findTarget(unit, type, sightT(type));
             // self-acquired target: remember the post to return to
@@ -1559,6 +1567,10 @@ function updateUnitAttack(unit, type, speed) {
         }
     }
 
+    // Guards turn round at the edge of their beat, even when the way to
+    // the target leads around a cliff or a lake
+    if (unit._guard && !withinBeat(unit, target)) { guardDrop(unit, target); return; }
+
     const dx = target.x - unit.x, dy = target.y - unit.y;
     const desired = Math.atan2(dy, dx);
     const inRange = dist <= range;
@@ -1574,6 +1586,7 @@ function updateUnitAttack(unit, type, speed) {
             else return;
         }
         if (!fp || fp.blocked) {
+            if (unit._guard) { guardDrop(unit, target, fp ? 300 : 60); return; }
             unit._defIgnore = target;
             unit.path = null;
             unit._navGoal = null;
@@ -1586,11 +1599,16 @@ function updateUnitAttack(unit, type, speed) {
 
     if (clear) {
         // in range with a clear line: stand and fire
+        // (guards go on toward the raider and fire as they drive)
+        const advance = unit._guard && guardAdvances(unit, target, dist, range);
         unit._opp = null;
-        unit.path = null;
-        unit._navGoal = null;
         unit._chaseFails = 0;
-        if (!type.turret) unit.angle = rotateToward(unit.angle || 0, desired, turnRate(type) * 1.5);
+        if (advance) navigate(unit, type, target.x, target.y, speed, 20);
+        else {
+            unit.path = null;
+            unit._navGoal = null;
+        }
+        if (!type.turret && !unit._moving) unit.angle = rotateToward(unit.angle || 0, desired, turnRate(type) * 1.5);
         const aim = type.turret ? (unit.turretAngle ?? unit.angle) : unit.angle;
         const tolerance = type.category === 'infantry' ? 0.5 : 0.3;
         if (angleDiff(aim, desired) < tolerance &&
@@ -1615,8 +1633,9 @@ function updateUnitAttack(unit, type, speed) {
         unit.path = null;
         unit._chaseFails = (unit._chaseFails || 0) + 1;
         if (unit._chaseFails > 3) {
-            unit.attackTarget = null;
             unit._chaseFails = 0;
+            if (unit._guard) { guardDrop(unit, target); return; }
+            unit.attackTarget = null;
         }
     }
 }
@@ -1694,6 +1713,11 @@ function arrive(unit) {
     // Shift-queued waypoints: continue with the next leg
     if (unit.waypoints && unit.waypoints.length > 0) {
         const wp = unit.waypoints.shift();
+        if (wp.guard) {
+            if (isAlive(wp.guard)) assignGuards([unit], wp.guard);
+            else arrive(unit);
+            return;
+        }
         issueMove(unit, wp.x, wp.y, wp.attackMove);
         return;
     }
@@ -1740,7 +1764,8 @@ function inZone(zone, x, y) {
 }
 
 // The zone follows the towers (built, destroyed) while a fight goes on
-function defendZone(unit) {
+function defendZone(unit, target) {
+    if (unit._guard) return { circles: [{ x: unit._guard.b.x, y: unit._guard.b.y, r: beatRadius(unit._guard.b, target) }] };
     const d = unit._defend;
     if (!d.zone || game.tick - d.zoneTick > 30) {
         d.zone = defenseZone(unit.playerId, d.x, d.y);
@@ -1759,7 +1784,7 @@ function startDefending(unit, x, y) {
 // zone: the target itself if it is inside, else the zone edge facing
 // it. null when the target can't be reached from anywhere in the zone.
 function defenseFirePos(unit, target) {
-    const zone = defendZone(unit);
+    const zone = defendZone(unit, target);
     const reach = rangeT(UNIT_TYPES[unit.type]) + targetRadius(target);
     let best = null, bestGap = Infinity;
     for (const c of zone.circles) {
@@ -1775,6 +1800,7 @@ function defenseFirePos(unit, target) {
 
 // Next raider a defender can hit from its zone (nearest first)
 function nextDefenseTarget(unit) {
+    if (unit._guard) return guardTarget(unit);
     let best = null, bestD = Infinity;
     for (const e of game.units) {
         if (e.playerId === unit.playerId || e.hp <= 0 || e === unit._defIgnore) continue;
@@ -1819,12 +1845,17 @@ function autoEngage(unit, target, leashR) {
 
 // A building takes a hit: idle combat units near it move in to defend
 function alertDefenders(building, attacker) {
+    noteAssailant(building, attacker);
     if (game.tick - (building._alertTick || -999) < 30) return;
     building._alertTick = game.tick;
     for (const u of game.units) {
         if (u.playerId !== building.playerId) continue;
         const t = UNIT_TYPES[u.type];
         if (!t || t.damage <= 0 || u._repairing) continue;
+        if (u._guard) {                                           // has a building of its own to look after
+            if (u._guard.b === building && !isAlive(u.attackTarget)) guardEngage(u, attacker);
+            continue;
+        }
         if (u.targetX !== undefined) continue;                    // on an order
         if (u.attackTarget && (u._explicitTarget || u._hunt || u._defend)) continue; // already fighting
         if (Math.hypot(u.x - building.x, u.y - building.y) > DEFENSE_RECRUIT_RADIUS) continue;
@@ -1840,6 +1871,160 @@ function alertDefenders(building, attacker) {
             u._defend = null; // raider out of reach of the zone: hold position
         }
     }
+}
+
+// ============================================
+// GUARDING A BUILDING
+// An order like any other: the unit takes a post beside the building,
+// drives out a little when raiders come near, goes further only for
+// those who shoot at the building or its guards, and always returns.
+// Everything is measured in tiles from the building's walls.
+// ============================================
+const GUARD_WATCH = 9;    // raiders this close are engaged as soon as they are seen
+const GUARD_ROAM = 6;     // how far guards drive out for them
+const GUARD_SALLY = 10;   // how far for someone who is shooting (artillery reaches 8.3)
+const GUARD_GRUDGE = 900; // ticks a shooter is remembered
+
+function noteAssailant(building, attacker) {
+    (building._assailants ||= new WeakMap()).set(attacker, game.tick);
+}
+
+function isAssailant(building, e) {
+    const t = e && building._assailants?.get(e);
+    return t !== undefined && t !== null && game.tick - t < GUARD_GRUDGE;
+}
+
+// Radius around the building's center that its guards may use for a target
+function beatRadius(building, target) {
+    return targetRadius(building) + (isAssailant(building, target) ? GUARD_SALLY : GUARD_ROAM);
+}
+
+function withinBeat(unit, target) {
+    const b = unit._guard.b;
+    return Math.hypot(unit.x - b.x, unit.y - b.y) <= beatRadius(b, target) + 1.5;
+}
+
+// Guards meet raiders outside instead of shooting from the doorstep;
+// only artillery is better off where it stands
+function guardAdvances(unit, target, dist, range) {
+    const b = unit._guard.b;
+    return range < 6 && dist > range * 0.6 &&
+        Math.hypot(unit.x - b.x, unit.y - b.y) < beatRadius(b, target) - 0.3;
+}
+
+function guardsOf(building) {
+    return game.units.filter(u => u._guard && u._guard.b === building && isAlive(u));
+}
+
+// Posts in rings around the footprint, evenly spread; the first one lies
+// on the side facing away from the middle of the base.
+function guardPosts(building, n, spacing) {
+    const half = targetRadius(building);
+    const own = game.buildings.filter(b => b.playerId === building.playerId && b !== building);
+    const mx = own.reduce((a, b) => a + b.x, 0) / (own.length || 1), my = own.reduce((a, b) => a + b.y, 0) / (own.length || 1);
+    const front = own.length ? Math.atan2(building.y - my, building.x - mx) : Math.PI / 4;
+    const posts = [];
+    for (let ring = 0; posts.length < n && ring < 8; ring++) {
+        const h = half + 1.1 + ring * spacing;
+        const count = Math.min(n - posts.length, Math.floor(8 * h / spacing));
+        for (let i = 0; i < count; i++) {
+            const a = front + (i + (ring % 2) / 2) / count * Math.PI * 2;
+            // onto a square around the square footprint, corners cut
+            const k = Math.min(h / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), h * 1.2);
+            const x = building.x + Math.cos(a) * k, y = building.y + Math.sin(a) * k;
+            posts.push(isWalkable(x, y) ? { x, y } : nearestWalkable(x, y, 4, x, y) || { x, y });
+        }
+    }
+    return posts;
+}
+
+// Puts units on guard; those already there make room, so the ring stays even
+function assignGuards(units, building) {
+    const known = guardsOf(building).filter(u => !units.includes(u));
+    const all = [...units, ...known];
+    const spacing = all.some(u => UNIT_TYPES[u.type].size >= 15) ? 1.35 : 1.05;
+    const free = all.slice();
+    for (const post of guardPosts(building, all.length, spacing)) {
+        let bi = 0, bd = Infinity;
+        for (let i = 0; i < free.length; i++) {
+            const d = Math.hypot(free[i].x - post.x, free[i].y - post.y);
+            if (d < bd) { bd = d; bi = i; }
+        }
+        const u = free.splice(bi, 1)[0];
+        if (!known.includes(u)) {
+            issueMove(u, post.x, post.y);
+            u._leash = null;
+            u._explicitTarget = false;
+        }
+        u._guard = { b: building, post, tries: 0, retry: 0 };
+        if (u._defend) u._defend.post = post;
+    }
+}
+
+// The raider a guard goes for next: shooters first, then whoever is near
+function guardTarget(unit) {
+    const { b, ignored, ignoredUntil } = unit._guard;
+    const half = targetRadius(b);
+    const weapon = WEAPON_CLASS[unit.type] || 'mg';
+    let best = null, bestScore = Infinity;
+    for (const e of game.units) {
+        if (e.playerId === b.playerId || e.hp <= 0) continue;
+        const shooter = isAssailant(b, e);
+        if (!shooter && Math.hypot(e.x - b.x, e.y - b.y) - half > GUARD_WATCH) continue;
+        if (e === ignored && game.tick < ignoredUntil) continue;
+        if (!shooter && b.playerId === 0 && !isVisible(e.x, e.y)) continue;
+        const score = Math.hypot(e.x - unit.x, e.y - unit.y) - (shooter ? 4 : 0) - (weaponMultiplier(weapon, e) - 1) * 2.5;
+        if (score >= bestScore || !withinBeat(unit, e) || !defenseFirePos(unit, e)) continue;
+        best = e; bestScore = score;
+    }
+    return best;
+}
+
+function guardEngage(unit, target) {
+    const g = unit._guard;
+    if (target === g.ignored && game.tick < g.ignoredUntil) return false;
+    if (!withinBeat(unit, target) || !defenseFirePos(unit, target)) return false;
+    unit._defend = { x: g.b.x, y: g.b.y, post: g.post };
+    unit._leash = null;
+    unit._explicitTarget = false;
+    unit._chaseFails = 0;
+    unit.attackTarget = target;
+    unit.targetX = undefined;
+    unit.targetY = undefined;
+    unit.path = null;
+    g.tries = 0;
+    return true;
+}
+
+// Out of reach or out of the beat: leave this one alone for a while
+function guardDrop(unit, target, ticks = 300) {
+    unit._guard.ignored = target;
+    unit._guard.ignoredUntil = game.tick + ticks;
+    unit.path = null;
+    unit._navGoal = null;
+    const next = guardTarget(unit);
+    if (next) unit.attackTarget = next;
+    else if (unit._defend) endDefense(unit);
+    else unit.attackTarget = null;
+}
+
+function updateGuard(unit) {
+    const g = unit._guard;
+    if (!isAlive(g.b)) { unit._guard = null; return; }   // nothing left to guard: hold here
+    if (unit._repairing || isAlive(unit.attackTarget)) return;
+    const t = guardTarget(unit);                         // also on the way back
+    if (t && guardEngage(unit, t)) return;
+    if (unit.targetX !== undefined || game.tick < g.retry) return;
+    if (Math.hypot(unit.x - g.post.x, unit.y - g.post.y) < 1) { g.tries = 0; return; }
+    if (g.tries++ >= 3 && Math.hypot(unit.x - g.b.x, unit.y - g.b.y) < targetRadius(g.b) + 4) {
+        g.post = { x: unit.x, y: unit.y };               // the spot is taken: this one will do
+        g.tries = 0;
+        return;
+    }
+    g.retry = game.tick + 120;
+    unit.targetX = g.post.x;
+    unit.targetY = g.post.y;
+    unit.path = null;
 }
 
 // Badly hurt vehicles that are defending (not on a player order) fall
@@ -1889,7 +2074,8 @@ function updateRepairRetreat(unit, type) {
         if (d < bestD) { bay = b; bestD = d; }
     }
     if (!bay) return;
-    const post = unit._defend ? unit._defend.post : unit._leash ? { x: unit._leash.x, y: unit._leash.y } : { x: unit.x, y: unit.y };
+    const guard = unit._guard;
+    const post = guard ? guard.post : unit._defend ? unit._defend.post : unit._leash ? { x: unit._leash.x, y: unit._leash.y } : { x: unit.x, y: unit.y };
     const bt = BUILDING_TYPES[bay.type];
     let dest = { x: unit.x, y: unit.y };
     if (bestD > bt.repairRadius - 0.8) {
@@ -1899,6 +2085,7 @@ function updateRepairRetreat(unit, type) {
     issueMove(unit, dest.x, dest.y);
     unit._leash = null;
     unit._defend = null;
+    unit._guard = guard;
     unit._repairing = { bay, post };
     if (unit.playerId === 0 && game.tick - (game._retreatMsgTick || -9999) > 600) {
         game._retreatMsgTick = game.tick;
@@ -1924,6 +2111,73 @@ function angleDiff(a, b) {
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     return Math.abs(d);
+}
+
+// ============================================
+// REPAIRING BUILDINGS
+// From a wreck to full health takes half the building time and costs half
+// the price, less damage accordingly less. The crew keeps its head down
+// while the building is being shot at - at this speed a tower would
+// otherwise outlast a whole attack wave.
+// ============================================
+const REPAIR_SPEEDUP = 2;   // times faster than building anew
+const REPAIR_PRICE = 0.5;   // share of the building's price for all of its health
+const REPAIR_LULL = 180;    // ticks without a hit before work goes on
+
+function canRepair(b) {
+    return !!b && !!BUILDING_TYPES[b.type] && b.playerId === 0 && isAlive(b) && !b.isUnderConstruction && b.hp < BUILDING_TYPES[b.type].hp;
+}
+
+// What is left to pay and to wait for (seconds)
+function repairQuote(b) {
+    const type = BUILDING_TYPES[b.type];
+    const share = 1 - b.hp / type.hp;
+    return { oil: Math.ceil(share * (type.cost || type.value) * REPAIR_PRICE), time: share * b.buildTime / REPAIR_SPEEDUP / 60 };
+}
+
+function repairLabel(b) {
+    const q = repairQuote(b), hold = b.repairing ? repairHold(b) : null;
+    return hold === 'fire' ? 'waits: under fire' : hold === 'oil' ? 'waits: no oil' : `${q.oil} oil · ${Math.ceil(q.time)} s`;
+}
+
+// Why a repair in progress stands still (null = it goes on)
+function repairHold(b) {
+    if (game.tick - (b._hurtTick ?? -9999) < REPAIR_LULL) return 'fire';
+    return game.players[b.playerId].oil < 1 ? 'oil' : null;
+}
+
+function toggleRepair(b) {
+    if (!canRepair(b)) { SoundManager.play('denied'); return; }
+    b.repairing = !b.repairing;
+    SoundManager.play(b.repairing ? 'ui_build' : 'ui_click');
+    if (b.repairing && repairHold(b) === 'oil') setBanner('Not enough oil - repairs start when funds arrive', 2.5, '#ff8866');
+}
+
+function updateRepair(building, type) {
+    if (repairHold(building)) return;
+    const player = game.players[building.playerId];
+    const step = Math.min(type.hp - building.hp, type.hp * REPAIR_SPEEDUP / building.buildTime);
+    const price = step / type.hp * (type.cost || type.value) * REPAIR_PRICE;
+    player.oil = Math.max(0, player.oil - price);
+    building.hp += step;
+    if (type.hp - building.hp < 0.01) {
+        building.hp = type.hp;
+        building.repairing = false;
+        SoundManager.play('construction_complete', { volume: 0.6 });
+        if (typeof VoiceManager !== 'undefined') VoiceManager.say('Repairs complete', 6000);
+        return;
+    }
+    if (game.tick % 7 === 0) {
+        // welding sparks somewhere on the walls
+        const x = building.x + (Math.random() - 0.5) * type.size * 0.8, y = building.y + (Math.random() - 0.5) * type.size * 0.8;
+        for (let i = 0; i < 3; i++) {
+            game.particles.push({
+                x, y, z: 6 + Math.random() * 16,
+                vx: (Math.random() - 0.5) * 0.03, vy: (Math.random() - 0.5) * 0.03, vz: 0.6 + Math.random() * 0.5,
+                color: i ? '#ffd27a' : '#8fe8ff', size: 1.5, life: 0.7, decay: 0.05, type: 'spark', grav: 0.12
+            });
+        }
+    }
 }
 
 function updateBuildings(dt) {
@@ -1972,6 +2226,8 @@ function updateBuildings(dt) {
             game.selection = game.selection.filter(s => s !== building);
             continue;
         }
+
+        if (building.repairing) updateRepair(building, type);
 
         // Defense towers: re-scan for the best target a few times per
         // second, track it smoothly every tick, fire once aligned
@@ -2200,6 +2456,7 @@ function dealDamage(victim, dmg, proj) {
         game.combatHeat = Math.min(1, (game.combatHeat || 0) + 0.1);
     }
     const src = proj.source;
+    if (BUILDING_TYPES[victim.type]) victim._hurtTick = game.tick;
     if (BUILDING_TYPES[victim.type] && isAlive(src)) alertDefenders(victim, src);
     if (UNIT_TYPES[victim.type] && isAlive(src)) onUnitDamaged(victim, src);
     // Base-under-attack alert (minimap ping + throttled sound + Space jumps there)
@@ -2657,6 +2914,15 @@ function updateLowFundsHint() {
     setBanner('Low on funds! Build Oil Derricks on the dark oil patches.', 6, '#cfae3a');
     SoundManager.play('warn');
     if (typeof VoiceManager !== 'undefined') VoiceManager.say('Insufficient funds', 30000);
+}
+
+// Once per battle: a building was damaged and the shooting is over
+function updateRepairHint() {
+    if (game._repairHintShown || game.tick % 60 !== 0) return;
+    const b = game.buildings.find(b => canRepair(b) && b.hp < BUILDING_TYPES[b.type].hp * 0.75 && game.tick - (b._hurtTick ?? -9999) > 240);
+    if (!b) return;
+    game._repairHintShown = true;
+    if (!b.repairing) setBanner(FINGER_ONLY ? 'Damaged building: tap it, then the wrench' : 'Damaged building: select it and press Repair (B)', 6, '#8fe8ff');
 }
 
 // Roaming scavenger packs keep the wasteland dangerous
@@ -3135,10 +3401,18 @@ function renderSelectionPanel() {
     if (!infoEl) return;
     const sel = game.selection;
     const key = sel.map(s => s.id).join(',') + '|' + (sel.length === 1 ? (sel[0].productionQueue || []).map(q => q.type).join('.') +
-        (sel[0].researching ? 'R' : '') + veterancyRank(sel[0].kills) : '');
-    const rebuild = key !== selPanelKey;
+        (sel[0].researching ? 'R' : '') + veterancyRank(sel[0].kills) + (canRepair(sel[0]) ? (sel[0].repairing ? 'r' : 'd') : '') + (sel[0]._guard?.b.id ?? '') : '');
+    const rebuild = key !== selPanelKey, fresh = rebuild && key.split('|')[0] !== selPanelKey.split('|')[0];
     selPanelKey = key;
     const faction0 = game.players[0].faction;
+
+    // on a phone the panel can be off the screen: a wrench next to the thumb
+    const tc = document.getElementById('tcRepair'), fix = sel.length === 1 && canRepair(sel[0]);
+    if (tc) {
+        tc.classList.toggle('show', fix);
+        tc.classList.toggle('on', fix && !!sel[0].repairing);
+        if (fix) tc.lastElementChild.textContent = repairLabel(sel[0]);
+    }
 
     if (sel.length === 0) {
         if (rebuild) infoEl.innerHTML = `<div class="sel-empty">Nothing selected<small>${FINGER_ONLY ? 'Tap a unit, or hold and drag a box' : 'Drag a box to select units · Q = idle army · F1 = controls'}</small></div>`;
@@ -3155,7 +3429,7 @@ function renderSelectionPanel() {
         const faction = getFaction(e.playerId);
         const own = e.playerId === 0;
         const hp = Math.max(0, e.hp / type.hp);
-        if (rebuild && own && !isUnit) {
+        if (fresh && own && !isUnit) {
             // jump the sidebar to what this building makes
             const tab = { barracks: 'infantry', factory: 'vehicles', researchLab: 'tech' }[e.type];
             if (tab) { setSidebarTab(tab); updateBuildMenu(true); }
@@ -3171,7 +3445,10 @@ function renderSelectionPanel() {
                 if (weak.length) extra += `<div class="sel-bad">▼ ${weak.join(', ')}</div>`;
                 const rank = veterancyRank(e.kills);
                 if (rank > 0) extra += `<div class="sel-vet">${'★'.repeat(rank)} Veteran · +${rank * 15}% dmg</div>`;
+                if (e._guard) extra += `<div class="sel-guard">Guarding: ${buildingDisplayName(e._guard.b.type, faction)}</div>`;
             } else if (own) {
+                if (canRepair(e)) extra += `<button type="button" class="sel-repair${e.repairing ? ' on' : ''}" title="Repair (B): twice as fast as building anew, for half the price"><b>${e.repairing ? 'Stop repair' : 'Repair'}</b><span data-live="repair"></span></button>`;
+                extra += `<div class="sel-guard" data-live="guards"></div>`;
                 if (e.isUnderConstruction) extra += `<div class="sel-stats" data-live="build"></div>`;
                 if (e.type === 'derrick') extra += `<div class="sel-good" data-live="derrick"></div>`;
                 if (type.incomeBoost) extra += `<div class="sel-stats">+${Math.round(type.incomeBoost * 100)}% output for all derricks</div>`;
@@ -3189,6 +3466,11 @@ function renderSelectionPanel() {
                 `<div class="sel-portrait"><img src="${icon}"></div>` +
                 `<div class="sel-body"><div class="sel-name">${name}${own ? '' : ' <em>enemy</em>'}</div>` +
                 `<div class="sel-hp"><i></i></div><div class="sel-hptext"></div>${extra}</div></div>`;
+            infoEl.querySelector('.sel-repair')?.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();       // no focus: Space and Enter stay with the battle
+                ev.stopPropagation();
+                toggleRepair(e);
+            });
             infoEl.querySelectorAll('.sel-qi').forEach(q => q.addEventListener('mousedown', (ev) => {
                 ev.stopPropagation();
                 const qi = +q.dataset.q;
@@ -3207,6 +3489,11 @@ function renderSelectionPanel() {
         const live = (k) => infoEl.querySelector(`[data-live="${k}"]`);
         if (live('build')) live('build').textContent = `Building… ${Math.round(e.buildProgress / e.buildTime * 100)}%`;
         if (live('research') && e.researching) live('research').textContent = `Researching Tech ${e.researching.level}… ${Math.round(e.researching.progress / e.researching.time * 100)}%`;
+        if (live('repair')) live('repair').textContent = repairLabel(e);
+        if (live('guards')) {
+            const n = guardsOf(e).length;
+            live('guards').textContent = n ? `Guarded by ${n} unit${n === 1 ? '' : 's'}` : '';
+        }
         if (live('derrick')) {
             const psType = BUILDING_TYPES.powerStation;
             const stations = game.buildings.filter(b => b.playerId === 0 && b.type === 'powerStation' && !b.isUnderConstruction).length;
@@ -3295,8 +3582,12 @@ function updateContextHint() {
         html = '<b>Left-click</b> place structure · <b>Shift</b> place several · <b>Right-click / Esc</b> cancel';
     } else if (game.attackMoveMode) {
         html = '<b>Left-click</b> attack-move there (engage everything on the way) · <b>Right-click / Esc</b> cancel';
+    } else if (units.length > 0 && guardOffer(game.hover)) {
+        html = '<b>Click</b> guard this building (units drive out at raiders and always return) · <b>Shift+Click</b> select it';
     } else if (units.length > 0) {
-        html = '<b>Right-click</b> move / attack · <b>Shift+Right-click</b> queue waypoint · <b>A</b> attack-move · <b>S</b> stop · <b>Ctrl+1-9</b> group';
+        html = '<b>Right-click</b> move / attack · <b>Click own building</b> guard it · <b>Shift+Right-click</b> queue waypoint · <b>A</b> attack-move · <b>S</b> stop · <b>Ctrl+1-9</b> group';
+    } else if (game.selection.length === 1 && canRepair(game.selection[0]) && !game.selection[0].repairing) {
+        html = '<b>B</b> repair this building · twice as fast as building anew, for half the price';
     } else if (game.selection.length === 1 && game.selection[0].playerId === 0 && BUILDING_TYPES[game.selection[0].type]?.produces.length) {
         html = '<b>Right-click</b> set rally point · train units from the sidebar';
     } else {
@@ -3690,7 +3981,7 @@ const keys = {};
 
 function selectAllArmy(idleOnly = false) {
     const army = game.units.filter(u => u.playerId === 0 && UNIT_TYPES[u.type].damage > 0 &&
-        (!idleOnly || (!u.attackTarget && u.targetX === undefined)));
+        (!idleOnly || (!u.attackTarget && u.targetX === undefined && !u._guard)));
     if (army.length === 0) return;
     game.selection = army;
     SoundManager.play('unit_select');
@@ -3782,7 +4073,8 @@ function assignFormation(units, cx, cy, spacing) {
 // Right-click / attack-move click with the current selection.
 // enemy = hostile entity under the cursor (attack it), else move.
 // queue = Shift held: append as a waypoint instead of replacing orders.
-function commandSelection(wx, wy, enemy, attackMove, queue = false) {
+// building = own building to guard.
+function commandSelection(wx, wy, enemy, attackMove, queue = false, building = null) {
     const movers = game.selection.filter(s => UNIT_TYPES[s.type] && s.playerId === 0);
 
     // A lone production building: right-click sets its rally point
@@ -3795,6 +4087,19 @@ function commandSelection(wx, wy, enemy, attackMove, queue = false) {
             addOrderMarker(p.x, p.y, 'rally');
             SoundManager.play('ui_click');
         }
+        return;
+    }
+
+    if (building) {
+        const now = [];
+        for (const u of movers) {
+            if (queue && (u.targetX !== undefined || u.attackTarget)) (u.waypoints ||= []).push({ x: building.x, y: building.y, guard: building });
+            else { u.waypoints = []; now.push(u); }
+        }
+        if (now.length) assignGuards(now, building);
+        addOrderMarker(building.x, building.y, 'guard');
+        SoundManager.play('ack_move');
+        if (typeof VoiceManager !== 'undefined') VoiceManager.play('move', getFaction(0));
         return;
     }
 
@@ -3829,6 +4134,14 @@ function commandSelection(wx, wy, enemy, attackMove, queue = false) {
     addOrderMarker(wx, wy, attackMove ? 'attack' : 'move');
     SoundManager.play(attackMove ? 'ack_attack' : 'ack_move');
     if (typeof VoiceManager !== 'undefined') VoiceManager.play(attackMove ? 'attack' : 'move', getFaction(0));
+}
+
+// The own building a click would send the selected units to guard: none if
+// all of them already do, so a second click selects the building itself.
+function guardOffer(ent) {
+    if (!ent || ent.playerId !== 0 || !BUILDING_TYPES[ent.type] || !isAlive(ent)) return null;
+    const movers = game.selection.filter(s => UNIT_TYPES[s.type] && s.playerId === 0);
+    return movers.length && movers.some(u => u._guard?.b !== ent) ? ent : null;
 }
 
 function tryPlaceBuilding(sx, sy, keepPlacing) {
@@ -3886,6 +4199,7 @@ const CURSOR_SVG = (() => {
         amove: mk('<g fill="none" stroke="#000" stroke-width="4" opacity=".55"><circle cx="16" cy="16" r="9"/><path d="M16 4v6M16 22v6M4 16h6M22 16h6"/></g><g fill="none" stroke="#ffaa22" stroke-width="2"><circle cx="16" cy="16" r="9"/><path d="M16 4v6M16 22v6M4 16h6M22 16h6"/></g>'),
         move: mk('<g stroke="#000" stroke-width="3.5" opacity=".5" fill="none"><path d="M16 4v24M4 16h24"/></g><g fill="#5dff7a" stroke="#0b3313" stroke-width="1"><path d="M16 3l4 5h-8zM16 29l4-5h-8zM3 16l5-4v8zM29 16l-5-4v8z"/></g><circle cx="16" cy="16" r="2.5" fill="#5dff7a" stroke="#0b3313"/>'),
         select: mk('<g fill="none" stroke="#000" stroke-width="4" opacity=".5"><path d="M5 11V5h6M21 5h6v6M27 21v6h-6M11 27H5v-6"/></g><g fill="none" stroke="#e8f4ff" stroke-width="2"><path d="M5 11V5h6M21 5h6v6M27 21v6h-6M11 27H5v-6"/></g>'),
+        guard: mk('<path d="M16 2.5l11 4v8.2c0 7-4.4 12-11 14.8C9.4 26.7 5 21.7 5 14.7V6.5z" fill="#1d5f94" stroke="#000" stroke-width="4" stroke-opacity=".5"/><path d="M16 2.500l11 4v8.200c0 7-4.400 12-11 14.800C9.400 26.700 5 21.700 5 14.700V6.500z" fill="#2b86c9" stroke="#e8f6ff" stroke-width="2" stroke-linejoin="round"/><path d="M16 6v19.600c-4.600-2.300-7.700-6-7.700-10.900V8.800z" fill="#7cc8ff"/>'),
         nogo: mk('<circle cx="16" cy="16" r="9" fill="none" stroke="#000" stroke-width="5" opacity=".5"/><circle cx="16" cy="16" r="9" fill="none" stroke="#ff4433" stroke-width="2.5"/><path d="M9.6 22.4L22.4 9.6" stroke="#ff4433" stroke-width="2.5"/>'),
         rally: mk('<path d="M9 29V4" stroke="#000" stroke-width="4" opacity=".5"/><path d="M9 29V4" stroke="#ddd" stroke-width="2"/><path d="M10 4h15l-4 5 4 5H10z" fill="#5dff7a" stroke="#0b3313"/>')
     };
@@ -3905,7 +4219,7 @@ function updateCursorEmoji() {
     const movers = game.selection.filter(s => UNIT_TYPES[s.type] && s.playerId === 0);
     if (movers.length > 0) {
         if (hover && hover.playerId !== 0) { canvas.style.cursor = cur('attack'); return; }
-        if (hover && hover.playerId === 0) { canvas.style.cursor = cur('select'); return; }
+        if (hover && hover.playerId === 0) { canvas.style.cursor = cur(guardOffer(hover) ? 'guard' : 'select'); return; }
         const w = screenToWorld(mx, my);
         const ms = getMapSize();
         const inside = w.x >= 0 && w.y >= 0 && w.x < ms && w.y < ms;
@@ -3977,7 +4291,9 @@ function initializeEventHandlers() {
             }
             const world = screenToWorld(x, y);
             const enemy = pickEntity(x, y, ent => isHostileTo(ent, 0));
-            commandSelection(world.x, world.y, enemy, false, e.shiftKey);
+            const own = enemy ? null : pickEntity(x, y, ent => ent.playerId === 0);
+            if (own && BUILDING_TYPES[own.type] && !guardOffer(own) && game.selection.some(s => s._guard?.b === own)) return; // already on it
+            commandSelection(world.x, world.y, enemy, false, e.shiftKey, guardOffer(own));
         }
     });
 
@@ -4013,6 +4329,8 @@ function initializeEventHandlers() {
             // all units of that type currently on screen (classic RTS)
             game.selection = game.units.filter(u => u.playerId === 0 && u.type === clicked.type && onScreen(u));
             SoundManager.play('unit_select');
+        } else if (clicked) {
+            game.selection = [clicked];
         }
     });
 
@@ -4041,6 +4359,10 @@ function initializeEventHandlers() {
             }
             if (any.playerId !== 0) {
                 game.selection = [any];
+                return;
+            }
+            if (!additive && guardOffer(any)) {
+                commandSelection(any.x, any.y, null, false, false, any);
                 return;
             }
             if (additive && UNIT_TYPES[any.type] && game.selection.every(s => UNIT_TYPES[s.type] && s.playerId === 0)) {
@@ -4284,6 +4606,7 @@ if (IS_TOUCH_DEVICE && canvas) {
         game.placingBuilding = null;
         game.placingBuildingFrom = null;
     });
+    document.getElementById('tcRepair')?.addEventListener('click', () => toggleRepair(game.selection[0]));
     const tcPause = document.getElementById('tcPause');
     if (tcPause) tcPause.addEventListener('click', () => togglePause());
 
@@ -4436,6 +4759,11 @@ window.requestMobileImmersion = function requestMobileImmersion() {
                     if (sel.playerId === 0 && UNIT_TYPES[sel.type]) { stopUnit(sel); sel.waypoints = []; }
                 }
                 break;
+            case 'b': { // repair: the selected building, else the one under the mouse
+                const own = game.selection.length === 1 && BUILDING_TYPES[game.selection[0].type] ? game.selection[0] : game.mouse.inside ? game.hover : null;
+                toggleRepair(own);
+                break;
+            }
             case ' ':
                 if (game.lastAttackAlert) centerCameraOn(game.lastAttackAlert.x, game.lastAttackAlert.y);
                 e.preventDefault();
@@ -4754,6 +5082,7 @@ function resetGame() {
     game.blockGrid = null;
     game.stats = { unitsBuilt: 0, unitsLost: 0, unitsKilled: 0, buildingsRazed: 0, oilEarned: 0, bunkersClaimed: 0 };
     game._promoBannerShown = false;
+    game._repairHintShown = false;
     game._remnantsPingTime = 0;
     game.showHelp = false;
     game.shake = 0;
