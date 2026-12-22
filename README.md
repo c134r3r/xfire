@@ -20,7 +20,8 @@ laptop/desktop play with mouse and keyboard.
 
 The start page: the chosen game fills the screen with a picture straight out of
 the game, with its title, a line about it and one Play button; the strip below
-holds all seven (two rows on a phone held upright). NEON REGENT is last, greyed out and locked:
+holds all eight (two rows on a phone held upright). NoDimension is a teaser: it can be
+chosen to see its picture, but has nothing to start yet (picture: `tools/teaser/nodimension.py`). NEON REGENT is last, greyed out and locked:
 it cannot be selected or started from here (`neonregent.html` still opens directly). Changing the game
 burns the new picture through the old one, starting at the tile you picked;
 fires in the pictures flicker, embers rise and the view leans with the pointer
