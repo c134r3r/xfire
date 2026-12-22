@@ -62,7 +62,8 @@ function seeded(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647
 function stencil(g, text, x, y, size, color, ang = 0, spacing = 0.12) {
   g.save();
   g.translate(x, y); g.rotate(ang);
-  g.font = `900 ${size}px ${'Arial Black, Arial, sans-serif'}`;
+  size *= 1.15;   // Barlow Condensed is narrow and small for its size
+  g.font = Panels.hd(700, size);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   if ('letterSpacing' in g) g.letterSpacing = (size * spacing) + 'px';
   g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(text, 1, 1.5);
@@ -99,7 +100,7 @@ function insertDraw(g, l, lit) {
     g.restore();
     // labels printed inside the insert stay readable when it lights up
     if (l.label && (l.id.startsWith('lane') || (l.shape === 'rect' && !l.id.startsWith('cmd')))) {
-      g.font = l.id.startsWith('lane') ? '800 8px Arial, sans-serif' : '800 5.2px Arial, sans-serif';
+      g.font = Panels.hd(700, l.id.startsWith('lane') ? 9.2 : 6);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = 'rgba(30,14,6,0.85)';
       g.fillText(l.label, 0, 0.5);
@@ -120,17 +121,17 @@ function insertDraw(g, l, lit) {
   }
   g.restore();
   if (l.label && !lit) {
-    const fs = l.small ? 6.2 : 7;
+    const fs = l.small ? 7.1 : 8;
     let lx = l.x, ly = l.y;
     if (l.shape === 'arrow') ly = l.y + l.h / 2 + 8;
     else if (l.shape === 'rect') ly = l.y + l.h / 2 + 6;
     else ly = l.y + l.w + 6;
     if (l.id.startsWith('lane')) ly = l.y;   // the letter sits inside the lamp
     g.save();
-    g.font = `800 ${l.id.startsWith('lane') ? 8 : fs}px Arial, sans-serif`;
+    g.font = Panels.hd(700, l.id.startsWith('lane') ? 9.2 : fs);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = l.id.startsWith('lane') ? 'rgba(0,0,0,0.7)' : 'rgba(243,233,220,0.85)';
-    if (l.shape === 'rect' && !l.id.startsWith('cmd')) { g.font = `800 5.2px Arial, sans-serif`; ly = l.y; g.fillStyle = 'rgba(255,255,255,0.75)'; }
+    if (l.shape === 'rect' && !l.id.startsWith('cmd')) { g.font = Panels.hd(700, 6); ly = l.y; g.fillStyle = 'rgba(255,255,255,0.75)'; }
     else if (!l.id.startsWith('lane')) { g.lineJoin = 'round'; g.lineWidth = 2.2; g.strokeStyle = 'rgba(10,5,2,0.85)'; g.strokeText(l.label, lx, ly + 0.5); g.fillStyle = '#f6ead8'; }
     g.fillText(l.label, lx, ly + 0.5);
     g.restore();
@@ -290,7 +291,7 @@ Art.paintPlayfield = function (scale, lit = false) {
   const card = (x, lines) => {
     g.fillStyle = '#e8dcc4'; g.fillRect(x, 975, 118, 52);
     g.strokeStyle = '#7a5a3a'; g.lineWidth = 1; g.strokeRect(x + 2, 977, 114, 48);
-    g.fillStyle = '#2a1a10'; g.font = '800 6.2px Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillStyle = '#2a1a10'; g.font = Panels.ui(600, 6.2); g.textAlign = 'left'; g.textBaseline = 'top';
     lines.forEach((ln, i) => g.fillText(ln, x + 6, 981 + i * 8.2));
   };
   card(26, ['BARRICADE OPENS BUNKER', '3 LOCKS = MULTIBALL', 'RAMPS ARM THE CANNON', 'AMMO HOLE LOADS IT', 'LAUNCH BUTTON FIRES']);

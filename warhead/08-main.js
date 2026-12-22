@@ -159,6 +159,7 @@ window.addEventListener('mouseup', () => {
 // ---------- menus ----------
 function beginGame() {
   if (UI.menu.classList.contains('hidden')) return;   // Space on a focused button would start twice
+  startDrawing();   // started before the typefaces arrived: draw now
   UI.hideMenu();
   if (GLT.on) { view.fly = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1; canvas.style.opacity = view.fly ? 0 : ''; layout(); }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -206,7 +207,13 @@ function tick() {
   Snd.setRoll(roll);
 }
 const clock = window.Forge && Forge.ticker ? Forge.ticker(60, 5) : null;
-let still = false;
+let still = false, drawing = false;
+function startDrawing() {
+  if (drawing) return;
+  drawing = true;
+  layout();
+  requestAnimationFrame(frame);
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const ms = lastT ? now - lastT : 1000 / 60;
@@ -231,13 +238,15 @@ function frame(now) {
 }
 
 DMD.init();
-window.addEventListener('resize', () => { still = false; layout(); });
+window.addEventListener('resize', () => { still = false; if (drawing) layout(); });
 GLT.init(canvas);
-GLT.onstop = () => { canvas.style.opacity = ''; view.fly = 0; view.menu = false; view.bg = null; layout(); };
-if (document.fonts && document.fonts.load) Promise.all(['600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"', '400 16px Barlow'].map(f => document.fonts.load(f))).then(() => { GLT.font = 'f'; if (GLT.on) layout(); }, () => {});
+GLT.onstop = () => { canvas.style.opacity = ''; view.fly = 0; view.menu = false; if (drawing) layout(); };
 UI.showMenu();
-Art.load(() => { if (!GLT.on) layout(); });
-layout();
-requestAnimationFrame(frame);
+Art.load(() => { if (drawing && !GLT.on) layout(); });
+// The table and the panels print text into cached pictures, so the first one
+// waits for the two typefaces - but never longer than 1.5 s.
+const faces = document.fonts && document.fonts.load ? Promise.all(['600 16px "Barlow Condensed"', '700 16px "Barlow Condensed"', '400 16px Barlow', '600 16px Barlow'].map(f => document.fonts.load(f)))
+  .then(() => { GLT.font = 'f'; if (drawing) layout(); }, () => {}) : null;   // late after all: paint once more
+Promise.race([faces, new Promise((done) => setTimeout(done, 1500))]).then(startDrawing);
 // test hook for automated checks
 window.__warhead = { GLT, view, Panels, game, balls, FL, T, startGame, serveBall, firePlunger, fireCannon, Rules, phys, DMD, tick, UI, FX, LIGHT, QUAL, addScore };

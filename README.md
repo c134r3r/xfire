@@ -635,10 +635,11 @@ scripts in `warhead/`, no build step, works from `file://`.
   a glass sheet catches the room light, and fine grain at the top quality
   level. Where pixels can't be read (pages opened from `file://`) the
   balls keep the painted look.
-- **With WebGL2** (`07d-mesh.js`, `07e-gl.js`, `07f-panels.js`) the table is real
+- **With WebGL2** (`07d-mesh.js`, `07e-gl.js`) the table is real
   geometry: ramps, rails and toys as meshes, balls that mirror the table, inserts
-  that light the playfield from below, a baked shadow per lamp, and side panels
-  drawn in the same light. The points below describe the canvas version.
+  that light the playfield from below and a baked shadow per lamp. The side panels
+  (`07f-panels.js`) are the same with and without it. The points below describe the
+  canvas version.
 - **Resolution:** the canvas renders at the screen's pixel density (at
   least 1.5x for supersampling, up to 3x on phones). If the frame rate
   drops, quality steps down - bloom first, then resolution - and the step

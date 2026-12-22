@@ -53,11 +53,11 @@ Startwege in die Spiele stehen in `tools/collection-tests/frame-cost.js` (`PLAY`
 
 ## 3. Schrift in WARHEAD ohne WebGL
 
-- [ ] `warhead/06-art.js`, `07-render.js`, `07b-scene.js`: `Arial Black`, `Arial` und
+- [x] `warhead/06-art.js`, `07-render.js`, `07b-scene.js`: `Arial Black`, `Arial` und
   `Segoe UI` in Canvas-Schriften durch `"Barlow Condensed"` (Überschriften, Zahlen, Einsätze)
   und `Barlow` (Fließtext) ersetzen; Barlow Condensed ist schmaler, Größen um etwa 15 % anheben.
   Farben und Aufbau an `07f-panels.js` (Weg mit WebGL) angleichen.
-- [ ] Vor dem ersten Zeichnen des Spielfelds warten, bis die Schriften geladen sind
+- [x] Vor dem ersten Zeichnen des Spielfelds warten, bis die Schriften geladen sind
   (`document.fonts.load`), höchstens 1,5 s.
 - Fertig, wenn Bilder mit und ohne WebGL keine fremde Schrift und keinen abgeschnittenen Text zeigen.
 
