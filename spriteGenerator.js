@@ -1764,10 +1764,12 @@ const IsoSprites = (() => {
             }
             if (TURRET_MOUNT[role]) for (let d = 0; d < DIRS; d++) warmQueue.push(() => turretSprite(role, faction, d, team));
         }
+        for (const role of Object.keys(BUILDING_TYPES)) if (BUILDING_BUILDERS[role]) for (let f = 0; f < 2; f++) warmQueue.push(() => buildingSprite(role, faction, f, team));
     }
     function prewarmStep(budgetMs = 4) {
         const t0 = performance.now();
         while (warmQueue.length && performance.now() - t0 < budgetMs) warmQueue.shift()();
+        return warmQueue.length;
     }
     function clearPrewarm() { warmQueue.length = 0; }
 

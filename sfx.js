@@ -690,7 +690,7 @@ const SoundManager = {
     // Where is (x, y) relative to the listener (the camera)?
     _spatial(x, y, radius) {
         if (typeof canvas === 'undefined' || !canvas || typeof worldToScreen !== 'function') return { gain: 1, pan: 0, cutoff: 20000 };
-        const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+        const cw = viewW, ch = viewH;
         const s = worldToScreen(x, y);
         const c = screenToWorld(cw / 2, ch / 2);
         const zoom = typeof getZoom === 'function' ? getZoom() : 1;

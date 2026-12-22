@@ -1,0 +1,92 @@
+'use strict';
+// The "Effects" switch: a choice made in one game survives a reload and decides whether
+// that game draws with the GPU. No ?forge= in the address here, so the saved choice counts;
+// software WebGL counts as a GPU only when the choice is "on".
+process.env.MODE = 'webgl';
+const { suite, until, ROOT } = require('./lib');
+
+const URL = (game) => 'file://' + ROOT + '/' + game + '.html?flevel=0&fpx=0.3';
+
+// how to get from a fresh page to the pause menu, and whether the GPU draws there
+const PAUSE = {
+  ironclad: {
+    go: async (p) => { await p.click('#startBtn'); await until(p, () => game.state === 'playing'); },
+    gpu: () => !!FX && FX.on,
+  },
+  underworks: {
+    go: async (p) => {
+      await p.click('.lvl[data-level="0"]');
+      await until(p, () => state === 'intro' && S.intro.t > 20);
+      await p.keyboard.press('j');
+      await until(p, () => state === 'play');
+    },
+    gpu: () => FX.on,
+  },
+  warhead: {
+    go: async (p) => { await until(p, () => !!window.__warhead); await p.click('#startBtn'); await until(p, () => __warhead.game.state === 'play'); },
+    gpu: () => __warhead.GLT.on,
+  },
+  dustline: {
+    go: async (p) => {
+      await until(p, () => !document.getElementById('newBtn').disabled);
+      await p.click((await p.isVisible('#contBtn')) ? '#contBtn' : '#newBtn');   // the first visit left a saved campaign
+      await until(p, () => game.mode === 'map');
+    },
+    gpu: () => Forge.supported(),   // the GPU battlefield is only built for a battle
+  },
+};
+
+async function xfireSetup(p) {
+  await until(p, () => window.__xfireBooted && getComputedStyle(document.getElementById('goButton')).display !== 'none');
+  await p.click('#goButton');
+  await p.click('#settingsBtn');
+}
+async function xfireBattle(p) {
+  await p.selectOption('#mapSizeSelect', 'small');
+  await p.selectOption('#tutorialSelect', 'off');
+  await p.click('#startGameBtn');
+  await until(p, () => game.status === 'PLAYING' && typeof BattleFX !== 'undefined' && !BattleFX.loading);
+}
+
+suite(async ({ ok, open }) => {
+  for (const [name, game] of Object.entries(PAUSE)) {
+    const page = await open(null);
+    const pause = async () => { await game.go(page); await page.keyboard.press('p'); await page.waitForSelector('#fxBtn', { state: 'visible' }); };
+    const read = async () => ({ button: await page.textContent('#fxBtn'), note: await page.textContent('#fxNote'), gpu: await page.evaluate(game.gpu) });
+    await page.goto(URL(name));
+    await pause();
+    let r = await read();
+    ok(`${name}: starts on auto, with the hint`, r.button === 'Effects: auto' && /next start/.test(r.note), r);
+    await page.click('#fxBtn'); await page.click('#fxBtn');
+    ok(`${name}: two presses choose off`, (await page.textContent('#fxBtn')) === 'Effects: off');
+    await page.reload();
+    await pause();
+    r = await read();
+    ok(`${name}: off after a reload, no GPU, reason shown`, r.button === 'Effects: off' && !r.gpu && /switched off/.test(r.note), r);
+    await page.click('#fxBtn'); await page.click('#fxBtn');
+    await page.reload();
+    await pause();
+    r = await read();
+    ok(`${name}: on after a reload, GPU draws`, r.button === 'Effects: on' && r.gpu && !/GPU graphics off/.test(r.note), r);
+    await page.context().close();
+  }
+
+  const page = await open(null);
+  const read = async () => ({ value: await page.inputValue('#effectsSelect'), note: await page.textContent('#effectsNote') });
+  await page.goto(URL('xfire'));
+  await xfireSetup(page);
+  let r = await read();
+  ok('xfire: starts on auto, with the hint', r.value === 'auto' && /next start/.test(r.note), r);
+  for (const [choice, gpu] of [['off', false], ['on', true]]) {
+    await page.selectOption('#effectsSelect', choice);
+    await page.reload();
+    await xfireSetup(page);
+    r = await read();
+    ok(`xfire: ${choice} after a reload`, r.value === choice && /switched off/.test(r.note) === !gpu, r);
+    await xfireBattle(page);
+    const on = await page.evaluate(() => BattleFX.on);
+    ok(`xfire: battlefield ${gpu ? 'with' : 'without'} the GPU`, on === gpu, on);
+    await page.reload();
+    await xfireSetup(page);
+  }
+});

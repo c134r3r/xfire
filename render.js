@@ -85,8 +85,12 @@ const ADDITIVE_FX = new Set(['flash', 'fire', 'spark', 'muzzle', 'light', 'explo
 // ============================================
 
 function render(frameDt = 1 / 60) {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
+    // With a GPU the 2D canvas is only the layer of units and buildings
+    // (transparent), and everything after the fog goes onto an overlay.
+    const fx = BattleFX.on;
+    if (BattleFX.loading) { BattleFX.drawLoading(); return; }
+    if (fx) BattleFX.begin(frameDt);
+    else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, viewW, viewH); }
     if (!Terrain.ready) return;
 
     // Screen shake: nudge the camera for this frame only
@@ -99,16 +103,17 @@ function render(frameDt = 1 / 60) {
     }
     game.shake = (game.shake || 0) * Math.pow(0.88, frameDt * 60);
 
+    if (fx) BattleFX.camera();
     Terrain.draw();
     Terrain.drawOilAnimations();
     drawDecals();
-    drawGroundFx();
+    if (!fx) drawGroundFx();
     drawBunkers();
     drawRallyAndPaths();
 
     // Depth-sorted scene: buildings, units, dying units and rock walls.
     // Hostiles only show while they sit on a visible tile.
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     const zoom = getZoom();
     const scene = [];
     for (const b of game.buildings) {
@@ -134,7 +139,8 @@ function render(frameDt = 1 / 60) {
         else Terrain.drawWall(it.e);
     }
 
-    drawFog();
+    drawFog(frameDt);
+    if (fx) BattleFX.overlay();
 
     // Unit overlays above the fog-free scene: health bars, chevrons,
     // group numbers (drawn after the sort so they never get buried)
@@ -142,7 +148,7 @@ function render(frameDt = 1 / 60) {
 
     drawOrderMarkers();
     for (const proj of game.projectiles) drawProjectile(proj);
-    drawParticles();
+    if (!fx) drawParticles();
     drawDamageNumbers();
 
     if (game.selectionBox) {
@@ -185,13 +191,14 @@ function render(frameDt = 1 / 60) {
 
     if (game.placingBuilding) drawBuildingPreview(game.placingBuilding);
 
-    if (game.status === 'PLAYING' || game.status === 'PAUSED') drawDust();
+    if (!fx && (game.status === 'PLAYING' || game.status === 'PAUSED')) drawDust();
 
     drawObjectiveGuides();
     drawObjectives();
     drawBanner();
     if (game.attackMoveMode) drawModeHint('ATTACK-MOVE  ·  left-click a target area  ·  Esc / right-click cancels', '#ffaa33');
     if (game.showHelp) drawHelpOverlay();
+    if (fx) BattleFX.finish();
 
     game.camera.x -= shakeX;
     game.camera.y -= shakeY;
@@ -211,7 +218,7 @@ function render(frameDt = 1 / 60) {
 // ============================================
 
 function drawDust() {
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     if (dustMotes.length === 0) {
         for (let i = 0; i < 22; i++) {
             dustMotes.push({
@@ -239,7 +246,7 @@ function drawDust() {
 function drawDecals() {
     if (!game.decals) return;
     const zoom = getZoom();
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     for (const d of game.decals) {
         if (tileFog(d.x, d.y) === 0) continue;
         const s = worldToScreen(d.x, d.y);
@@ -251,7 +258,7 @@ function drawDecals() {
             const vz = zoom * unitVisScale(UNIT_TYPES[d.role]);
             ctx.drawImage(spr, s.x - spr.anchorX * vz, s.y - spr.anchorY * vz,
                 spr.logicalWidth * vz, spr.logicalHeight * vz);
-            if (d.maxLife - d.life < 8 && Math.random() < 0.1) {
+            if (!BattleFX.on && d.maxLife - d.life < 8 && Math.random() < 0.1) {
                 game.particles.push({
                     x: d.x + (Math.random() - 0.5) * 0.3, y: d.y + (Math.random() - 0.5) * 0.3, z: 8,
                     vx: 0.004, vy: -0.002, vz: 0.35, color: '#3a3632', size: 6 + Math.random() * 4,
@@ -275,7 +282,7 @@ function drawDecals() {
             }
         } else if (d.type === 'scorch' || d.type === 'crater') {
             const size = d.size * zoom;
-            ctx.drawImage(FxTex.scorch(), s.x - size, s.y - size * 0.5, size * 2, size);
+            if (!BattleFX.on) ctx.drawImage(FxTex.scorch(), s.x - size, s.y - size * 0.5, size * 2, size);
             if (d.type === 'crater') {
                 ctx.strokeStyle = 'rgba(150,126,90,0.35)';
                 ctx.lineWidth = 1.2 * zoom;
@@ -684,7 +691,7 @@ function drawEntityOverlay(e) {
             }
         }
         if (e.group && e.playerId === 0 && (selected || showAll)) {
-            ctx.font = `bold ${Math.round(10 * k)}px Bahnschrift, Arial`;
+            ctx.font = `600 ${Math.round(12 * k)}px Barlow Condensed, Arial Narrow, Arial`;
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#000';
@@ -736,6 +743,11 @@ function drawRallyAndPaths() {
 // ============================================
 
 function drawProjectile(proj) {
+    if (BattleFX.on) {
+        BattleFX.projectile(proj);
+        if (proj.weapon === 'arty') BattleFX.artilleryMark(proj);
+        return;
+    }
     if (!isVisible(proj.x, proj.y) && !isVisible(proj.aimX, proj.aimY)) return;
     const zoom = getZoom();
     const s = worldToScreen(proj.x, proj.y);
@@ -879,7 +891,7 @@ function updateParticles(dt) {
 
 function drawParticles() {
     const zoom = getZoom();
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     // two passes: soft (normal blending) then glowing (additive)
     for (const additive of [false, true]) {
         ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over';
@@ -962,10 +974,11 @@ function drawParticles() {
 function createExplosion(x, y, big = false) {
     if (canvas) {
         const s = worldToScreen(x, y);
-        if (s.x > -60 && s.x < canvas.offsetWidth + 60 && s.y > -60 && s.y < canvas.offsetHeight + 60) {
+        if (s.x > -60 && s.x < viewW + 60 && s.y > -60 && s.y < viewH + 60) {
             game.shake = Math.min(10, (game.shake || 0) + (big ? 5 : 1.6));
         }
     }
+    if (BattleFX.on) { BattleFX.explosion(x, y, big); return; }
     const P = game.particles;
     const k = big ? 1.6 : 1;
     P.push({ x, y, z: 6, vx: 0, vy: 0, vz: 0, color: '#fff2c0', size: 26 * k, life: 1, decay: 0.12, type: 'flash' });
@@ -1015,6 +1028,11 @@ function createExplosion(x, y, big = false) {
 function createImpact(x, y, weapon) {
     const P = game.particles;
     const heavy = weapon === 'cannon' || weapon === 'rocket' || weapon === 'arty';
+    if (BattleFX.on) {
+        if (heavy) game.shake = Math.min(10, (game.shake || 0) + 0.6);
+        BattleFX.impact(x, y, weapon);
+        return;
+    }
     if (heavy) {
         P.push({ x, y, z: 6, vx: 0, vy: 0, vz: 0, color: '#ffe0a0', size: 16, life: 1, decay: 0.14, type: 'flash' });
         P.push({ x, y, z: 0, vx: 0, vy: 0, vz: 0, color: '#ff8a2a', size: 30, life: 1, decay: 0.08, type: 'light' });
@@ -1043,7 +1061,8 @@ function createBloodSpray(x, y, faction, big = false) {
     const colors = oil ? ['#20242c', '#2c313c', '#161a20'] : ['#8a1810', '#6e120c', '#a3251a'];
     const stain = oil ? 'rgba(30,34,40,0.45)' : 'rgba(96,20,14,0.42)';
     const n = big ? 14 : 5;
-    for (let i = 0; i < n; i++) {
+    if (BattleFX.on) BattleFX.blood(x, y, oil, big);
+    else for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, sp = 0.006 + Math.random() * (big ? 0.03 : 0.018);
         game.particles.push({
             x, y, z: 6 + Math.random() * 4,
@@ -1086,7 +1105,7 @@ function drawDamageNumbers() {
         const y = s.y - 18 * zoom - dmg.offsetY;
         ctx.globalAlpha = Math.min(1, dmg.life * 2);
         const size = dmg.isCritical ? 15 : dmg.isWeak ? 10 : 12;
-        ctx.font = `bold ${size}px Bahnschrift, 'Segoe UI', Arial`;
+        ctx.font = `700 ${Math.round(size * 1.15)}px Barlow Condensed, Arial Narrow, Arial`;
         ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.lineWidth = 3;
         const text = dmg.damage + (dmg.isCritical ? '!' : '');
@@ -1107,7 +1126,7 @@ function drawBunkers() {
     for (const b of game.bunkers) {
         if (tileFog(b.x, b.y) === 0) continue;
         const s = worldToScreen(b.x, b.y);
-        if (s.x < -120 || s.x > canvas.offsetWidth + 120 || s.y < -140 || s.y > canvas.offsetHeight + 80) continue;
+        if (s.x < -120 || s.x > viewW + 120 || s.y < -140 || s.y > viewH + 80) continue;
         const spr = IsoSprites.buildingSprite('bunker', 'survivors', b.claimed ? 1 : 0, '#66e0ff');
         ctx.drawImage(spr, s.x - spr.anchorX * zoom, s.y - spr.anchorY * zoom, spr.logicalWidth * zoom, spr.logicalHeight * zoom);
         if (!b.claimed) {
@@ -1196,7 +1215,7 @@ function drawBuildingPreview(role) {
 
     if (reason) {
         ctx.save();
-        ctx.font = 'bold 12px Bahnschrift, Arial';
+        ctx.font = '600 14px Barlow Condensed, Arial Narrow, Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const tw = ctx.measureText(reason).width + 16;
@@ -1229,7 +1248,7 @@ function drawObjectives() {
     ctx.textAlign = 'left';
     let y = 12;
     if (flash) {
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         const text = '✔  ' + flash.text;
         const w = ctx.measureText(text).width + 24;
         ctx.globalAlpha = Math.min(1, (flash.until - Date.now()) / 600);
@@ -1240,13 +1259,13 @@ function drawObjectives() {
         y += 34;
     }
     if (obj) {
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         const w = ctx.measureText(obj.text).width + 26;
         hudPanel(10, y, w, 40, 'rgba(242,162,58,0.7)');
         ctx.fillStyle = '#f2a23a';
-        ctx.font = 'bold 10px Bahnschrift, Arial';
+        ctx.font = '600 12px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillText('OBJECTIVE', 22, y + 11);
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillStyle = '#f3e6c8';
         ctx.fillText(obj.text, 22, y + 27);
     }
@@ -1256,7 +1275,7 @@ function drawObjectives() {
 function drawGuideArrow(wx, wy) {
     const zoom = getZoom();
     const s = worldToScreen(wx, wy);
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     const bob = Math.sin(Date.now() / 240) * 5;
     const onScreen = s.x > 30 && s.x < cw - 30 && s.y > 70 && s.y < ch - 40;
     let x = s.x, y = s.y, angle = Math.PI / 2;
@@ -1288,11 +1307,11 @@ function drawGuideArrow(wx, wy) {
 
 function drawModeHint(text, color) {
     ctx.save();
-    ctx.font = 'bold 13px Bahnschrift, Arial';
+    ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width + 32;
-    const cx = canvas.offsetWidth / 2, cy = canvas.offsetHeight - 30;
+    const cx = viewW / 2, cy = viewH - 30;
     hudPanel(cx - w / 2, cy - 13, w, 26, color);
     ctx.fillStyle = color;
     ctx.fillText(text, cx, cy + 1);
@@ -1309,11 +1328,11 @@ function drawBanner() {
     const age = Date.now() - (game.banner.start || 0);
     ctx.save();
     ctx.globalAlpha = Math.min(1, left / 600, age / 150);
-    ctx.font = 'bold 16px Bahnschrift, Arial';
+    ctx.font = '600 19px Barlow Condensed, Arial Narrow, Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(game.banner.text).width + 48;
-    const cx = canvas.offsetWidth / 2;
+    const cx = viewW / 2;
     // sit below the objective panel when it shares the top edge
     const top = (currentObjective() && cx - w / 2 < 430) ? (game.objectiveFlash && Date.now() < game.objectiveFlash.until ? 100 : 62) : 14;
     const y = top + Math.max(0, 1 - age / 150) * -10;
@@ -1353,7 +1372,7 @@ function drawHelpOverlay() {
             ['P / Esc', 'Pause  ·  F1 closes this help']
         ]]
     ];
-    const cw = canvas.offsetWidth, ch = canvas.offsetHeight;
+    const cw = viewW, ch = viewH;
     const rowH = 21;
     const rows = sections.reduce((n, s) => n + s[1].length + 1.6, 0);
     const w = Math.min(620, cw - 30), h = rows * rowH + 50;
@@ -1361,7 +1380,7 @@ function drawHelpOverlay() {
     ctx.save();
     hudPanel(x, y, w, h, 'rgba(242,162,58,0.7)');
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 16px Bahnschrift, Arial';
+    ctx.font = '600 19px Barlow Condensed, Arial Narrow, Arial';
     ctx.fillStyle = '#f2a23a';
     ctx.textAlign = 'center';
     ctx.fillText('CONTROLS', cw / 2, y + 22);
@@ -1369,17 +1388,17 @@ function drawHelpOverlay() {
     const split = x + w * 0.42;
     for (const [title, lines] of sections) {
         ctx.textAlign = 'left';
-        ctx.font = 'bold 11px Bahnschrift, Arial';
+        ctx.font = '600 13px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillStyle = '#8a857a';
         ctx.fillText(title, x + 18, ly);
         ly += rowH * 0.9;
         for (const [k, v] of lines) {
             ctx.textAlign = 'right';
-            ctx.font = 'bold 13px Bahnschrift, Arial';
+            ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
             ctx.fillStyle = '#ffd890';
             ctx.fillText(k, split, ly);
             ctx.textAlign = 'left';
-            ctx.font = '13px Bahnschrift, Arial';
+            ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
             ctx.fillStyle = '#d8d4cc';
             ctx.fillText(v, split + 14, ly);
             ly += rowH;
