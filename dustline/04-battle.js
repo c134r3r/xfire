@@ -344,8 +344,11 @@ const Battle = {
       const c = inf.reduce((s, u) => [s[0] + u.x / inf.length, s[1] + u.y / inf.length], [0, 0]);
       const n = near({ x: c[0], y: c[1] });
       if (n.v) {
-        if (n.d > UNIT.inf.range * 0.8) { gI.tx = c[0] + (n.v.x - c[0]) * 0.3; gI.ty = c[1] + (n.v.y - c[1]) * 0.3; }
-        else { gI.tx = c[0]; gI.ty = c[1]; }
+        // Orders go to the squad's anchor, not to where the survivors stand: each man adds his own
+        // formation offset, so after losses the latter walks the squad off to an edge of the field.
+        const a = this.centroid(gI);
+        if (n.d > UNIT.inf.range * 0.8) { gI.tx = a[0] + (n.v.x - c[0]) * 0.3; gI.ty = a[1] + (n.v.y - c[1]) * 0.3; gI.holding = false; }
+        else if (!gI.holding) { gI.tx = a[0]; gI.ty = a[1]; gI.holding = true; }
       }
       this.aiVolley -= dt;
       if (this.aiVolley <= 0) {
@@ -360,7 +363,7 @@ const Battle = {
     const veh = gV.units.filter((u) => u.alive);
     if (veh.length && this.aiT.veh <= 0) {
       const hp = veh.reduce((s, u) => s + u.hp / u.max, 0) / veh.length;
-      if (hp < 0.3) { gV.tx = gV.home.x; gV.ty = gV.home.y; }
+      if (hp < 0.3) { gV.tx = gV.home.x; gV.ty = gV.home.y; gV.chase = false; }
       else {
         const prefer = foe.filter((v) => v.type === 'art');
         const pool = prefer.length && Math.random() < 0.6 ? prefer : foe.filter((v) => v.type !== 'veh').length ? foe.filter((v) => v.type !== 'veh') : foe;
@@ -384,8 +387,13 @@ const Battle = {
         u.cd = UNIT.art.reload * rand(1.05, 1.4);
       }
       this.aiT.art = 0.8;
-      // with no reach, the guns roll forward
-      if (gA.units.some((u) => u.alive) && !foe.some((v) => gA.units.some((u) => u.alive && dist(u.x, u.y, v.x, v.y) < UNIT.art.range))) gA.tx -= 60;
+      // with no reach, the guns roll forward; they halt as soon as they have it
+      const guns = this.centroid(gA);
+      if (guns) {
+        const reach = foe.some((v) => gA.units.some((u) => u.alive && dist(u.x, u.y, v.x, v.y) < UNIT.art.range));
+        if (!reach) { gA.tx = guns[0] - 60; gA.rolling = true; }
+        else if (gA.rolling) { gA.tx = guns[0]; gA.rolling = false; }
+      }
     }
     // an attacking AI that is bled white pulls back
     if (this.info.attacker === 'R' && this.t > 20 && this.power('R') < this.power('L') * 0.25) this.finish('L', 'enemy-retreat');
