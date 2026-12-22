@@ -714,11 +714,19 @@ Tests (all headless): `smoke.mjs` (scenes, errors, timing), `walk.mjs` (zone pla
 
 GitHub Pages lets browsers cache files for 10 minutes, so right after a
 deploy a browser can combine the new `xfire.html` with old scripts. Every
-local script and stylesheet therefore carries a `?v=` version: **bump the
-`?v=` values of all pages, `XFIRE_VERSION` (`xfire.html`) and `Forge.VERSION`
-(`shared/forge.js`) together on every release**; bundles under `assets/` only
-when they change. If startup still fails, a boot guard reloads once and then
-shows the error on the loading screen.
+local script and stylesheet therefore carries a `?v=` version. **Bump it on
+every release**:
+
+```
+node tools/bump-version.mjs              # today's date + next letter
+node tools/bump-version.mjs 20261230a    # or a given version
+```
+
+It writes one version into the `?v=` values of all pages, `XFIRE_VERSION`
+(`xfire.html`) and `Forge.VERSION` (`shared/forge.js`). Bundles under `assets/`
+keep their own stamps; change those only when the bundle changes. If startup
+still fails, a boot guard reloads once and then shows the error on the loading
+screen.
 
 ## Files
 

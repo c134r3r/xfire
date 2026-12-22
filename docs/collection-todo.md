@@ -21,13 +21,13 @@ Grundlagen:
 
 ## 1. Version in einem Schritt setzen
 
-- [ ] `tools/bump-version.mjs <version>` schreibt dieselbe Version in alle `?v=` lokaler
+- [x] `tools/bump-version.mjs <version>` schreibt dieselbe Version in alle `?v=` lokaler
   Skripte und Styles von `index.html`, `xfire.html`, `ironclad.html`, `underworks.html`,
   `warhead.html`, `dustline.html`, dazu `XFIRE_VERSION` (`xfire.html`) und `VERSION`
   (`shared/forge.js`). Adressen unter `assets/` nicht anfassen.
-- [ ] Ohne Argument: Datum plus Buchstabe, gegenüber dem Bestand hochgezählt
+- [x] Ohne Argument: Datum plus Buchstabe, gegenüber dem Bestand hochgezählt
   (`20261222a` → `20261222b`; neuer Tag beginnt bei `a`).
-- [ ] README, Abschnitt "Releasing", auf das Skript umstellen.
+- [x] README, Abschnitt "Releasing", auf das Skript umstellen.
 - Fertig, wenn zwei Läufe hintereinander zwei verschiedene, überall gleiche Versionen ergeben.
 
 ## 2. Rauchtests für Launcher, XFIRE, IRONCLAD, UNDERWORKS und WARHEAD
