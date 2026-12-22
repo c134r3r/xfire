@@ -324,11 +324,11 @@ const MapView = {
     // reachable / hover highlights
     const sel = ui.selArmy;
     const pulse = 0.5 + 0.5 * Math.sin(time * 5);
-    const tint = (r, col, a) => {
+    const tint = (r, col, a, blend = 'lighter') => {
       const m = this.masks[r], t = this.tmpMask || (this.tmpMask = mkCanvas(MapGeo.RW, MapGeo.RH)), tg = t.getContext('2d');
       tg.globalCompositeOperation = 'copy'; tg.drawImage(m, 0, 0);
       tg.globalCompositeOperation = 'source-in'; tg.fillStyle = col; tg.fillRect(0, 0, t.width, t.height);
-      g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; g.drawImage(t, 0, 0, BOARD_W, BOARD_H);
+      g.globalAlpha = a; g.globalCompositeOperation = blend; g.drawImage(t, 0, 0, BOARD_W, BOARD_H);
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     };
     if (sel && !sel.moved) {
@@ -338,6 +338,8 @@ const MapView = {
         tint(to, it.kind === 'battle' ? '#ff3020' : '#ffd080', (it.kind === 'battle' ? 0.22 : 0.12) + pulse * 0.1);
       }
     }
+    // ground where one of your armies is done for this turn lies greyed out
+    if (ui.mode === 'map') for (const a of s.armies) if (a.side === s.player && (a.moved || s.regions[a.r].storm > 0)) tint(a.r, '#201d1b', 0.62, 'source-over');
     if (this.hover >= 0) tint(this.hover, '#ffffff', 0.08);
     // storms: brown haze over the region
     s.regions.forEach((r, i) => { if (r.storm > 0) tint(i, '#7a5a30', 0.25 + 0.1 * Math.sin(time * 2 + i)); });
@@ -446,9 +448,10 @@ const MapView = {
   },
 
   drawArmy(g, a, time, selected) {
-    const [x, y] = this.armyPos(a), fac = a.side, col = FACTIONS[fac].ui;
+    const [x, y] = this.armyPos(a), fac = a.side;
     const moving = this.anims.some((q) => q.a === a);
-    const mine = a.side === Camp.s.player, spent = a.moved && mine, px = DPR / this.view.s;
+    const mine = a.side === Camp.s.player, spent = mine && (a.moved || Camp.s.regions[a.r].storm > 0), px = DPR / this.view.s;
+    const col = spent ? '#9a948c' : FACTIONS[fac].ui;
     // the squad stands in a ring of its colour, big enough to be read as men and machines
     const rx = 54, ry = 21, cy = y + 16;
     const gr = g.createRadialGradient(0, 0, 4, 0, 0, rx); gr.addColorStop(0, rgba(col, 0.3)); gr.addColorStop(0.75, rgba(col, 0.2)); gr.addColorStop(1, rgba(col, 0.36));
@@ -475,6 +478,7 @@ const MapView = {
     const tw = ws.reduce((q, n) => q + n, 0) + sep * (parts.length - 1) + 14 * px, ph = 19 * px, x0 = x - tw / 2, y0 = cy + ry + 2;
     g.fillStyle = 'rgba(16,11,8,0.92)'; g.fillRect(x0, y0, tw, ph); g.fillStyle = spent ? rgba(col, 0.45) : col; g.fillRect(x0, y0, tw, 2 * px);
     let cx = x0 + 7 * px;
+    if (spent) { const dw = g.measureText('DONE').width + 10 * px; g.fillStyle = '#d8d2ca'; g.fillRect(x0 + tw, y0, dw, ph); g.fillStyle = '#17110d'; g.fillText('DONE', x0 + tw + 5 * px, y0 + 15.4 * px); }
     parts.forEach((t, i) => {
       this.icon(g, t, cx, y0 + 5 * px, ic, rgba(col, spent ? 0.5 : 0.95));
       g.fillStyle = spent ? 'rgba(248,238,224,0.55)' : '#f8eee0'; g.fillText(a[t], cx + ic + gap, y0 + 15.4 * px); cx += ws[i] + sep;
