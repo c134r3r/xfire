@@ -16,7 +16,7 @@
   back here (no direct links between games). Works from file:// too: the pictures then
   fade instead of burning (shared/stage.js needs http to read them).
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222q">
+<link rel="stylesheet" href="shared/ui.css?v=20261222r">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--ink); }
@@ -64,6 +64,8 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 .tile.sel::before { transform: none; }
 .tile:focus-visible img { box-shadow: none; outline: 3px solid #fff3e0; outline-offset: -3px; }
 
+.tile .badge { position: absolute; left: 0; top: 0; z-index: 1; max-width: 100%; padding: 2px 7px 3px; font: 600 clamp(11px, 1.6vh, 14px)/1.2 var(--hd); color: #1c0e05; background: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* leaving for a game */
 .fade { position: fixed; inset: 0; z-index: 50; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.36s ease-in; }
 body.launch .fade { opacity: 1; }
@@ -84,7 +86,7 @@ body.launch .fade { opacity: 1; }
   .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; padding-bottom: 20px; }
   .tile .nm { font-size: 17px; margin-top: 6px; }
 }
-@media (orientation: portrait) and (max-width: 440px) { .tile .gn { white-space: normal; } }
+@media (orientation: portrait) and (max-width: 440px) { .tile .gn, .tile .badge { white-space: normal; } .tile .badge { padding: 1px 4px 2px; } }
 @media (orientation: portrait) and (max-height: 700px) { .tile .gn, .lead .facts { display: none; } .lead .text { font-size: 15px; min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -105,15 +107,15 @@ body.launch .fade { opacity: 1; }
     <a class="tile" href="ironclad.html" data-key="ironclad" style="--c:#ff7a2e"><img src="assets/collection/ironclad-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Ironclad</span><span class="gn">Tank combat</span></a>
     <a class="tile" href="underworks.html" data-key="underworks" style="--c:#57e0c8"><img src="assets/collection/underworks-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Underworks</span><span class="gn">Run and gun</span></a>
     <a class="tile" href="warhead.html" data-key="warhead" style="--c:#ffb03a"><img src="assets/collection/warhead-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Warhead</span><span class="gn">Pinball</span></a>
-    <a class="tile" href="neonregent.html" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Neon Regent</span><span class="gn">Open world</span></a>
+    <a class="tile" href="neonregent.html" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">In development</span><span class="nm">Neon Regent</span><span class="gn">Open world</span></a>
     <a class="tile" href="dustline.html" data-key="dustline" style="--c:#ff9438"><img src="assets/collection/dustline-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Dustline</span><span class="gn">Turn-based strategy</span></a>
     <a class="tile" href="longshot.html" data-key="longshot" style="--c:#ff5a2a"><img src="assets/collection/longshot-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Longshot</span><span class="gn">Sniper</span></a>
   </nav>
 </div>
 <div class="fade"></div>
 
-<script src="shared/forge.js?v=20261222q"></script>
-<script src="shared/stage.js?v=20261222q"></script>
+<script src="shared/forge.js?v=20261222r"></script>
+<script src="shared/stage.js?v=20261222r"></script>
 <script>
 (function () {
   'use strict';
