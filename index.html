@@ -47,13 +47,14 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 .lead .actions { margin-top: clamp(14px, 3vh, 30px); }
 .lead .btn { background: var(--accent); min-width: 172px; height: clamp(46px, 6.4vh, 58px); font-size: clamp(20px, 2.8vh, 25px); }
 .lead .btn:hover { background: var(--accent); filter: brightness(1.14); }
+.lead .btn[aria-disabled] { cursor: default; filter: none; opacity: 0.5; }
 .in > * { animation: rise 0.5s var(--ease) both; }
 .in > *:nth-child(2) { animation-delay: 0.04s; } .in > *:nth-child(3) { animation-delay: 0.08s; } .in > *:nth-child(4), .in > *:nth-child(5) { animation-delay: 0.12s; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* all games */
-.strip { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(8px, 1vw, 18px); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
-.tile { position: relative; display: block; min-width: 0; color: var(--muted); text-decoration: none; outline: 0; }
+.strip { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(8px, 1vw, 18px); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
+.tile { cursor: pointer; position: relative; display: block; min-width: 0; color: var(--muted); text-decoration: none; outline: 0; }
 .tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--plate-3); clip-path: var(--cut); opacity: 0.62; transition: opacity 0.2s, transform 0.3s var(--ease); }
 .tile::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1; background: var(--c); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.35s var(--ease); }
 .tile .nm { display: block; margin-top: 8px; font: 600 clamp(17px, 2.4vh, 22px)/1.1 var(--hd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -65,6 +66,8 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 .tile:focus-visible img { box-shadow: none; outline: 3px solid #fff3e0; outline-offset: -3px; }
 
 .tile .badge { position: absolute; left: 0; top: 0; z-index: 1; max-width: 100%; padding: 2px 7px 3px; font: 600 clamp(11px, 1.6vh, 14px)/1.2 var(--hd); color: #1c0e05; background: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* locked: shown, but neither a link nor selectable */
+.tile.off { cursor: default; filter: grayscale(1); opacity: 0.45; }
 
 /* leaving for a game */
 .fade { position: fixed; inset: 0; z-index: 50; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.36s ease-in; }
@@ -107,9 +110,10 @@ body.launch .fade { opacity: 1; }
     <a class="tile" href="ironclad.html" data-key="ironclad" style="--c:#ff7a2e"><img src="assets/collection/ironclad-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Ironclad</span><span class="gn">Tank combat</span></a>
     <a class="tile" href="underworks.html" data-key="underworks" style="--c:#57e0c8"><img src="assets/collection/underworks-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Underworks</span><span class="gn">Run and gun</span></a>
     <a class="tile" href="warhead.html" data-key="warhead" style="--c:#ffb03a"><img src="assets/collection/warhead-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Warhead</span><span class="gn">Pinball</span></a>
-    <a class="tile" href="neonregent.html" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">In development</span><span class="nm">Neon Regent</span><span class="gn">Open world</span></a>
     <a class="tile" href="dustline.html" data-key="dustline" style="--c:#ff9438"><img src="assets/collection/dustline-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Dustline</span><span class="gn">Turn-based strategy</span></a>
     <a class="tile" href="longshot.html" data-key="longshot" style="--c:#ff5a2a"><img src="assets/collection/longshot-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Longshot</span><span class="gn">Sniper</span></a>
+    <div class="tile soon" tabindex="0" role="button" data-key="nodimension" style="--c:#ffc46b"><img src="assets/collection/nodimension-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">Coming soon</span><span class="nm">NoDimension</span><span class="gn">3D puzzle</span></div>
+    <div class="tile off" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">In development</span><span class="nm">Neon Regent</span><span class="gn">Open world</span></div>
   </nav>
 </div>
 <div class="fade"></div>
@@ -123,11 +127,11 @@ body.launch .fade { opacity: 1; }
     "ironclad": {"t": ["IRON", "CLAD"], "g": "Tank combat", "d": "One tank against the desert. Wave after wave, a warlord at the end, and red barrels that take the whole pack with them.", "f": ["1 player", "Keyboard and mouse, or touch"], "c": "#ff7a2e", "x": 0.62, "y": 0.45},
     "underworks": {"t": ["UNDER", "WORKS"], "g": "Run and gun", "d": "Down into the machine works. Shoot them until they reel, then smash them. Alone or side by side.", "f": ["1 or 2 players", "Keyboard, controller or touch"], "c": "#57e0c8", "x": 0.6, "y": 0.55},
     "warhead": {"t": ["WAR", "HEAD"], "g": "Pinball", "d": "Ramps, multiball and a cannon on a table that fights back: the sentry gun shoots at your ball.", "f": ["1 player", "Keyboard or touch"], "c": "#ffb03a", "x": 0.82, "y": 0.45},
-    "neonregent": {"t": ["NEON", " REGENT"], "g": "Open world", "d": "Forty-one years later: HALOGEN, a city of rain and neon built from what was left.", "f": ["1 player", "In development"], "c": "#ff4fa3", "x": 0.64, "y": 0.45},
-    "dustline": {"t": ["DUST", "LINE"], "g": "Turn-based strategy", "d": "The war for the pipelines. Take the oil regions turn by turn and fight every clash out on the field.", "f": ["1 player", "In development"], "c": "#ff9438", "x": 0.58, "y": 0.45},
-    "longshot": {"t": ["LONG", "SHOT"], "g": "Sniper", "d": "A rifle, a rocket launcher and a machine gun on a ridge, a burnt city below. Find the mutants with your eyes and kill them before they climb up to you.", "f": ["1 player", "Mouse, keyboard or touch", "In development"], "c": "#ff5a2a", "x": 0.8, "y": 0.5}};
+    "dustline": {"t": ["DUST", "LINE"], "g": "Turn-based strategy", "d": "The war for the pipelines. Take the oil regions turn by turn and fight every clash out on the field.", "f": ["1 player"], "c": "#ff9438", "x": 0.58, "y": 0.45},
+    "longshot": {"t": ["LONG", "SHOT"], "g": "Sniper", "d": "A rifle, a rocket launcher and a machine gun on a ridge, a burnt city below. Find the mutants with your eyes and kill them before they climb up to you.", "f": ["1 player", "Mouse, keyboard or touch"], "c": "#ff5a2a", "x": 0.8, "y": 0.5},
+    "nodimension": {"t": ["NO", "DIMENSION"], "g": "3D puzzle", "d": "Up is wherever you stand. Shift the stairs through impossible rooms and find the way out.", "f": ["1 player"], "c": "#ffc46b", "x": 0.66, "y": 0.45}};
   const $ = (id) => document.getElementById(id), page = $('page'), stage = $('stage'), lead = $('lead'), play = $('play');
-  const tiles = [...document.querySelectorAll('.tile')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tiles = [...document.querySelectorAll('.tile:not(.off)')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
     get(k) { try { return localStorage.getItem('xfire.collection.' + k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem('xfire.collection.' + k, v); } catch { /* private mode */ } }
@@ -149,7 +153,9 @@ body.launch .fade { opacity: 1; }
     const k = tiles[sel].dataset.key, g = GAMES[k], t = tiles[sel].getBoundingClientRect(), s = stage.getBoundingClientRect();
     page.style.setProperty('--accent', g.c);
     $('genre').textContent = g.g; $('title').innerHTML = g.t[0] + '<em>' + g.t[1] + '</em>'; $('text').textContent = g.d; $('facts').textContent = g.f.join('  \u00a0 ');
-    play.href = tiles[sel].getAttribute('href');
+    const href = tiles[sel].getAttribute('href');     // a teaser has none: nothing to start yet
+    if (href) { play.href = href; play.removeAttribute('aria-disabled'); } else { play.removeAttribute('href'); play.setAttribute('aria-disabled', 'true'); }
+    play.textContent = href ? 'Play' : 'Coming soon';
     lead.classList.remove('in'); void lead.offsetWidth; lead.classList.add('in');
     if (GL && GL.on) GL.show(pic(k), { fx: g.x, fy: g.y, x: (t.left + t.width / 2 - s.left) / s.width, y: Math.max(-0.1, 1 - (t.top - s.top) / s.height), accent: rgb(g.c) }); else still(k);
   }
@@ -174,7 +180,7 @@ body.launch .fade { opacity: 1; }
     if (best >= 0) select(best, true);
   }
   function launch(i) {
-    if (document.body.classList.contains('launch')) return;
+    if (document.body.classList.contains('launch') || !tiles[i].getAttribute('href')) return;
     store.set('last', tiles[i].dataset.key);
     document.body.classList.add('launch'); if (GL) GL.push();
     setTimeout(() => { location.href = tiles[i].getAttribute('href'); }, calm ? 0 : 360);
