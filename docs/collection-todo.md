@@ -153,7 +153,7 @@ standen nicht im Punkt.
 
 ## 12. Bildgrößen
 
-- [ ] `assets/collection/xfire-logo.png` (432 KB) als WebP mit Transparenz (Python PIL ist da),
+- [x] `assets/collection/xfire-logo.png` (432 KB) als WebP mit Transparenz (Python PIL ist da),
   `dustline.html` von `assets/collection/dustline.jpg` (312 KB) auf eine WebP-Fassung gleicher
   Größe umstellen. Alte Dateien liegen lassen und unter "Funde" aufführen, gelöscht wird erst
   nach Freigabe.
@@ -172,3 +172,4 @@ standen nicht im Punkt.
 | Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
 | DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
 | WARHEAD: zwei Töne hießen `lock`; der Piepton des Geschützturms überschrieb den Jingle für "BALL LOCKED", der so nie zu hören war | in Punkt 11 behoben (Turm heißt jetzt `lockOn`); wer den Piepton beim Sperren lieber behält, streicht den Jingle |
+| Nach Punkt 12 nicht mehr verwendet: `assets/collection/xfire-logo.png` (432 KB; ersetzt durch `xfire-logo.webp`, 40 KB) und `assets/collection/dustline.jpg` (312 KB; ersetzt durch `dustline-menu.webp`, 192 KB, gleiche Größe 1600 x 1000) | wartet auf Freigabe zum Löschen |
