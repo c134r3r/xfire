@@ -24,6 +24,8 @@
 (function () {
 'use strict';
 const Forge = window.Forge = { VERSION: '20261222g' };
+// ?perf=1 shows refresh rate, late pictures, script and GPU time (shared/perf.js)
+if (/[?&]perf=1/.test(location.search) && document.currentScript) { const s = document.createElement('script'); s.src = document.currentScript.src.replace('forge.js', 'perf.js'); document.head.appendChild(s); }
 
 // ---- GLSL shared by several programs ----
 const NOISE = `
@@ -421,17 +423,18 @@ Forge.supported = function () {
 // the display rate; fed into a plain accumulator that gives frames with zero or two
 // steps, which looks like stutter although nothing is slow. Times within 1.2 ms of a
 // whole number of refreshes are snapped to it. alpha says how far the picture is
-// between the last two steps, for displays faster than the simulation.
+// between the last two steps, for displays faster than the simulation; ms is the smoothed
+// frame time, for what moves once per picture (a scrolling camera).
 Forge.ticker = function (hz = 60, maxSteps = 5) {
   const step = 1000 / hz; let acc = 0, ref = 1000 / 60, seen = 0;
-  const T = { alpha: 1, steps: 0, reset() { acc = 0; T.alpha = 1; } };
+  const T = { alpha: 1, steps: 0, ms: step, reset() { acc = 0; T.alpha = 1; } };
   T.advance = function (ms) {
     if (!(ms > 0)) ms = step;
     if (ms > 250) { acc = 0; ms = step; }
     // learn the refresh interval from the frames that fit one of the usual rates
     for (const r of [60, 75, 90, 100, 120, 144, 165, 240, 50]) { const t = 1000 / r; if (Math.abs(ms - t) < .5) { if (Math.abs(ref - t) > .1) { if (++seen > 20) { ref = t; seen = 0; } } else seen = 0; break; } }
     const n = Math.round(ms / ref); if (n > 0 && Math.abs(ms - n * ref) < 1.2) ms = n * ref;
-    acc += ms; let c = Math.floor(acc / step + .02);
+    acc += ms; T.ms = ms; let c = Math.floor(acc / step + .02);
     if (c > maxSteps) { c = maxSteps; acc = c * step; }
     acc = Math.max(0, acc - c * step); T.steps = c;
     // no blending (and no lag) where the display is not faster; whole ratios show the newest state
@@ -516,21 +519,49 @@ Forge.kit = function (gl) {
     noise() { const t = mkTex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT); bind(fbo(t), 256, 256); gl.disable(gl.BLEND); use(prog('noise', QUAD_VS, FS.noise)); tri(); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); return t; } };
 };
 
-// Quality ladder: pass the time between two animation frames. Steps down when frames are
-// slow, tries one step back up once, gives up (stop) when the lowest step is still slow.
+// Quality ladder: pass the time between two pictures. The eye does not mind a lower rate, it
+// minds an uneven one, so what counts is how many pictures come a refresh late. From one in ten
+// (over 1.2 s) the ladder acts:
+//  - on a fast display it first shows every second refresh: a steady 60 or 72 looks better than
+//    a ragged 144. Needs a game that asks tune.skip() at the start of each frame.
+//  - then it steps down. Later it tries one step up, once, and takes it back when that shows.
+//  - if no step helps, the graphics card is not what holds things up (a browser saving power,
+//    a busy computer): then the picture gets its quality back. Far too slow: stop().
+// set(level, why): why is 'down', 'up' (a trial) or 'back' (the trial failed: this is the limit)
 Forge.ladder = function (n, get, set, stop) {
-  let slow = 0, fast = 0, seen = 0, hold = 0, climbed = false;
-  return function (ms) {
-    if (ms > 250 || document.hidden || forceLevel >= 0) return;
-    if (++seen < 40) return;                       // let shaders and textures settle
-    slow = slow * .95 + (ms > 22 ? 1 : 0) * .05; fast = fast * .995 + (ms < 18.5 ? 1 : 0) * .005;
-    if (hold > 0) { hold--; return; }
-    const l = get();
-    if (slow > .6) {
-      if (l < n - 1) { set(l + 1); slow = 0; fast = 0; hold = 60; }
-      else if (ms > 34 && slow > .85 && wanted() !== 'on') stop('too slow here');
-    } else if (l > 0 && fast > .97 && !climbed) { set(l - 1); climbed = true; fast = 0; hold = 240; }
-  };
+  const times = [];
+  let span = 0, wait = 40, long = false, ref = 1000 / 60, div = 1, asks = false, odd = false, clean = 0, trial = 0, start = null, done = false;
+  const go = (l, why) => { set(l, why); times.length = span = clean = 0; wait = 24; };
+  function tune(ms) {
+    if (document.hidden || forceLevel >= 0 || done) return;
+    if (wait > 0) { wait -= Math.max(1, ms / 25); return; }   // shaders and textures settle
+    const pause = ms > 120 && !long; long = ms > 120;
+    if (!(ms > 0) || pause) return;                  // a single long pause is not a matter of quality
+    times.push(ms); span += ms;
+    if ((times.length < (trial === 1 ? 30 : 45) && span < 2500) || span < (trial === 1 ? 500 : 1200)) return;
+    const s = times.slice().sort((a, b) => a - b), mid = s[s.length >> 1];
+    if (div === 1) ref = Math.max(4, Math.min(17.2, s[Math.floor(s.length * .2)]));
+    // under 50 a second is late too, however evenly it comes
+    const late = mid > 20.6 ? 1 : s.filter((t) => t > ref * (div + .5)).length / s.length, l = get();
+    tune.late = late; tune.ref = ref; times.length = 0;
+    if (late > .1) {
+      clean = 0;
+      if (trial === 1) { trial = 2; go(l + 1, 'back'); }
+      else if (div === 1 && asks && ref < 12.2) { div = 2; span = 0; wait = 10; }
+      else if (l < n - 1) { if (!start) start = { l, mid }; go(l + 1, 'down'); }
+      else if (start && mid > start.mid * .92 && mid < 40) { done = true; go(start.l, 'down'); }
+      else if (mid > 34 && late > .85 && wanted() !== 'on') { done = true; stop('too slow here'); }
+    } else {
+      start = null; clean += span;
+      if (trial === 1) { if (clean > 6000) { trial = 2; } }
+      else if (l > 0 && !trial && late < .03 && clean > 20000) { trial = 1; go(l - 1, 'up'); }
+    }
+    span = 0;
+  }
+  tune.skip = () => { asks = true; odd = div > 1 && !odd; return odd; };
+  tune.limit = () => { trial = 2; };                 // no trial upwards: known from an earlier visit
+  Object.defineProperty(tune, 'div', { get: () => div });
+  return tune;
 };
 Object.defineProperty(Forge, 'forced', { get: () => forceLevel });
 Forge.testPx = testPx;
@@ -815,10 +846,14 @@ Forge.create = function (opts) {
 
   // Pick the quality level before play starts: time a crowded frame per level and
   // take the best one that leaves room in 16.7 ms. The answer is remembered.
+  // The ladder adds what it learns in play; x.5 means: x is the limit, do not try more.
+  const LEVELS = 'xfire-forge-level';
+  const levelId = () => [Forge.VERSION, Forge.renderer, F.cssW | 0, F.cssH | 0, window.devicePixelRatio, o.name || ''].join('|');
+  const keepLevel = (id, l) => { try { const m = JSON.parse(localStorage.getItem(LEVELS) || '{}'); m[id] = l; localStorage.setItem(LEVELS, JSON.stringify(m)); } catch { /* private mode */ } };
   F.calibrate = function (budgetMs = 7.5) {
     if (F.dead || forceLevel >= 0) return;
-    const key = 'xfire-forge-level', id = [Forge.VERSION, Forge.renderer, F.cssW | 0, F.cssH | 0, window.devicePixelRatio, o.name || ''].join('|');
-    try { const m = JSON.parse(localStorage.getItem(key) || '{}'); if (m[id] !== undefined) { if (m[id] < 0) F.stop('too slow here'); else F.setLevel(m[id]); return; } } catch { /* private mode */ }
+    const id = levelId();
+    try { const m = JSON.parse(localStorage.getItem(LEVELS) || '{}'); if (m[id] !== undefined) { if (m[id] < 0) F.stop('too slow here'); else { F.setLevel(Math.floor(m[id])); if (m[id] % 1) ladder.limit(); } return; } } catch { /* private mode */ }
     let pick = -1; const t = F.time, res = [];
     for (let l = 0; l < LV.length; l++) {
       F.setLevel(l); let best = 1e9;
@@ -830,7 +865,7 @@ Forge.create = function (opts) {
       if (best < budgetMs || (l === LV.length - 1 && best < 14)) { pick = l; break; }
     }
     F.time = t; F.measured = res;
-    try { const m = JSON.parse(localStorage.getItem(key) || '{}'); m[id] = pick; localStorage.setItem(key, JSON.stringify(m)); } catch { /* private mode */ }
+    keepLevel(id, pick);
     if (pick < 0) { if (wanted() === 'on') F.setLevel(LV.length - 1); else F.stop('too slow here'); }
   };
   F.unproject = (X, Y) => [INV[0] * (X - O4[0]) + INV[2] * (Y - O4[1]), INV[1] * (X - O4[0]) + INV[3] * (Y - O4[1])];
@@ -877,7 +912,7 @@ Forge.create = function (opts) {
 
   F.render = function (dt) {
     if (F.dead) return false;
-    try { draw(dt); return true; }
+    try { if (F.probe) F.probe(false); draw(dt); if (F.probe) F.probe(true); return true; }
     catch (e) { console.warn('Forge stopped:', e.message); F.stop(e.message); return false; }
   };
   F.stop = function (why) { F.dead = true; F.on = false; F.why = why; Forge.why = why; if (cv.parentNode) cv.parentNode.removeChild(cv); if (F.onstop) F.onstop(why); };
@@ -890,7 +925,7 @@ Forge.create = function (opts) {
     // lights that fade by themselves
     for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i], k = (F.time - f.t0) / f.life; if (k >= 1) { flashes[i] = flashes[flashes.length - 1]; flashes.pop(); continue; } F.light(f.x, f.y, f.z, f.r, f.rgb, f.k * (1 - k) * (1 - k), f.shadow); }
     stamp(dt);
-    upload(o.source);
+    if (F.paint) { const p = F.paint.flush(T.w, T.h); srcTex = p.t; srcW = p.w; srcH = p.h; } else upload(o.source);
 
     // ---- light buffer ----
     const q = LV[F.level], steps = Math.round(o.shadows * q.sh);
@@ -960,11 +995,15 @@ Forge.create = function (opts) {
     F.frames = (F.frames || 0) + 1;
   }
 
-  const ladder = Forge.ladder(LV.length, () => F.level, (n) => { F.setLevel(n); budget = n > 2 ? .5 : n > 1 ? .7 : 1; }, (why) => { if (!o.forced) F.stop(why); });
+  const ladder = Forge.ladder(LV.length, () => F.level, (n, why) => { F.setLevel(n); budget = n > 2 ? .5 : n > 1 ? .7 : 1; if (why !== 'up') keepLevel(levelId(), why === 'back' ? n + .5 : n); }, (why) => { if (!o.forced) F.stop(why); });
   F.tune = (ms) => { if (!F.dead) ladder(ms); };
+  F.skip = () => !F.dead && ladder.skip();   // true: leave this refresh out
+  F.ladder = ladder;
   F.setLevel = (n) => { n = Math.max(0, Math.min(LV.length - 1, n)); if (n === F.level && T) return; F.level = n; dirty = true; if (F.onlevel) F.onlevel(n); };
   F.reset = function () { flashes.length = shocks.length = heats.length = 0; lightBuf.n = immBuf.n = decBuf.n = 0; for (let i = 0; i < MAXP; i++) partBuf.data[i * PF + 3] = -1e6; dirtyFrom = 0; dirtyN = MAXP; head = 0; F.clearDecals(); };
-  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, sync, get cur() { return K.cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
+  F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, get blank() { return blankTex; }, sync, get cur() { return K.cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
+  Forge.last = F;
+  if (o.painter && Forge.painter) F.paint = Forge.painter(F);   // shared/painter.js draws the layer, no 2D canvas to upload
   return F;
 };
 

@@ -1566,6 +1566,30 @@ const IsoSprites = (() => {
         iconCache.clear();
     }
 
+    // The part of a sheet's cell that is not empty, [x, y, w, h]; about a third of it on
+    // average. shared/painter.js only uploads and draws that part.
+    let scan = null;
+    function solidPart(e, sx, sy, cw, ch) {
+        const known = e.solid || (e.solid = new Map()), key = sx + ',' + sy;
+        if (known.has(key)) return known.get(key);
+        if (!scan) scan = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        if (scan.canvas.width < cw) scan.canvas.width = cw;
+        if (scan.canvas.height < ch) scan.canvas.height = ch;
+        scan.globalCompositeOperation = 'copy';
+        scan.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
+        const a = new Uint32Array(scan.getImageData(0, 0, cw, ch).data.buffer), seen = (x, y) => a[y * cw + x] >>> 24 > 1;
+        const row = (y) => { for (let x = 0; x < cw; x++) if (seen(x, y)) return true; return false; };
+        let y0 = 0, y1 = ch - 1, x0 = 0, x1 = cw - 1;
+        while (y0 < y1 && !row(y0)) y0++;
+        while (y1 > y0 && !row(y1)) y1--;
+        const col = (x) => { for (let y = y0; y <= y1; y++) if (seen(x, y)) return true; return false; };
+        while (x0 < x1 && !col(x0)) x0++;
+        while (x1 > x0 && !col(x1)) x1--;
+        const part = [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+        known.set(key, part);
+        return part;
+    }
+
     function packCell(kind, role, faction, dir, frame, team) {
         if (!Pack.enabled) return null;
         const e = Pack.entries.get(`${kind}|${role}|${faction}`);
@@ -1576,6 +1600,7 @@ const IsoSprites = (() => {
         c.width = cw; c.height = ch;
         c.logicalWidth = e.w; c.logicalHeight = e.h;
         c.anchorX = e.ax; c.anchorY = e.ay;
+        c.solid = solidPart(e, sx, sy, cw, ch);
         const cc = c.getContext('2d');
         cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
         if (e.maskA && team) {
@@ -1748,6 +1773,8 @@ const IsoSprites = (() => {
         cc.globalCompositeOperation = 'overlay';
         cc.fillStyle = 'rgba(130,80,40,0.3)';
         cc.fillRect(0, 0, c.width, c.height);
+        cc.globalCompositeOperation = 'destination-in';   // 'overlay' also fills the empty part
+        cc.drawImage(base, 0, 0);
         cache.set(key, c);
         return c;
     }
@@ -1764,11 +1791,17 @@ const IsoSprites = (() => {
             }
             if (TURRET_MOUNT[role]) for (let d = 0; d < DIRS; d++) warmQueue.push(() => turretSprite(role, faction, d, team));
         }
-        for (const role of Object.keys(BUILDING_TYPES)) if (BUILDING_BUILDERS[role]) for (let f = 0; f < 2; f++) warmQueue.push(() => buildingSprite(role, faction, f, team));
+        for (const role of Object.keys(BUILDING_TYPES)) if (BUILDING_BUILDERS[role]) {
+            // idle frames, then the construction stages
+            for (let f = 0; f < 2 + buildStages(role, faction); f++) warmQueue.push(() => buildingSprite(role, faction, f, team));
+            if (TOWER_TURRET_MOUNT[role]) for (let d = 0; d < DIRS; d++) warmQueue.push(() => turretSprite(role, faction, d, team));
+        }
+        for (let f = 0; f < 2; f++) warmQueue.push(() => buildingSprite('bunker', 'survivors', f, '#66e0ff'));
     }
-    function prewarmStep(budgetMs = 4) {
+    // done: called with every picture (the GPU renderer uploads it)
+    function prewarmStep(budgetMs = 4, done = null) {
         const t0 = performance.now();
-        while (warmQueue.length && performance.now() - t0 < budgetMs) warmQueue.shift()();
+        while (warmQueue.length && performance.now() - t0 < budgetMs) { const c = warmQueue.shift()(); if (done) done(c); }
         return warmQueue.length;
     }
     function clearPrewarm() { warmQueue.length = 0; }

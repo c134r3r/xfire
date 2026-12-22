@@ -39,9 +39,10 @@ function resizeCanvas() {
     viewH = height;
 
     // Set canvas internal dimensions for high DPI
-    const c = canvas.getContext('2d'), scale = BattleFX.on ? BattleFX.layerScale(dpr) : dpr;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
+    // (with the GPU renderer it only takes the mouse and needs no pixels)
+    const c = canvas.getContext('2d'), scale = BattleFX.on ? 0 : dpr;
+    canvas.width = Math.max(1, width * scale);
+    canvas.height = Math.max(1, height * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);
 
     // Enable image smoothing
@@ -425,7 +426,7 @@ function updateFogCanvas() {
     const fresh = !fogCanvas || fogCanvas.width !== N;
     if (fresh) {
         fogCanvas = document.createElement('canvas');
-        fogCanvas.width = fogCanvas.height = N;
+        fogCanvas.width = fogCanvas.height = N; fogCanvas._v = 0; fogCanvas._soft = true;   // for shared/painter.js: changes, magnify smoothly
         fogGoal = new Float32Array(N * N); fogNow = new Float32Array(N * N);
         fogImage = fogCanvas.getContext('2d').createImageData(N, N);
     }
@@ -453,6 +454,7 @@ function drawFog(frameDt = 1 / 60) {
             d[i * 4 + 3] = fogNow[i];
         }
         fogCanvas.getContext('2d').putImageData(fogImage, 0, 0);
+        fogCanvas._v++;
     }
     const zoom = getZoom(), N = fogCanvas.width, FM = (N - getMapSize()) / 2;
     const o = worldToScreen(0, 0);
@@ -4573,33 +4575,31 @@ const EDGE_SCROLL_SPEED = 8;
 // Middle mouse drag state
 let middleMouseDrag = null; // { startX, startY, cameraStartX, cameraStartY }
 
+// Scrolling eases in and out over a few hundredths of a second
+const scroll = { x: 0, y: 0 };
 function updateCamera(frameDt = 1 / 60) {
-    const k = frameDt * 60;
-    const speed = 12 * k / getZoom();
+    const zoom = getZoom(), mx = game.mouse.x, my = game.mouse.y;
+    let x = 0, y = 0;
 
-    // Keyboard scrolling (arrow keys; A/S are unit commands)
-    if (keys['ArrowUp']) game.camera.y -= speed;
-    if (keys['ArrowDown']) game.camera.y += speed;
-    if (keys['ArrowLeft']) game.camera.x -= speed;
-    if (keys['ArrowRight']) game.camera.x += speed;
+    // Arrow keys (A/S are unit commands)
+    if (keys['ArrowUp']) y -= 12;
+    if (keys['ArrowDown']) y += 12;
+    if (keys['ArrowLeft']) x -= 12;
+    if (keys['ArrowRight']) x += 12;
 
-    // Edge scrolling (mouse near canvas edges)
-    if (canvas && game.status === 'PLAYING' && !game.paused) {
-        const mx = game.mouse.x;
-        const my = game.mouse.y;
-        const cw = viewW;
-        const ch = viewH;
-        const zoom = getZoom();
-        const edgeSpeed = EDGE_SCROLL_SPEED * k / zoom;
-
-        // Only edge scroll once the pointer has actually entered the canvas
-        if (game.mouse.inside && mx >= 0 && mx <= cw && my >= 0 && my <= ch) {
-            if (mx < EDGE_SCROLL_MARGIN) game.camera.x -= edgeSpeed;
-            if (mx > cw - EDGE_SCROLL_MARGIN) game.camera.x += edgeSpeed;
-            if (my < EDGE_SCROLL_MARGIN) game.camera.y -= edgeSpeed;
-            if (my > ch - EDGE_SCROLL_MARGIN) game.camera.y += edgeSpeed;
-        }
+    // Mouse near an edge, once it has actually entered the canvas
+    if (canvas && !game.paused && game.mouse.inside && mx >= 0 && mx <= viewW && my >= 0 && my <= viewH) {
+        if (mx < EDGE_SCROLL_MARGIN) x -= EDGE_SCROLL_SPEED;
+        if (mx > viewW - EDGE_SCROLL_MARGIN) x += EDGE_SCROLL_SPEED;
+        if (my < EDGE_SCROLL_MARGIN) y -= EDGE_SCROLL_SPEED;
+        if (my > viewH - EDGE_SCROLL_MARGIN) y += EDGE_SCROLL_SPEED;
     }
+    const k = 1 - Math.exp(-frameDt / 0.05);
+    scroll.x += (x - scroll.x) * k; scroll.y += (y - scroll.y) * k;
+    if (!x && Math.abs(scroll.x) < 0.05) scroll.x = 0;
+    if (!y && Math.abs(scroll.y) < 0.05) scroll.y = 0;
+    game.camera.x += scroll.x * frameDt * 60 / zoom;
+    game.camera.y += scroll.y * frameDt * 60 / zoom;
 }
 
 // ============================================
@@ -5168,7 +5168,8 @@ function gameLoop(timestamp) {
         return;
     }
 
-    const frameDt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.25);
+    if (game.status === 'PLAYING' && BattleFX.skip()) { requestAnimationFrame(gameLoop); return; }
+    let frameDt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.25);
     lastTime = timestamp;
 
     if (canvasDirty) { canvasDirty = false; const r = canvas.getBoundingClientRect(); if (r.width && (Math.abs(r.width - viewW) > 0.5 || Math.abs(r.height - viewH) > 0.5)) resizeCanvas(); }
@@ -5179,8 +5180,11 @@ function gameLoop(timestamp) {
         BattleFX.step();
         simClock.reset();
     } else if (game.status === 'PLAYING') {
+        let n = simClock.advance(frameDt * 1000);
+        frameDt = simClock.ms / 1000;   // without the wobble of the browser's clock
         updateCamera(frameDt);
-        for (let n = simClock.advance(frameDt * 1000); n > 0 && game.status === 'PLAYING'; n--) {
+        for (; n > 0 && game.status === 'PLAYING'; n--) {
+            if (n === 1 && simClock.alpha < 0.999) rememberPlaces();
             update(SIM_DT);
             updateGameTimer();
             checkWinCondition();
@@ -5189,8 +5193,28 @@ function gameLoop(timestamp) {
         clampCamera();
     } else simClock.reset();
 
-    render(frameDt);
+    if (game.status === 'PLAYING' && simClock.alpha < 0.999) {
+        const back = betweenSteps(simClock.alpha);
+        render(frameDt);
+        back();
+    } else render(frameDt);
     requestAnimationFrame(gameLoop);
+}
+
+// Displays faster than 60 Hz show the units between their last two steps
+function rememberPlaces() {
+    for (const list of [game.units, game.projectiles]) for (const o of list) { o.wasX = o.x; o.wasY = o.y; o.wasZ = o.z; }
+}
+function betweenSteps(k) {
+    const moved = [];
+    for (const list of [game.units, game.projectiles]) for (const o of list) {
+        const dx = o.x - o.wasX, dy = o.y - o.wasY;
+        if (!(Math.abs(dx) + Math.abs(dy) < 3) || (!dx && !dy)) continue;   // new, standing, or moved by something else
+        moved.push(o, o.x, o.y, o.z);
+        o.x = o.wasX + dx * k; o.y = o.wasY + dy * k;
+        if (o.z !== undefined && o.wasZ !== undefined) o.z = o.wasZ + (o.z - o.wasZ) * k;
+    }
+    return () => { for (let i = 0; i < moved.length; i += 4) { const o = moved[i]; o.x = moved[i + 1]; o.y = moved[i + 2]; o.z = moved[i + 3]; } };
 }
 
 // Loading screen animation and intro music preload

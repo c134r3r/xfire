@@ -132,6 +132,7 @@ function render(frameDt = 1 / 60) {
     for (const d of game.dying || []) if (isVisible(d.x, d.y)) scene.push({ d: d.x + d.y, k: 2, e: d });
     for (const w of Terrain.visibleWalls([])) scene.push({ d: w.depth, k: 3, e: w });
     scene.sort((a, b) => a.d - b.d);
+    ringsWait = fx ? [] : null;
     for (const it of scene) {
         if (it.k === 0) drawBuilding(it.e);
         else if (it.k === 1) drawUnit(it.e);
@@ -140,7 +141,11 @@ function render(frameDt = 1 / 60) {
     }
 
     drawFog(frameDt);
-    if (fx) BattleFX.overlay();
+    if (fx) {
+        BattleFX.overlay();
+        const rings = ringsWait; ringsWait = null;
+        for (const r of rings) drawRangeRing(...r);
+    }
 
     // Unit overlays above the fog-free scene: health bars, chevrons,
     // group numbers (drawn after the sort so they never get buried)
@@ -404,13 +409,10 @@ function drawBuilding(building) {
             return;
         }
         // procedural sprites: the structure rises inside a scaffold
+        const up = 0.18 + progress * 0.82;
         ctx.save();
         ctx.globalAlpha = 0.5 + progress * 0.5;
-        const visible = dh * (0.18 + progress * 0.82);
-        ctx.beginPath();
-        ctx.rect(dx - 4, dy + dh - visible, dw + 8, visible);
-        ctx.clip();
-        ctx.drawImage(spr, dx, dy, dw, dh);
+        ctx.drawImage(spr, 0, spr.height * (1 - up), spr.width, spr.height * up, dx, dy + dh * (1 - up), dw, dh * up);
         ctx.restore();
         // scaffold lines + welding sparks
         const half = type.size / 2;
@@ -486,17 +488,19 @@ function drawFootprint(building, color) {
 }
 
 // World-space circle of `r` tiles, as it appears in the iso view
+// With the GPU renderer it waits for the overlay: lit like the ground it would hardly show.
+let ringsWait = null;
 function drawRangeRing(x, y, r, color, dashed = true) {
+    if (ringsWait) { ringsWait.push([x, y, r, color, dashed]); return; }
     const zoom = getZoom();
     const s = worldToScreen(x, y);
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
     if (dashed) ctx.setLineDash([8, 6]);
     ctx.lineDashOffset = -(Date.now() / 60) % 14;
     ctx.beginPath();
     ctx.ellipse(s.x, s.y, r * (TILE_WIDTH / 2) * Math.SQRT2 * zoom, r * (TILE_HEIGHT / 2) * Math.SQRT2 * zoom, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,12,6,0.45)'; ctx.lineWidth = 3.5; ctx.stroke();   // or it is lost on bright sand
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.restore();
 }
 
