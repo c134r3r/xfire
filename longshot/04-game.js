@@ -53,6 +53,7 @@ const Game = {
   // ---- controls ----
   turnBy(dx, dy) {                                // radians on the screen, already scaled by the zoom
     this.yaw = clamp(this.yaw + dx, -LIMIT.yaw, LIMIT.yaw); this.pitch = clamp(this.pitch + dy, LIMIT.down, LIMIT.up);
+    this.on('turn', Math.abs(dx) + Math.abs(dy));
   },
   setScope(on) {
     if (on === this.want || this.state !== 'play' || (on && this.ducking)) return;

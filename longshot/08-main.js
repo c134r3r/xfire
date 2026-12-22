@@ -19,7 +19,7 @@ const UI = {
   },
   pause(on) {
     if (Game.state !== 'play' || on === this.paused) return; this.paused = on; this.release();
-    if (on) { showFx(); this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); $('resumeBtn').focus({ preventScroll: true }); } else { this.open(null); this.lock(); clock.reset(); if (Snd.ac) Snd.ac.resume(); }
+    if (on) { showFx(); $('hintBtn').textContent = 'Show hints again'; this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); $('resumeBtn').focus({ preventScroll: true }); } else { this.open(null); this.lock(); clock.reset(); if (Snd.ac) Snd.ac.resume(); }
   },
   quit() { this.paused = false; if (Snd.ac) Snd.ac.resume(); Game.menu(); this.open('menuScreen'); $('startBtn').focus({ preventScroll: true }); },
   release() { this.keys = {}; Game.holding = false; Game.setDuck(false); },
@@ -77,6 +77,7 @@ const SENS = [[0.6, 'slow'], [1, 'normal'], [1.6, 'fast']];
 function label() { $('soundBtn').textContent = 'Sound: ' + (Snd.muted ? 'off' : 'on'); $('sensBtn').textContent = 'Aiming: ' + (SENS.find((s) => s[0] === UI.sens) || SENS[1])[1]; }
 $('startBtn').addEventListener('click', () => UI.begin()); $('againBtn').addEventListener('click', () => UI.begin()); $('overMenuBtn').addEventListener('click', () => UI.quit());
 $('resumeBtn').addEventListener('click', () => UI.pause(false)); $('quitBtn').addEventListener('click', () => UI.quit());
+$('hintBtn').addEventListener('click', () => { Hints.again(); $('hintBtn').textContent = 'Hints: on resume'; });
 $('soundBtn').addEventListener('click', () => { Snd.init(); Snd.toggle(); if (UI.paused && Snd.ac) Snd.ac.suspend(); label(); });
 $('sensBtn').addEventListener('click', () => { UI.sens = SENS[(SENS.findIndex((s) => s[0] === UI.sens) + 1) % 3][0]; store.set('sens', UI.sens); label(); });
 const fxShow = Forge.control($('fxBtn'), $('fxNote')), fxNote = () => { $('fxNote').textContent = 'Effects apply at the next start. Off: lowest quality.'; }, showFx = () => { fxShow(); fxNote(); }; $('fxBtn').addEventListener('click', fxNote);
@@ -97,4 +98,4 @@ label(); UI.open('menuScreen');
 City.build(); Hud.init(); Game.menu(); View.onstop = fail;
 if (View.init(cv)) requestAnimationFrame(frame); else fail();
 // for the checks in tools/collection-tests
-window.__longshot = { Game, Horde, City, Bal, View, UI, Hud, Snd, KINDS, RIFLE, ZOOMS, Mutant, add, sub, len, anglesOf, dirOf, TICK };
+window.__longshot = { Hints, Game, Horde, City, Bal, View, UI, Hud, Snd, KINDS, RIFLE, ZOOMS, Mutant, add, sub, len, anglesOf, dirOf, TICK };

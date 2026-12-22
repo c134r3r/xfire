@@ -102,6 +102,10 @@ const GAMES = {
     await p.evaluate(() => { const { Game, Horde, UI } = __longshot; UI.paused = true; Game.wave = 3; Game.nextWave(); Game.wind = Game.windTo = 6; for (const m of Horde.list) m.wake = m.t + 1; for (let i = 0; i < 180; i++) Game.tick(); });
     await draw();
     await shot('game');
+    // the banner gone: the first hint stands where it belongs
+    await p.evaluate(() => document.getElementById('banner').classList.remove('on'));
+    await wait(p, 700);
+    await shot('hint');
     await p.evaluate(() => { const { Game, Horde, City, add, sub, anglesOf } = __longshot; const m = Horde.list.find((o) => City.sees(Game.eye(), add(o.p, [0, 0, 1.2]))) || Horde.list[0]; [Game.yaw, Game.pitch] = anglesOf(sub(add(m.p, [0, 0, 1.2]), Game.eye())); Game.setScope(true); [Game.yaw, Game.pitch] = anglesOf(sub(add(m.p, [0, 0, 1.2]), Game.eye())); for (let i = 0; i < 60; i++) Game.tick(); });
     await draw();
     await shot('scope');

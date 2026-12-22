@@ -46,10 +46,10 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 2. Einführung in Welle 1
 
-- [ ] Vier Hinweise nacheinander, jeder verschwindet erst, wenn man es getan hat: umsehen, Zielfernrohr
+- [x] Vier Hinweise nacheinander, jeder verschwindet erst, wenn man es getan hat: umsehen, Zielfernrohr
   auf einen Mutanten, Atem anhalten, Entfernung ablesen und die Marke auflegen. Der erste Schuss,
   der wegen des Falls zu kurz geht, zeigt einmal "Too low: use mark N" (N aus `Game.range`).
-- [ ] Nur beim allerersten Spiel (`store`), im Pausemenü "Show hints again".
+- [x] Nur beim allerersten Spiel (`store`), im Pausemenü "Show hints again".
 - Fertig, wenn ein Test die Folge mit echten Eingaben durchspielt und ein zweites Spiel keine Hinweise zeigt.
 
 ## 3. Explosive Fässer

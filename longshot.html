@@ -13,7 +13,7 @@
   LONGSHOT - a sniper on a ridge over a burnt city full of mutants.
   Plain scripts in longshot/, no build step; works from file:// too. Needs WebGL 2.
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222r">
+<link rel="stylesheet" href="shared/ui.css?v=20261222s">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root { --accent: #ff5a2a; }
@@ -51,6 +51,10 @@ body.playing:not(.touch) #game { cursor: none; }
 .note { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font: 600 clamp(20px, 3vh, 28px) var(--hd); color: var(--text); text-shadow: 0 1px 8px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.3s; white-space: pre; }
 .scoped .note { top: 24%; }
 .note.on { opacity: 1; transition: none; } .note.hot { color: #ff8a55; } .note.bad { color: var(--bad); }
+#hint { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(56vw, 640px); text-align: center; font: 600 clamp(18px, 2.6vh, 24px)/1.25 var(--hd); color: #ffe9cf; background: rgba(16, 11, 9, 0.85); border-bottom: 3px solid var(--accent); padding: 7px 16px 8px; }
+.touch #hint { bottom: auto; top: 56px; }
+@media (orientation: portrait) { #hint { max-width: 86vw; } .touch #hint { top: 12%; } }
+#banner.on ~ #hint { visibility: hidden; }
 #incoming { position: absolute; left: 50%; top: 80%; transform: translateX(-50%); width: 230px; text-align: center; font: 700 22px var(--hd); color: #d9ff6a; background: rgba(16, 11, 9, 0.85); padding: 5px 14px 10px; }
 #incoming .meter { width: 100%; } #incomingBar { background: #b6ff3a; }
 
@@ -83,6 +87,7 @@ body.playing:not(.touch) #game { cursor: none; }
   </div>
   <div id="banner"></div>
   <div class="note" id="note"></div>
+  <div id="hint" class="hidden"></div>
   <div id="incoming" class="hidden">Incoming: duck<span class="meter"><i id="incomingBar"></i></span></div>
   <div class="bl"><div class="card col"><span class="lbl">Health</span> <span class="val" id="hp">100</span><span class="meter"><i id="hpBar"></i></span></div></div>
   <div class="br">
@@ -128,6 +133,7 @@ body.playing:not(.touch) #game { cursor: none; }
       <button class="btn secondary" id="soundBtn">Sound: on</button>
       <button class="btn secondary" id="sensBtn">Aiming: normal</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
+      <button class="btn secondary" id="hintBtn">Show hints again</button>
       <button class="btn secondary" id="quitBtn">End game</button>
     </div>
     <div class="hint" id="fxNote"></div>
@@ -146,15 +152,15 @@ body.playing:not(.touch) #game { cursor: none; }
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222r"></script>
-<script src="longshot/00-core.js?v=20261222r"></script>
-<script src="longshot/01-ballistics.js?v=20261222r"></script>
-<script src="longshot/02-city.js?v=20261222r"></script>
-<script src="longshot/03-mutants.js?v=20261222r"></script>
-<script src="longshot/04-game.js?v=20261222r"></script>
-<script src="longshot/05-audio.js?v=20261222r"></script>
-<script src="longshot/06-gl.js?v=20261222r"></script>
-<script src="longshot/07-hud.js?v=20261222r"></script>
-<script src="longshot/08-main.js?v=20261222r"></script>
+<script src="shared/forge.js?v=20261222s"></script>
+<script src="longshot/00-core.js?v=20261222s"></script>
+<script src="longshot/01-ballistics.js?v=20261222s"></script>
+<script src="longshot/02-city.js?v=20261222s"></script>
+<script src="longshot/03-mutants.js?v=20261222s"></script>
+<script src="longshot/04-game.js?v=20261222s"></script>
+<script src="longshot/05-audio.js?v=20261222s"></script>
+<script src="longshot/06-gl.js?v=20261222s"></script>
+<script src="longshot/07-hud.js?v=20261222s"></script>
+<script src="longshot/08-main.js?v=20261222s"></script>
 </body>
 </html>
