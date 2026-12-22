@@ -62,12 +62,12 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 4. Mutanten: Aussehen
 
-- [ ] Je Art eine klare Silhouette aus zusätzlichen Lumps: Husk mit Knochenstacheln am Rücken und
+- [x] Je Art eine klare Silhouette aus zusätzlichen Lumps: Husk mit Knochenstacheln am Rücken und
   ungleichen Armen, Runner mit langen Unterarmen und fast auf allen vieren, Brute mit Helmrand über den
   Augen (Kopf bleibt treffbar), Spucker mit Schlauch vom Sack zum Mund. Höchstens 30 Lumps je Mutant.
-- [ ] Gelenke wirken noch wie aufgereihte Kugeln: Übergänge an Schulter, Hüfte und Hals mit
+- [x] Gelenke wirken noch wie aufgereihte Kugeln: Übergänge an Schulter, Hüfte und Hals mit
   Zwischenstücken schließen.
-- [ ] Zonen (`head`, `body`, `limb`, `plate`, `sac`) für jedes neue Stück richtig setzen.
+- [x] Zonen (`head`, `body`, `limb`, `plate`, `sac`) für jedes neue Stück richtig setzen.
 - Fertig, wenn man die vier Arten bei 400 m und Zoom 10 im Bild unterscheiden kann.
 
 ## 5. Scharfschütze und Gewehr

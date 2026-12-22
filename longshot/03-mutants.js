@@ -7,6 +7,7 @@
 // of bones, so every body falls the way it was hit.
 // ============================================================
 const PELVIS = 0, CHEST = 1, HEAD = 2, SHL = 3, ELL = 4, HAL = 5, SHR = 6, ELR = 7, HAR = 8, HIL = 9, KNL = 10, FTL = 11, HIR = 12, KNR = 13, FTR = 14, NJ = 15;
+const PER = 30;            // lumps a mutant may use at most
 const LF = 20;             // floats per lump: 3 axes, centre, colour + glow, ground plane (z, dz/dx, dz/dy), seed
 
 // hp and damage per zone; `reach` is what it takes from you when it gets to the ridge
@@ -20,7 +21,7 @@ const HEAD_DAMAGE = 400;
 const SPIT_T = 3.8;        // flight time of a spat lump: the time you have to duck or to shoot it
 
 const Horde = {
-  list: [], lumps: new Float32Array(120 * 24 * LF), zones: new Array(120 * 24), n: 0, spits: [],
+  list: [], lumps: new Float32Array(120 * PER * LF), zones: new Array(120 * PER), n: 0, spits: [],
   clear() { this.list.length = 0; this.spits.length = 0; this.n = 0; }
 };
 
@@ -117,16 +118,22 @@ class Mutant {
   }
   pose() {
     const s = this.size, J = this.J, run = clamp(this.speed / 6, 0, 1), go = clamp(this.speed / 1.2, 0, 1), f = this.phase, idle = Math.sin(this.t * 1.3 + this.seed * 9);
-    const lean = 0.16 + run * 0.3 + (this.p[1] < 118 && !this.roof ? 0.22 : 0), g = this.K.girth, fl = this.flinch * 0.35;
+    // runners go almost on all fours, the trunk stretched forward over long arms
+    const low = this.kind === 'runner' ? 1 : 0, lean = 0.16 + run * 0.3 + (this.p[1] < 118 && !this.roof ? 0.22 : 0) + low * 0.42, g = this.K.girth, fl = this.flinch * 0.35;
     const co = Math.cos(this.yaw), si = Math.sin(this.yaw), P = this.p;
     const set = (k, x, y, z) => { const a = J[k]; x *= s; y *= s; a[0] = P[0] + x * co + y * si; a[1] = P[1] - x * si + y * co; a[2] = P[2] + z * s; };
-    const bob = Math.abs(Math.cos(f)) * 0.07 * go, hz = 0.9 - run * 0.08 + bob, c = this.charge, sway = Math.sin(f) * 0.05 * go;
-    const cx = sway, cy = lean * 0.9 - fl, cz = hz + 0.5 - lean * 0.18 + idle * 0.012;
-    set(PELVIS, sway * 0.5, 0, hz); set(CHEST, cx, cy, cz); set(HEAD, cx + 0.04, cy + 0.24 + lean * 0.2 - fl - c * 0.12, cz + 0.27 - lean * 0.15 + c * 0.05);
-    for (const [k, sd, ph, big] of [[SHL, -1, 0, 0.85], [SHR, 1, Math.PI, 1.15]]) {
+    const bob = Math.abs(Math.cos(f)) * 0.07 * go, hz = 0.9 - run * 0.08 + bob - low * 0.2, c = this.charge, sway = Math.sin(f) * 0.05 * go;
+    const cx = sway, cy = lean * 0.9 - fl, cz = hz + 0.5 - lean * 0.18 - low * 0.16 + idle * 0.012;
+    set(PELVIS, sway * 0.5, 0, hz); set(CHEST, cx, cy, cz); set(HEAD, cx + 0.04, cy + 0.24 + lean * 0.2 - fl - c * 0.12, cz + 0.27 - lean * 0.15 + c * 0.05 - low * 0.05);
+    const husk = this.kind === 'husk';                                          // one arm withered, the other overgrown
+    for (const [k, sd, ph, big] of [[SHL, -1, 0, husk ? 0.68 : 0.85], [SHR, 1, Math.PI, husk ? 1.36 : 1.15]]) {
       const w = 0.31 * (0.8 + g * 0.2) * sd, sw = Math.sin(f + ph) * (0.22 + run * 0.35) * go;
       set(k, cx + w, cy - 0.02, cz + 0.1);
       if (k === SHR && c > 0) { set(ELR, cx + w * 1.5, cy - 0.15 * c, cz + 0.05 + c * 0.42); set(HAR, cx + w * 1.2, cy - 0.3 * c + 0.1, cz - 0.1 + c * 1.1); continue; }
+      if (low) {                                                                // long forearms, the hands next to the ground
+        const step = Math.sin(f + ph) * (0.2 + run * 0.3) * go, lift = Math.max(0, Math.cos(f + ph)) * 0.18 * go;
+        set(k + 1, cx + w * 1.6, cy - 0.12 + step * 0.4, cz - 0.16 + lift * 0.4); set(k + 2, cx + w * 1.25, cy + 0.26 + step, 0.09 + lift); continue;
+      }
       set(k + 1, cx + w * 1.35, cy + sw * 0.55 - 0.04, cz - 0.26 * big); set(k + 2, cx + w * 1.2, cy + sw * 1.2 + 0.16 + run * 0.12, cz - 0.56 * big + run * 0.14 + idle * 0.02);
     }
     for (const [k, sd, ph] of [[HIL, -1, Math.PI], [HIR, 1, 0]]) {
@@ -165,31 +172,47 @@ class Mutant {
     const J = this.J, s = this.size, g = this.K.girth, A = Horde.lumps, Z = Horde.zones, sl = this.roof ? [0, 0] : City.slope(this.p[0], this.p[1]);
     const zf = this.floor(this.p[0], this.p[1]), pl = [zf - sl[0] * this.p[0] - sl[1] * this.p[1], sl[0], sl[1]];
     const side = norm(sub(J[SHR], J[SHL])), up = norm(sub(J[CHEST], J[PELVIS])), fwd = cross(up, side), c = this.skin, dark = [c[0] * 0.62, c[1] * 0.58, c[2] * 0.58], gl = this.K.glow, sd = this.seed;
-    const out = (zone, a, b, rx, ry, cap, col = c, glow = 0) => { if (Horde.n >= 119 * 24) return; Z[Horde.n] = zone; putLump(A, Horde.n++, a, b, rx * s, ry * s, cap * s, side, col, glow, pl, sd); };
+    const out = (zone, a, b, rx, ry, cap, col = c, glow = 0) => { if (Horde.n >= 120 * PER) return; Z[Horde.n] = zone; putLump(A, Horde.n++, a, b, rx * s, ry * s, cap * s, side, col, glow, pl, sd); };
     const off = (p, x, y, z) => [p[0] + (side[0] * x + fwd[0] * y + up[0] * z) * s, p[1] + (side[1] * x + fwd[1] * y + up[1] * z) * s, p[2] + (side[2] * x + fwd[2] * y + up[2] * z) * s];
     this.first = Horde.n;
     out('body', J[PELVIS], J[CHEST], 0.21 * g, 0.16 * g, 0.12, dark);
     out('body', off(J[CHEST], 0, -0.03, -0.08), off(J[CHEST], 0, 0.02, 0.1), 0.3 * g, 0.21 * g, 0.13);
     out('body', off(J[CHEST], 0.1, -0.16, 0.02), off(J[CHEST], 0.04, -0.12, 0.2), 0.17 * g, 0.14 * g, 0.08);            // the hump
+    // joints closed: shoulders, hips and the neck
+    for (const [sh, sx] of [[SHL, -1], [SHR, 1]]) out('body', off(J[CHEST], 0.13 * sx * g, -0.03, 0.09), J[sh], 0.105 * g, 0.1 * g, 0.05);
+    for (const hip of [HIL, HIR]) out('body', J[PELVIS], J[hip], 0.135 * g, 0.125 * g, 0.06, dark);
     if (!this.noHead) {
+      out('body', off(J[CHEST], 0, 0.02, 0.13), off(J[HEAD], 0, -0.04, -0.07), 0.085 * g, 0.08 * g, 0.04);
       out('head', J[HEAD], off(J[HEAD], 0, 0.05, 0.03), 0.125, 0.14, 0.13);
       out('head', off(J[HEAD], 0, 0.07, -0.1), off(J[HEAD], 0, 0.13, -0.11), 0.085, 0.06, 0.05, dark);                   // the jaw
       const e = this.dead ? 0 : 1 + this.charge * 2;
       if (e) for (const x of [-0.055, 0.055]) out('head', off(J[HEAD], x, 0.15, 0.035), off(J[HEAD], x, 0.165, 0.035), 0.026, 0.02, 0.016, gl, e);
     } else out('body', off(J[CHEST], 0, 0.1, 0.14), off(J[CHEST], 0, 0.14, 0.17), 0.07, 0.07, 0.04, [0.2, 0.02, 0.015]);
-    for (const [a, b, h, big] of [[SHL, ELL, HAL, 0.85], [SHR, ELR, HAR, 1.3]]) {
+    const husk = this.kind === 'husk', thin = husk ? 0.68 : 0.85, thick = husk ? 1.5 : 1.3;
+    for (const [a, b, h, big] of [[SHL, ELL, HAL, thin], [SHR, ELR, HAR, thick]]) {
       out('limb', J[a], J[b], 0.088 * big * g, 0.083 * big * g, 0.12); out('limb', J[b], J[h], 0.074 * big * g, 0.07 * big * g, 0.11); out('limb', J[h], off(J[h], 0, 0.03, -0.09), 0.075 * big, 0.055 * big, 0.06, dark);
     }
     for (const [a, b, h] of [[HIL, KNL, FTL], [HIR, KNR, FTR]]) {
       out('limb', J[a], J[b], 0.118 * g, 0.112 * g, 0.12, dark); out('limb', J[b], J[h], 0.082 * g, 0.078 * g, 0.09); out('limb', J[h], off(J[h], 0, 0.15, -0.02), 0.07, 0.05, 0.05, dark);
     }
+    if (husk) {                                                                        // bone spikes along the back
+      const bone = [0.52, 0.45, 0.33];
+      for (const [t, l, x] of [[0.3, 0.22, -0.03], [0.65, 0.32, 0.02], [1, 0.27, -0.01]]) { const root = off(mix3(J[PELVIS], J[CHEST], t), x, -0.17, 0.02 + t * 0.06); out('body', root, off(root, x, -l, l * 0.55), 0.036, 0.036, 0.04, bone); }
+    }
     if (this.kind === 'brute') {                                                       // scrap armour: only the head pays
       const iron = [0.16, 0.13, 0.115];
       out('plate', off(J[CHEST], 0, 0.27, -0.22), off(J[CHEST], 0, 0.27, 0.12), 0.38, 0.07, 0.08, iron); out('plate', off(J[SHL], -0.06, 0, 0.02), off(J[SHL], -0.06, 0, 0.12), 0.2, 0.2, 0.06, iron); out('plate', off(J[SHR], 0.06, 0, 0.02), off(J[SHR], 0.06, 0, 0.12), 0.22, 0.22, 0.06, iron);
+      // the helmet's rim, above the eyes. It sits level on the head, not leaning with the trunk:
+      // seen from the ridge it must not cover the middle of the face
+      const rim = (x) => [J[HEAD][0] + (side[0] * x + Math.sin(this.yaw) * 0.085) * s, J[HEAD][1] + (side[1] * x + Math.cos(this.yaw) * 0.085) * s, J[HEAD][2] + 0.14 * s];
+      if (!this.noHead) out('plate', rim(-0.1), rim(0.1), 0.032, 0.026, 0.02, iron);
     }
     if (this.kind === 'spitter' && !this.dead) {                                       // the sac on its back bursts
       const b = 1 + this.charge * 0.25 + Math.sin(this.t * 3) * 0.03;
       out('sac', off(J[CHEST], 0, -0.3, -0.05), off(J[CHEST], 0, -0.32, 0.16), 0.27 * b, 0.25 * b, 0.12 * b, [0.34, 0.5, 0.1], 0.25 + this.charge * 0.8);
+      const bend = off(J[CHEST], 0.27, -0.04, 0.27), tube = [0.25, 0.33, 0.1];          // a hose from the sac to the mouth
+      out('body', off(J[CHEST], 0.12, -0.3, 0.17), bend, 0.048, 0.048, 0.04, tube, 0.12 + this.charge * 0.6);
+      if (!this.noHead) out('body', bend, off(J[HEAD], 0.03, 0.12, -0.11), 0.045, 0.045, 0.03, tube, 0.12 + this.charge * 0.6);
       if (this.charge > 0.05) out('limb', J[HAR], off(J[HAR], 0, 0, 0.05), 0.16 * this.charge, 0.16 * this.charge, 0.12 * this.charge, gl, 1.6);
     }
     this.count = Horde.n - this.first;

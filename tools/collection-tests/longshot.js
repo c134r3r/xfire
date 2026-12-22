@@ -138,6 +138,18 @@ suite(async ({ ok, open, mode }) => {
   ok('barrels: one shot takes three, chain pays half again, the next goes 0.25 s later', keg.dead === 3 && keg.points === 450 && Math.abs(keg.delay - 0.25) < 0.05, keg);
   ok('barrels: gone for bullets and sight, back with the next wave', keg.through && keg.back, keg);
 
+  // every kind within its budget of lumps, the new pieces with their zones
+  const body = await page.evaluate(() => {
+    const L = __longshot, out = {};
+    for (const kind of Object.keys(L.KINDS)) {
+      T.clear(); const m = T.put(kind, 0, 300); m.charge = kind === 'spitter' ? 0.8 : 0; m.pose(); L.Horde.skin();
+      const zones = L.Horde.zones.slice(m.first, m.first + m.count), n = (z) => zones.filter((q) => q === z).length;
+      out[kind] = [m.count, n('head'), n('plate'), n('sac'), Math.round(100 * Math.min(m.J[5][2], m.J[8][2]) - 100 * m.p[2]) / 100];
+    }
+    return out;
+  });
+  ok('looks: at most 30 lumps, heads stay open, runner hands near the ground', Object.values(body).every((b) => b[0] <= 30 && b[1] >= 4) && body.brute[2] === 4 && body.spitter[3] === 1 && body.runner[4] < 0.25 && body.husk[4] > body.runner[4], body);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

@@ -152,7 +152,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     for (let a = 0; a < RI; a++) for (let b = 0; b < SG; b++) { const p = pt(a, b), q = pt(a + 1, b), r = pt(a + 1, b + 1), s = pt(a, b + 1); if (a < RI - 1) ball.push(...p, ...q, ...r); if (a > 0) ball.push(...p, ...r, ...s); }
     const bb = this.buf(new Float32Array(ball)); this.ballN = ball.length / 3;
     const set = (cap) => { const o = { v: vao(), n: 0, cap }; this.attr(bb, [[0, 3, 0]], 3); o.b = this.buf(new Float32Array(cap * LF), gl.DYNAMIC_DRAW); this.attr(o.b, [[1, 3, 0], [2, 3, 3], [3, 3, 6], [4, 3, 9], [5, 4, 12], [6, 4, 16]], LF, true); return o; };
-    this.horde = set(120 * 24); this.self = set(120); this.selfD = new Float32Array(120 * LF);
+    this.horde = set(120 * PER); this.self = set(120); this.selfD = new Float32Array(120 * LF);
     // particles: loops (fires, columns of smoke) stand in the first part, bursts go round in the rest
     this.MAXP = 1600; const pd = this.loops(); this.ring = this.loopN; this.pv = vao(); this.pb = this.buf(new Float32Array(this.MAXP * 16), gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd); this.attr(this.pb, [[0, 4, 0], [1, 4, 4], [2, 4, 8], [3, 4, 12]], 16, true); this.pend = [];
     this.gv = vao(); this.gd = new Float32Array(200 * 8); this.gb = this.buf(this.gd, gl.DYNAMIC_DRAW); this.attr(this.gb, [[0, 4, 0], [1, 4, 4]], 8);
