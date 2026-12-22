@@ -658,10 +658,10 @@ const BattleView = {
     const onlyArt = B.liveSel().length === 1 && B.liveSel()[0] === 'art';
     const rows = [['LMB', 'Select, drag a box'], onlyArt ? ['RMB', 'Shell the spot'] : ['RMB', 'Move or attack'], onlyArt ? ['SHIFT+RMB', 'Move the guns'] : ['SPACE', 'Volley'],
       ['Q', 'Select all'], ['A D', 'Scroll'], ['R', 'Retreat']];
-    const wide = mx0 - 26 - x > 330, rowsPer = wide ? 3 : 6, colW = wide ? 168 : 0;
+    const wide = mx0 - 26 - x > 295, rowsPer = wide ? 3 : 6, colStep = 112;   // two columns fit from 1280 px on
     rows.forEach(([k2, txt], i) => {
       const col = Math.floor(i / rowsPer), row = i % rowsPer;
-      const rx = wide ? mx0 - 26 - (1 - col) * (colW - 40) : w - 20, yy = wide ? h - 24 - (rowsPer - 1 - row) * 25 : my0 - 20 - (rowsPer - 1 - row) * 24;
+      const rx = wide ? mx0 - 26 - (1 - col) * colStep : w - 20, yy = wide ? h - 24 - (rowsPer - 1 - row) * 25 : my0 - 20 - (rowsPer - 1 - row) * 24;
       label(txt, rx, yy, 15, 'rgba(244,235,224,0.8)', 'right', 500, 0.1);
       ctx.font = `500 15px ${FONT_HD}`; const lw2 = ctx.measureText(txt).width + txt.length * 0.1;
       ctx.font = `600 13px ${FONT_HD}`; const kw = ctx.measureText(k2).width + 12, kx = Math.round(rx - lw2 - 8 - kw);

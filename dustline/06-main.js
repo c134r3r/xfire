@@ -23,7 +23,16 @@ window.addEventListener('resize', resize);
 resize();
 
 // ---------- panels ----------
-const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const show = (id, on) => { $(id).classList.toggle('hidden', !on); modality(); };
+// One dialog at a time owns the keyboard: whatever lies behind it is inert.
+// Later entries lie on top, the pause screen over everything.
+const DIALOGS = ['menuScreen', 'battlePrompt', 'miniPrompt', 'endScreen', 'pauseScreen'];
+function modality() {
+  const top = DIALOGS.filter((id) => !$(id).classList.contains('hidden')).pop();
+  for (const id of DIALOGS) $(id).inert = id !== top;
+  $('side').inert = $('coach').inert = !!top;
+}
+modality();
 function setPhase(txt) { show('phase', !!txt); if (txt) $('phase').textContent = txt; }
 
 // a unit rendered into an <img>, and names in normal case for running text
@@ -535,8 +544,12 @@ window.addEventListener('keydown', (e) => {
     if ([' ', 'tab', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     return;
   }
-  if (game.mode === 'map' && k === 'enter') { e.preventDefault(); endTurn(); }
+  // Enter ends the turn, unless the keyboard sits on a button: then it presses that one
+  if (game.mode === 'map' && k === 'enter' && !e.repeat && !e.target.closest('button, a')) { e.preventDefault(); endTurn(); }
 });
+// a mouse click must not leave the focus behind, or the next Enter would repeat it
+// (capture phase: before the button redraws its content and e.target is gone)
+document.addEventListener('click', (e) => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); }, true);
 window.addEventListener('keyup', (e) => { Battle.keys[e.key.toLowerCase()] = false; Mini.keys[e.code] = false; });
 window.addEventListener('blur', () => { Battle.keys = {}; Mini.keys = {}; });
 
