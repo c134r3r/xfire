@@ -112,7 +112,7 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 9. `ctx.filter` ersetzen, wo Safari es nicht kennt
 
-- [ ] `dustline/07-minigames.js` (Gegner tot / getroffen), `dustline/03-map.js` (neutrale
+- [x] `dustline/07-minigames.js` (Gegner tot / getroffen), `dustline/03-map.js` (neutrale
   Gebäude) und `dustline/05-battle-view.js` (graue Symbole): getönte Kopien im Voraus zeichnen
   und zwischenspeichern, wie `Sprites` in `dustline/00-core.js` es für Wracks tut. Weichzeichner
   beim einmaligen Vorbereiten von Bildern dürfen bleiben.
@@ -155,3 +155,4 @@ nächsten Laden. Es fehlt nur die Bedienung.
 | XFIRE auf Berührung: Meldungen nennen Tasten ("Space: jump there") | offen (Text, kein CSS) |
 | XFIRE, IRONCLAD und UNDERWORKS zeigen im Hochformat nur den Dreh-Hinweis, auch auf Tablets (820 x 1180) | so gebaut, nichts geändert |
 | Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
+| DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
