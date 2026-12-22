@@ -13,7 +13,7 @@ const VIEW = { fov: 50 * DEG, back: 4.4, up: 0.95, right: 0.95 };
 const LIMIT = { yaw: 62 * DEG, up: 12 * DEG, down: -56 * DEG };
 
 const Game = {
-  state: 'menu', wave: 0, score: 0, best: store.get('best', 0), hp: 100, t: 0, rest: 0, wind: 0, windTo: 0,
+  state: 'menu', mood: 'dusk', wave: 0, score: 0, best: store.get('best', 0), hp: 100, t: 0, rest: 0, wind: 0, windTo: 0,
   yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, zoom: 1, z: ZOOMS[1],
   ammo: RIFLE.mag, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, swayT: 0, sway: [0, 0], kick: 0, kickV: 0,
   duck: 0, ducking: false, bullets: [], range: 0, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null,
@@ -28,7 +28,7 @@ const Game = {
   restock() { this.fuses.length = 0; City.restore(); this.on('restock'); },
   start() {
     Horde.clear(); this.bullets.length = 0; this.restock();
-    Object.assign(this, { state: 'play', wave: 0, score: 0, hp: 100, t: 0, rest: 2.5, wind: 0, windTo: 0, yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, ammo: RIFLE.mag, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, kick: 0, kickV: 0, duck: 0, ducking: false, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null });
+    Object.assign(this, { state: 'play', mood: 'dusk', wave: 0, score: 0, hp: 100, t: 0, rest: 2.5, wind: 0, windTo: 0, yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, ammo: RIFLE.mag, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, kick: 0, kickV: 0, duck: 0, ducking: false, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null });
     this.on('start');
   },
   menu() { this.state = 'menu'; Horde.clear(); this.bullets.length = 0; this.restock(); this.scope = 0; this.want = false; this.duck = 0; this.ducking = false; this.populate(3); for (const m of Horde.list) m.wake = 1e9; },
@@ -45,8 +45,11 @@ const Game = {
     }
     Horde.skin();
   },
+  // every four waves the light turns: sunset, ash storm, night
+  moodOf(w) { return ['dusk', 'storm', 'night'][Math.floor(Math.max(0, w - 1) / 4) % 3]; },
   nextWave() {
-    this.wave++; this.restock(); this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave));
+    this.wave++; this.restock(); this.mood = this.moodOf(this.wave);
+    this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave)) * (this.mood === 'storm' ? 1.35 : 1);
     if (this.wave > 1) this.hp = Math.min(100, this.hp + 20);
     this.populate(this.wave); this.on('wave', this.wave);
   },
@@ -137,7 +140,7 @@ const Game = {
   tick() {
     const dt = TICK; this.t += dt;
     if (this.state === 'play') {
-      if (!this.alive()) { if (this.rest <= 0) { this.rest = 5.5; if (this.wave) this.on('clear'); } this.rest -= dt; if (this.rest <= 0) this.nextWave(); }
+      if (!this.alive()) { if (this.rest <= 0) { this.rest = 5.5; if (this.wave) { this.mood = this.moodOf(this.wave + 1); this.on('clear'); } } this.rest -= dt; if (this.rest <= 0) this.nextWave(); }
     }
     this.wind += (this.windTo + Math.sin(this.t * 0.31) * Math.abs(this.windTo) * 0.14 - this.wind) * dt * 0.6;
     // rifle

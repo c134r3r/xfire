@@ -187,6 +187,24 @@ suite(async ({ ok, open, mode }) => {
   });
   ok('city: six landmarks in view, over 500 places and 300 roofs, at most 28000 boxes, nothing above 40 m', town.seen.length === 6 && town.seen.every((s) => s[1] >= 3) && town.clear > 8 && town.boxes <= 28000 && town.spots > 500 && town.roofs > 300 && town.high < 40, town);
 
+  // every four waves another light; the storm blows harder; in the dark every mutant shows its eyes
+  const moods = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, V = L.View, out = { seq: [1, 4, 5, 8, 9, 12, 13].map((w) => G.moodOf(w)[0]).join(''), wind: {}, eyes: {} };
+    for (const [mood, w] of [['dusk', 4], ['storm', 8], ['night', 9]]) {
+      let most = 0; for (let i = 0; i < 40; i++) { T.clear(); G.wave = w - 1; G.nextWave(); most = Math.max(most, Math.abs(G.windTo)); }
+      out.wind[mood] = +most.toFixed(1); V.draw(1.5); const half = V.blend; V.draw(1.6);
+      for (const m of L.Horde.list) m.yaw = 0;                  // all facing away
+      let lit = 0; const gl = V.gl, draw = gl.drawArrays; gl.drawArrays = function (mode, a, n) { if (mode === gl.POINTS) lit = n; return draw.apply(this, arguments); }; V.draw(0.02); gl.drawArrays = draw;
+      out.eyes[mood] = { lit, alive: G.alive(), mood: V.mood, half: mood === 'dusk' ? 1 : +half.toFixed(2), blend: V.blend };
+    }
+    // the light turns while the next wave is still on its way
+    T.clear(); G.wave = 4; G.mood = 'storm'; G.rest = 0; T.run(1); out.after = G.mood; G.wave = 8; G.rest = 0; T.run(1); out.before = G.mood;
+    T.clear(); G.mood = 'dusk'; G.wave = 1; G.windTo = G.wind = 0; V.draw(4); V.draw(4); G.rest = 1e9;
+    return out;
+  });
+  ok('moods: sunset, ash storm, night, four waves each; three seconds from one to the next', moods.seq === 'ddssnnd' && moods.after === 'storm' && moods.before === 'night' && ['storm', 'night'].every((k) => moods.eyes[k].mood === k && moods.eyes[k].half > 0.4 && moods.eyes[k].half < 0.6 && moods.eyes[k].blend === 1), moods);
+  ok('moods: the storm blows harder, in storm and night every living mutant shows eyes', moods.wind.storm > 11.5 && moods.wind.storm <= 15 && moods.wind.dusk <= 7 && ['storm', 'night'].every((k) => moods.eyes[k].lit >= moods.eyes[k].alive), moods);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

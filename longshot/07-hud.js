@@ -60,7 +60,7 @@ const Hud = {
   note(text, cls = '') { const n = this.$.note; n.textContent = text; n.className = 'note on ' + cls; void n.offsetWidth; clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 1500); },
   handle(name, a, b) {
     Hints.handle(name, a);
-    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.' }[a]; this.say('Wave ' + a, fresh || `${m.husk + m.runner + m.spitter + m.brute} mutants in the city`, fresh ? 4200 : 2400); }
+    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.' }[a] || (Game.mood !== Game.moodOf(a - 1) && { dusk: 'The sun is back.', storm: 'Ash storm. Strong wind, short sight: look for their eyes.', night: 'Night. Look for their eyes.' }[Game.mood]); this.say('Wave ' + a, fresh || `${m.husk + m.runner + m.spitter + m.brute} mutants in the city`, fresh ? 4200 : 2400); }
     if (name === 'clear') this.say('Clear', '+20 health');
     if (name === 'hit') this.marker = a.zone === 'plate' ? -1 : 1;
     if (name === 'kill') { const z = { head: 'Head shot', sac: 'Sac burst', body: 'Kill', limb: 'Kill' }[b.zone] || 'Kill'; this.marker = 2; this.note(`${z}  ${Math.round(b.R)} m  +${fmt(b.pts)}`, b.zone === 'head' || b.zone === 'sac' ? 'hot' : ''); }
@@ -89,7 +89,7 @@ const Hud = {
     this.climbers(c, X, Y);
   },
   reticle(c, X, Y) {
-    const G = Game, R = 0.47 * Math.min(innerWidth, innerHeight), pp = 1 / View.perPixel(), [, pitch] = G.aim(), ink = 'rgba(12,8,6,.88)';
+    const G = Game, R = 0.47 * Math.min(innerWidth, innerHeight), pp = 1 / View.perPixel(), [, pitch] = G.aim(), ink = View.air && View.air.uShade < 0.5 ? 'rgba(255,128,70,.85)' : 'rgba(12,8,6,.88)';   // lit at night
     c.save(); c.beginPath(); c.arc(X, Y, R * 0.985 * (View.iris || 0), 0, TAU); c.clip(); c.strokeStyle = ink; c.fillStyle = ink; const line = (a, b, d, e, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
     line(X - R, Y, X - R * 0.45, Y, 3.4); line(X + R * 0.45, Y, X + R, Y, 3.4); line(X, Y + R * 0.72, X, Y + R, 3.4); line(X - R * 0.45, Y, X - 5, Y, 1.1); line(X + 5, Y, X + R * 0.45, Y, 1.1); line(X, Y - R, X, Y - 5, 1.1); line(X, Y + 5, X, Y + R * 0.72, 1.1);
     // sideways: one tick per mil (1 m at 1000 m), every fifth longer

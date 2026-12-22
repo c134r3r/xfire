@@ -94,10 +94,10 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 8. Tageszeiten
 
-- [ ] Alle vier Wellen wechselt die Stimmung: Abendrot (heute), Aschesturm (Sicht auf 400 m,
+- [x] Alle vier Wellen wechselt die Stimmung: Abendrot (heute), Aschesturm (Sicht auf 400 m,
   stärkerer Wind), Nacht (Augen und Feuer leuchten, Mündungsblitz erhellt den Hügel). Farben aus
   `GLSL` in Uniforms ziehen, zwischen den Wellen 3 s überblenden.
-- [ ] Im Aschesturm und nachts müssen alle Ziele durch Augen oder Bewegung zu finden sein: Bilder prüfen.
+- [x] Im Aschesturm und nachts müssen alle Ziele durch Augen oder Bewegung zu finden sein: Bilder prüfen.
 
 ## 9. Musik und Ton
 

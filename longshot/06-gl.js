@@ -8,18 +8,31 @@
 // ============================================================
 const SUN = norm([-0.80, -0.26, 0.47]);
 const GLSL = `
-uniform vec3 uEye,uSun; uniform float uFogK,uT; uniform sampler2D uN; uniform highp sampler2DShadow uS; uniform mat4 uSM; uniform vec4 uFire[8];
-const vec3 SUNC=vec3(3.0,1.52,.72), FOGC=vec3(.275,.135,.088);
-vec3 haze(vec3 v){ float s=max(dot(v,uSun),0.); return FOGC*(1.-.38*clamp(v.x*.8+.2,0.,1.))+vec3(.8,.34,.13)*pow(s,5.)*.6; }
-vec3 fogged(vec3 c, vec3 P){ vec3 d=P-uEye; float l=length(d); vec3 v=d/l; float k=1.-exp(-l*uFogK*.00135*exp(-max(P.z,0.)*.011)); return mix(c,haze(v),k); }
+uniform vec3 uEye,uSun,uSunC,uFogC,uGlowC,uAmbLo,uAmbHi; uniform float uFogK,uFogD,uShade,uFireK,uMuzK,uT; uniform vec3 uMuz; uniform sampler2D uN; uniform highp sampler2DShadow uS; uniform mat4 uSM; uniform vec4 uFire[8];
+vec3 haze(vec3 v){ float s=max(dot(v,uSun),0.); return uFogC*(1.-.38*clamp(v.x*.8+.2,0.,1.))+uGlowC*pow(s,5.)*.6; }
+vec3 fogged(vec3 c, vec3 P){ vec3 d=P-uEye; float l=length(d); vec3 v=d/l; float k=1.-exp(-l*uFogK*uFogD*exp(-max(P.z,0.)*.011)); return mix(c,haze(v),k); }
 float sunlit(vec3 P, vec3 N){ vec4 q=uSM*vec4(P+N*.22,1.); vec3 s=q.xyz*.5+.5; if(any(lessThan(s,vec3(.002)))||any(greaterThan(s,vec3(.998)))) return 1.; float a=0.; float e=1./float(textureSize(uS,0).x);
   for(int i=0;i<5;i++){ vec2 o=i==0?vec2(0.):vec2(i<3?-1.:1.,i%2==0?-1.:1.)*.8; a+=texture(uS,vec3(s.xy+o*e,s.z-.0007)); } return a/5.; }
 vec3 lit(vec3 alb, vec3 N, vec3 P, float ao, float sh){
-  vec3 amb=mix(vec3(.13,.08,.062),vec3(.25,.21,.235),N.z*.5+.5)*ao; vec3 c=alb*(amb+SUNC*max(dot(N,uSun),0.)*sh);
-  for(int i=0;i<8;i++){ vec3 d=uFire[i].xyz-P; float r=uFire[i].w, l2=dot(d,d); if(l2>r*r) continue; float f=1.-sqrt(l2)/r; c+=alb*vec3(3.2,1.15,.28)*f*f*(max(dot(N,normalize(d)),0.)+.2)*(.8+.3*sin(uT*9.+float(i)*4.)*sin(uT*5.3+float(i))); }
+  vec3 amb=mix(uAmbLo,uAmbHi,N.z*.5+.5)*ao; vec3 c=alb*(amb+uSunC*max(dot(N,uSun),0.)*sh);
+  for(int i=0;i<8;i++){ vec3 d=uFire[i].xyz-P; float r=uFire[i].w, l2=dot(d,d); if(l2>r*r) continue; float f=1.-sqrt(l2)/r; c+=alb*vec3(3.2,1.15,.28)*uFireK*f*f*(max(dot(N,normalize(d)),0.)+.2)*(.8+.3*sin(uT*9.+float(i)*4.)*sin(uT*5.3+float(i))); }
+  if(uMuzK>0.){ vec3 d=uMuz-P; float l=length(d), f=max(0.,1.-l/45.); c+=alb*vec3(3.,1.9,.9)*uMuzK*f*f*(max(dot(N,d/max(l,.01)),0.)+.25); }
   return c; }
 `;
 const VSB = `uniform mat4 uVP;`;
+
+// the light of each mood. View blends from one to the next
+const AIR = {
+  dusk:  { uSunC: [3.0, 1.52, 0.72], uFogC: [0.275, 0.135, 0.088], uGlowC: [0.8, 0.34, 0.13], uAmbLo: [0.13, 0.08, 0.062], uAmbHi: [0.25, 0.21, 0.235],
+    uSkyHi: [0.075, 0.058, 0.07], uCloudA: [0.42, 0.175, 0.09], uCloudB: [0.05, 0.038, 0.043], uGlare: [1.4, 0.62, 0.2], uDisc: [9, 4.6, 2],
+    uFogD: 0.00135, scopeK: 0.62, uShade: 1, uFireK: 1, muz: 0, eyeS: 1, eyeA: 1, eyeK: 0, eyeMin: 0, ash: 0 },
+  storm: { uSunC: [1.25, 0.9, 0.66], uFogC: [0.2, 0.145, 0.11], uGlowC: [0.2, 0.12, 0.06], uAmbLo: [0.12, 0.095, 0.08], uAmbHi: [0.27, 0.23, 0.2],
+    uSkyHi: [0.085, 0.065, 0.055], uCloudA: [0.23, 0.165, 0.12], uCloudB: [0.07, 0.055, 0.05], uGlare: [0.15, 0.09, 0.05], uDisc: [0, 0, 0],
+    uFogD: 0.0046, scopeK: 1, uShade: 0.75, uFireK: 1.1, muz: 0.1, eyeS: 1.3, eyeA: 1.5, eyeK: 0.8, eyeMin: 4.5, ash: 1 },
+  night: { uSunC: [0.2, 0.3, 0.56], uFogC: [0.01, 0.015, 0.03], uGlowC: [0.025, 0.04, 0.08], uAmbLo: [0.022, 0.028, 0.048], uAmbHi: [0.06, 0.082, 0.145],
+    uSkyHi: [0.003, 0.005, 0.013], uCloudA: [0.018, 0.027, 0.05], uCloudB: [0.003, 0.004, 0.01], uGlare: [0.02, 0.035, 0.07], uDisc: [2.2, 2.7, 3.6],
+    uFogD: 0.0017, scopeK: 0.62, uShade: 0.18, uFireK: 1.7, muz: 1, eyeS: 1.35, eyeA: 1.7, eyeK: 0.8, eyeMin: 4.5, ash: 0 }
+};
 
 const View = {
   on: false, why: '', level: 0, bursts: 0, flash: 0, lens: [0, 0], shake: 0,
@@ -80,18 +93,18 @@ void main(){ vec3 N=normalize(Nn), w=abs(normalize(L)); vec2 u=(w.x>w.y?L.yz:L.x
   vec2 b=vec2(texture(uN,u+vec2(e,0.)).g-f.g,texture(uN,u+vec2(0.,e)).g-f.g); N=normalize(N+vec3(b.x,b.x*.5,b.y)*1.6);
   vec3 c=col.rgb*(.55+.8*f.g); c=mix(c,vec3(.16,.03,.018),smoothstep(.56,.74,texture(uN,u*.6+.4).g)*.75*step(-.01,col.a)*step(col.a,.01));
   vec3 v=normalize(uEye-P); float rim=pow(1.-max(dot(N,v),0.),3.);
-  c=lit(c,N,P,.9,sunlit(P,N))+c*rim*vec3(1.5,.9,.55)*step(-.01,col.a); c=mix(c,col.rgb*(3.+2.*col.a),clamp(col.a,0.,1.)); o=vec4(fogged(c,P),1.); }`],
+  c=lit(c,N,P,.9,sunlit(P,N))+c*rim*uSunC*vec3(.5,.59,.76)*step(-.01,col.a); c=mix(c,col.rgb*(3.+2.*col.a),clamp(col.a,0.,1.)); o=vec4(fogged(c,P),1.); }`],
       cast: [H + VSB + `uniform vec3 uSun; layout(location=0) in vec3 p; layout(location=1) in vec3 ax; layout(location=2) in vec3 ay; layout(location=3) in vec3 az; layout(location=4) in vec3 c; layout(location=6) in vec4 g; out vec3 P;
 void main(){ P=c+ax*p.x+ay*p.y+az*p.z; vec3 n=vec3(-g.y,-g.z,1.); float t=dot(P-vec3(0.,0.,g.x),n)/dot(uSun,n); P-=uSun*t; P.z+=.05; gl_Position=uVP*vec4(P,1.); }`,
-        H + G + `in vec3 P; out vec4 o; void main(){ float s=sunlit(P,vec3(0.,0.,1.)); o=vec4(fogged(vec3(.035,.024,.02),P)*.78*s,.78*s); }`],
+        H + G + `in vec3 P; out vec4 o; void main(){ float s=sunlit(P,vec3(0.,0.,1.)); o=vec4(fogged(vec3(.035,.024,.02)*uShade,P)*.78*s,.78*s); }`],
       depthB: [H + VSB + `layout(location=0) in vec3 p; layout(location=2) in vec4 c; layout(location=3) in vec4 h; layout(location=4) in vec4 q; void main(){ vec3 v=p*h.xyz; gl_Position=uVP*vec4(c.xyz+v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v),1.); }`, H + `out vec4 o; void main(){ o=vec4(1.); }`],
       depthG: [H + VSB + `layout(location=0) in vec3 p; void main(){ gl_Position=uVP*vec4(p,1.); }`, H + `out vec4 o; void main(){ o=vec4(1.); }`],
       sky: [H + `out vec2 v; void main(){ v=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.; gl_Position=vec4(v,1.,1.); }`,
-        H + G + `in vec2 v; out vec4 o; uniform vec3 uF,uR,uU; void main(){ vec3 d=normalize(uF+uR*v.x+uU*v.y); vec3 c=haze(d); float z=max(d.z,0.);
-  c=mix(c,vec3(.075,.058,.070),smoothstep(0.,.36,z)); vec2 q=d.xy/(z+.09); float n=texture(uN,q*.05+uT*.0006).g*.6+texture(uN,q*.13-uT*.0011).g*.4;
-  c=mix(c,mix(vec3(.42,.175,.09),vec3(.050,.038,.043),smoothstep(.38,.62,n)),smoothstep(.02,.16,z)*.72);
-  float m=texture(uN,vec2(atan(d.x,d.y)*.42+.2,.31)).g*.085-.012; c=mix(c,FOGC*.74,smoothstep(m+.004,m-.004,d.z)*.55);
-  float s=max(dot(d,uSun),0.); c+=vec3(1.4,.62,.2)*pow(s,24.)*.6+vec3(9.,4.6,2.)*smoothstep(.9991,.9995,s); o=vec4(c,1.); }`],
+        H + G + `in vec2 v; out vec4 o; uniform vec3 uF,uR,uU,uSkyHi,uCloudA,uCloudB,uGlare,uDisc; void main(){ vec3 d=normalize(uF+uR*v.x+uU*v.y); vec3 c=haze(d); float z=max(d.z,0.);
+  c=mix(c,uSkyHi,smoothstep(0.,.36,z)); vec2 q=d.xy/(z+.09); float n=texture(uN,q*.05+uT*.0006).g*.6+texture(uN,q*.13-uT*.0011).g*.4;
+  c=mix(c,mix(uCloudA,uCloudB,smoothstep(.38,.62,n)),smoothstep(.02,.16,z)*.72);
+  float m=texture(uN,vec2(atan(d.x,d.y)*.42+.2,.31)).g*.085-.012; c=mix(c,uFogC*.74,smoothstep(m+.004,m-.004,d.z)*.55);
+  float s=max(dot(d,uSun),0.); c+=uGlare*pow(s,24.)*.6+uDisc*smoothstep(.9991,.9995,s); o=vec4(c,1.); }`],
       // kinds: 0 smoke, 1 flame, 2 spark, 3 dust, 4 drops, 5 glowing smoke
       part: [H + VSB + `uniform vec3 uR,uU,uEye; uniform float uT,uWind; layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d; out vec2 v; out vec3 P; out vec4 col; flat out float kind; out float age; flat out float sd;
 void main(){ float lf=abs(b.w), t=uT-a.w; if(b.w<0.) t=mod(t,lf); age=t/lf; kind=c.z; sd=c.w; col=d; v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
@@ -107,7 +120,7 @@ void main(){ int k=int(kind); float r=length(v); if(r>1.) discard; vec2 u=v*.21+
   if(k==2){ o=vec4(col.rgb*4.*(1.-r)*(1.-age),0.); return; }
   if(k==4){ float f=smoothstep(1.,.6,r+texture(uN,u).g*.5-.2)*(1.-age*age)*col.a; o=vec4(fogged(col.rgb,P)*f,f); return; }
   float n=texture(uN,u+uT*.003).g*.65+texture(uN,u*2.3-uT*.006).g*.35, f=smoothstep(.15,.75,(1.-r)*1.25+(n-.5)*1.5)*col.a; f*=k==0?smoothstep(0.,.08,age)*pow(1.-age,.8):(1.-age)*(1.-age*.4);
-  vec3 N=normalize(vec3(v.x,-.4,v.y)); vec3 c=col.rgb*(vec3(.32,.26,.26)+SUNC*.34*clamp(-v.x*.6+v.y*.35+(n-.4)*1.2,0.,1.)); if(k==0) c+=vec3(1.5,.4,.08)*exp(-age*22.); if(k==5) c=col.rgb*1.7;
+  vec3 N=normalize(vec3(v.x,-.4,v.y)); vec3 c=col.rgb*(uAmbHi*vec3(1.28,1.24,1.1)+uSunC*.34*clamp(-v.x*.6+v.y*.35+(n-.4)*1.2,0.,1.)); if(k==0) c+=vec3(1.5,.4,.08)*exp(-age*22.); if(k==5) c=col.rgb*1.7;
   o=vec4(fogged(c,P)*f,f); }`],
       // flat on the surface: kind 0 a bullet hole with its chipped rim, 1 blood, 2 what a spitter leaves, 3 a scuff in the earth
       decal: [H + VSB + `layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec2 v; out vec3 P; flat out float kind, sd;
@@ -117,7 +130,7 @@ void main(){ float r=length(v), n=texture(uN,v*.23+sd*vec2(5.1,8.7)).g; vec3 c; 
   if(kind>2.5){ float q=r+(n-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
   else if(kind<.5){ float q=r+(n-.5)*.7; f=smoothstep(1.,.75,q); c=mix(vec3(.012,.009,.008),vec3(.36,.29,.23),smoothstep(.34,.55,q)); f*=mix(1.,.75,smoothstep(.34,.55,q)); }
   else { float q=r+(n-.5)*1.7; f=smoothstep(.85,.6,q)*.92; c=kind<1.5?vec3(.085,.004,.002):vec3(.09,.15,.012); }
-  if(f<.01) discard; o=vec4(fogged(c,P)*f,f); }`],
+  if(f<.01) discard; o=vec4(fogged(c*uShade,P)*f,f); }`],
       glint: [H + VSB + `uniform float uPx,uMin; layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec4 c; void main(){ gl_Position=uVP*vec4(a.xyz,1.); float s=a.w*uPx/gl_Position.w; gl_PointSize=max(s,uMin); c=vec4(b.rgb,b.a); }`,
         H + `in vec4 c; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float f=max(0.,1.-r); o=vec4(c.rgb*(f*f*c.a*3.+smoothstep(.55,.2,r)*c.a),0.); }`],
       down: [this.K.QUAD_VS, H + `in vec2 v; out vec4 o; uniform sampler2D uA; uniform float uCut; void main(){ vec2 e=.5/vec2(textureSize(uA,0)); vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 q=vec2(i&1,i>>1)*2.-1.; c+=min(texture(uA,v+q*e*1.6).rgb,vec3(24.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); c*=uCut>0.?smoothstep(uCut,uCut*2.2,l):1.; o=vec4(c,1.); }`],
@@ -342,8 +355,16 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   },
   // radians per pixel of the window at the centre of the picture
   perPixel() { const c = this.camera(); return 2 * Math.tan(c.fov / 2) / innerHeight; },
+  // towards the mood of the rules, over three seconds
+  light(dt) {
+    const want = Game.state === 'menu' ? 'dusk' : Game.mood;
+    if (want !== this.mood) { this.from = this.air || AIR[want]; this.mood = want; this.blend = 0; }
+    if (this.blend >= 1) return; this.blend = Math.min(1, this.blend + dt / 3); const a = AIR[want], o = this.from, t = smooth(0, 1, this.blend), air = {};
+    for (const k in a) air[k] = a[k].length ? a[k].map((v, i) => lerp(o[k][i], v, t)) : lerp(o[k], a[k], t);
+    this.air = air;
+  },
   draw(dt) {
-    if (!this.on) return; if (this.stale) this.barrels(); const gl = this.gl, K = this.K, G = Game; this.time = (this.time || 0) + dt;
+    if (!this.on) return; if (this.stale) this.barrels(); const gl = this.gl, K = this.K, G = Game; this.time = (this.time || 0) + dt; this.light(dt); const air = this.air;
     const cam = this.camera(), inside = G.scope >= 1; this.flash = Math.max(0, this.flash - dt * 9); this.shake = Math.max(0, this.shake - dt * 2.2); const kl = Math.exp(-dt * 8); this.lens[0] *= kl; this.lens[1] *= kl;
     let f = cam.f; if (this.shake > 0) { const a = this.shake * this.shake * 0.018; f = norm(add(f, [rand(-a, a), 0, rand(-a, a)])); }
     const eye = cam.eye, asp = this.W / this.H, VP = mul4(perspMat(cam.fov, asp, inside ? 1.5 : 0.25, 2400), viewMat(eye, f)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), th = Math.tan(cam.fov / 2);
@@ -352,18 +373,21 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const extra = [], tr = (a, b, rad, col, gl_) => { const o = new Float32Array(LF); putLump(o, 0, a, b, rad, rad, rad, [1, 0, 0], col, gl_, [-1e3, 0, 0], 0); extra.push(o); };
     for (const b of G.bullets) { const d = len(sub(b.p, eye)); tr(add(b.p, sub(b.q, b.p), 1.3), b.p, 0.012 + d * 0.00022, [1, 0.72, 0.4], 0.75); }
     for (const l of Horde.spits) { tr(l.p, add(l.p, [0, 0, 0.1]), 0.42, KINDS.spitter.glow, 1); if (Math.random() < 0.7) this.spawn(l.p, [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4)], 1.1, 0.3, 0.9, 5, [0.35, 0.55, 0.1], 0.4); }
+    // ash driving past on the wind
+    if (air.ash > 0.3 && G.state === 'play') for (let i = 0; i < 3; i++) if (Math.random() < air.ash * dt * 45) { const d = inside ? rand(60, 250) : rand(5, 70), side = rand(-0.5, 0.5) * d * (inside ? 0.25 : 1.6); this.spawn([eye[0] + f[0] * d + r[0] * side - G.wind * 0.6, eye[1] + f[1] * d + r[1] * side, eye[2] + f[2] * d + rand(-0.2, 0.3) * d * (inside ? 0.4 : 1)], [G.wind * 1.2 + 2, rand(-0.6, 0.6), rand(-0.9, 0.3)], 1.6, d * 0.0022, d * 0.0022, 3, [0.3, 0.25, 0.22], 0.55); }
     this.flush();
     const n = Math.min(Horde.n, this.horde.cap - extra.length); gl.bindBuffer(gl.ARRAY_BUFFER, this.horde.b); if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, Horde.lumps, 0, n * LF); extra.forEach((e, i) => gl.bufferSubData(gl.ARRAY_BUFFER, (n + i) * LF * 4, e));
     const [ay, ap] = G.state === 'menu' ? [Math.sin(this.time * 0.05) * 0.25, -0.1] : G.aim(), self = G.scope < 0.75; if (self) { this.figure(ay, ap, smooth(0, 0.7, G.scope)); gl.bindBuffer(gl.ARRAY_BUFFER, this.self.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.selfD, 0, this.self.n * LF); gl.bindBuffer(gl.ARRAY_BUFFER, this.gun.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gun.d); }
 
     K.bind(this.rt.f, this.W, this.H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.clearStencil(0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-    const use = (k) => { K.use(this.P(k)); const c = K.cur; if (c.uVP) gl.uniformMatrix4fv(c.uVP, false, VP); if (c.uSM) gl.uniformMatrix4fv(c.uSM, false, this.sm.m); if (c.uFire) gl.uniform4fv(c.uFire, this.fires); K.f3('uEye', eye); K.f3('uSun', SUN); K.f1('uFogK', inside ? 0.62 : 1); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.tex(1, 'uS', this.sm.t); K.f3('uR', r); K.f3('uU', u); };
+    const sky = () => { const c = K.cur; for (const k in air) if (k[0] === 'u') { if (air[k].length) K.f3(k, air[k]); else K.f1(k, air[k]); } K.f3('uMuz', this.muzzle || [0, 0, 0]); K.f1('uMuzK', this.flash * air.muz); };
+    const use = (k) => { K.use(this.P(k)); sky(); const c = K.cur; if (c.uVP) gl.uniformMatrix4fv(c.uVP, false, VP); if (c.uSM) gl.uniformMatrix4fv(c.uSM, false, this.sm.m); if (c.uFire) gl.uniform4fv(c.uFire, this.fires); K.f3('uEye', eye); K.f3('uSun', SUN); K.f1('uFogK', inside ? air.scopeK : 1); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.tex(1, 'uS', this.sm.t); K.f3('uR', r); K.f3('uU', u); };
     const lumps = (o, c) => { gl.bindVertexArray(o.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.ballN, c); };
     gl.enable(gl.CULL_FACE);
     use('box'); gl.bindVertexArray(this.city.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.city.n); if (self) { gl.bindVertexArray(this.gun.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.gun.n); }
     use('ground'); gl.bindVertexArray(this.ground.v); gl.drawElements(gl.TRIANGLES, this.ground.n, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     use('lump'); if (n + extra.length) lumps(this.horde, n + extra.length); if (self) lumps(this.self, this.self.n);
-    K.use(this.P('sky')); K.f3('uSun', SUN); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.f3('uF', f); K.f3('uR', [r[0] * th * asp, r[1] * th * asp, r[2] * th * asp]); K.f3('uU', [u[0] * th, u[1] * th, u[2] * th]); K.tri();
+    K.use(this.P('sky')); sky(); K.f3('uSun', SUN); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.f3('uF', f); K.f3('uR', [r[0] * th * asp, r[1] * th * asp, r[2] * th * asp]); K.f3('uU', [u[0] * th, u[1] * th, u[2] * th]); K.tri();
     // shadows of the living and the dead: each spot is darkened once
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (n) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); use('cast'); lumps(this.horde, n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.STENCIL_TEST); }
@@ -371,9 +395,9 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     use('part'); K.f1('uWind', 1.6 + G.wind); gl.bindVertexArray(this.pv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.MAXP);
     // eyes: the dots by which you find them from the ridge
     let g = 0; const px = this.H / 2 / th;
-    for (const m of Horde.list) { if (m.dead || g > 190) continue; const h = m.J[HEAD], look = Math.cos(m.yaw - Math.atan2(eye[0] - h[0], eye[1] - h[1])), k = 0.4 + 0.6 * smooth(-0.1, 0.7, look) + m.charge * 1.5; if (k > 0) this.gd.set([h[0], h[1] - 0.2, h[2] + 0.05, inside ? 0.34 : 0.9 + m.charge, ...m.K.glow, (inside ? 0.3 : 0.55) * k], g++ * 8); }
+    for (const m of Horde.list) { if (m.dead || g > 190) continue; const h = m.J[HEAD], look = Math.cos(m.yaw - Math.atan2(eye[0] - h[0], eye[1] - h[1])), k = Math.max(air.eyeK, 0.4 + 0.6 * smooth(-0.1, 0.7, look)) + m.charge * 1.5; if (k > 0) this.gd.set([h[0], h[1] - 0.2, h[2] + 0.05, (inside ? 0.34 : 0.9 + m.charge) * air.eyeS, ...m.K.glow, (inside ? 0.3 : 0.55) * k * air.eyeA], g++ * 8); }
     if (this.flash > 0 && self) this.gd.set([...this.muzzle, 1.3, 1, 0.6, 0.25, this.flash * 5], g++ * 8);
-    if (g) { gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gd, 0, g * 8); use('glint'); K.f1('uPx', px); K.f1('uMin', inside ? 0 : 8.5 * this.H / 1000); gl.bindVertexArray(this.gv); gl.drawArrays(gl.POINTS, 0, g); }
+    if (g) { gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gd, 0, g * 8); use('glint'); K.f1('uPx', px); K.f1('uMin', (inside ? air.eyeMin : 8.5) * this.H / 1000); gl.bindVertexArray(this.gv); gl.drawArrays(gl.POINTS, 0, g); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.rt.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hf); gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
