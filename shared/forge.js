@@ -465,12 +465,14 @@ Forge.kit = function (gl) {
     return (progs[key] = { p, u });
   }
   // Hand a program to the driver without waiting for it. prog() picks it up later;
-  // most drivers compile on another thread, so nothing stalls.
-  const early = {};
+  // most drivers compile on another thread, so nothing stalls. The flush matters: a canvas
+  // that is not drawing yet keeps its commands to itself, and all of it would land in the first frame.
+  const early = {}; let pushing = false;
+  const push = () => { if (pushing) return; pushing = true; queueMicrotask(() => { pushing = false; gl.flush(); }); };
   const prewarm = function (key, vs, fs) {
     if (progs[key] || early[key]) return;
     const p = gl.createProgram(), mk = (t, src) => { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(p, h); return h; };
-    early[key] = { p, a: mk(gl.VERTEX_SHADER, vs), b: mk(gl.FRAGMENT_SHADER, fs) }; gl.linkProgram(p);
+    early[key] = { p, a: mk(gl.VERTEX_SHADER, vs), b: mk(gl.FRAGMENT_SHADER, fs) }; gl.linkProgram(p); push();
   };
   let cur = null;
   const use = (q) => { cur = q.u; gl.useProgram(q.p); };
@@ -796,7 +798,7 @@ Forge.create = function (opts) {
     prewarm('blur', QUAD_VS, FS.blur); prewarm('part', PART_VS, FS.part); prewarm('down', QUAD_VS, FS.down); prewarm('up', QUAD_VS, FS.up); prewarm('final', QUAD_VS, FS.final);
     for (const lite of [false, true]) prewarm(sceneKey(ground, lite), QUAD_VS, sceneSrc(ground, lite));
     if (ground) { prewarm('detail', QUAD_VS, FS.detail); prewarm('height', QUAD_VS, FS.height); prewarm('surface', QUAD_VS, FS.surface); prewarm('decal', DECAL_VS, FS.decal); prewarm('copy', QUAD_VS, FS.copy);
-      setTimeout(() => { if (!F.dead) detailTex(); }, 900); }   // the close-up sand, rock and gravel, once their shader stands
+      setTimeout(() => { if (!F.dead) { detailTex(); gl.flush(); } }, 900); }   // the close-up sand, rock and gravel, once their shader stands
   };
 
   // Pick the quality level before play starts: time a crowded frame per level and
