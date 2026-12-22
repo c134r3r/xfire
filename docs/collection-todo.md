@@ -63,13 +63,13 @@ Startwege in die Spiele stehen in `tools/collection-tests/frame-cost.js` (`PLAY`
 
 ## 4. XFIRE: kleine Fehler in der Oberfläche
 
-- [ ] Kopfzeile: "Survivors Vs Evolved" → "Survivors vs Evolved" (`.hud-faction` in `styles.css`
+- [x] Kopfzeile: "Survivors Vs Evolved" → "Survivors vs Evolved" (`.hud-faction` in `styles.css`
   schreibt per `text-transform` groß).
-- [ ] Baukarten in der Seitenleiste: Name liegt über dem Bild. Bild und Name trennen, auch bei
+- [x] Baukarten in der Seitenleiste: Name liegt über dem Bild. Bild und Name trennen, auch bei
   zweizeiligen Namen und bei 214 px Leistenbreite.
-- [ ] Reiter "Base, Infantry, Vehicles, Research" berühren sich bei schmalen Fenstern
+- [x] Reiter "Base, Infantry, Vehicles, Research" berühren sich bei schmalen Fenstern
   (unter 1200 px). Lesbar halten, nichts abschneiden.
-- [ ] Texte der Klassen `.hud-chip`, `.panel-selection` und Hinweise unter 12 px anheben.
+- [x] Texte der Klassen `.hud-chip`, `.panel-selection` und Hinweise unter 12 px anheben.
 - Fertig, wenn 1024 x 640, 1280 x 720 und 1920 x 1080 sauber aussehen.
 
 ## 5. Schalter für die GPU-Grafik
