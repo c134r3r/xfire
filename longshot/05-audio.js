@@ -41,17 +41,29 @@ const Snd = {
     if (!this.ac) return;
     const late = (p) => len(sub(p, City.eye)) / 343 * ECHO, vol = (p) => clamp(1.25 - len(sub(p, City.eye)) / 750, 0.25, 1);
     switch (name) {
-      case 'shot': this.hiss(7000, 300, 0.24, 1.1); this.hiss(1300, 90, 0.5, 0.9); this.tone(150, 34, 0.32, 1); for (const [w, v, p] of [[0.36, 0.2, -0.6], [0.72, 0.13, 0.7], [1.2, 0.08, -0.2], [1.8, 0.045, 0.4]]) this.hiss(700, 110, 0.9, v, { when: w, pan: p, attack: 0.07 }); this.click(1800, 0.42); this.click(1250, 0.62); this.click(2100, 0.95, 0.16); break;
+      case 'shot': if (a === MACHINE) { this.hiss(5200, 500, 0.09, 0.62); this.tone(170, 60, 0.1, 0.6); if (Game.ammo % 4 === 0) this.hiss(800, 140, 0.5, 0.12, { when: 0.3, pan: rand(-0.6, 0.6), attack: 0.05 }); break; }
+        if (a === ROCKET) { this.hiss(3000, 160, 0.5, 1); this.tone(120, 30, 0.4, 0.9); this.hiss(900, 350, 1.8, 0.35, { type: 'bandpass', when: 0.08, attack: 0.05 }); break; }
+        this.hiss(7000, 300, 0.24, 1.1); this.hiss(1300, 90, 0.5, 0.9); this.tone(150, 34, 0.32, 1); for (const [w, v, p] of [[0.36, 0.2, -0.6], [0.72, 0.13, 0.7], [1.2, 0.08, -0.2], [1.8, 0.045, 0.4]]) this.hiss(700, 110, 0.9, v, { when: w, pan: p, attack: 0.07 }); if (Gear.semi <= 0) { this.click(1800, 0.42); this.click(1250, 0.62); this.click(2100, 0.95, 0.16); } break;
       case 'empty': this.click(2400, 0); break;
-      case 'reload': this.click(1100, 0.15); this.click(800, 0.55, 0.16); this.click(1000, 1.5, 0.2); this.click(1900, 2.15, 0.16); this.click(1500, 2.4, 0.16); break;
+      case 'swap': this.click(900, 0.02); this.hiss(700, 1500, 0.22, 0.09, { type: 'bandpass', when: 0.1 }); this.click(1600, 0.42); break;
+      case 'hot': this.hiss(6000, 3000, 1.6, 0.16, { type: 'highpass', attack: 0.05 }); break;
+      case 'boom': { const v = clamp(1.4 - len(sub(a, City.eye)) / 700, 0.35, 1.2), w = late(a), p = this.pan(a); this.hiss(2600, 60, 1.1, v, { when: w, pan: p }); this.tone(82, 22, 0.9, v, { when: w, pan: p }); this.hiss(420, 60, 2.2, 0.35 * v, { when: w + 0.15, pan: p, attack: 0.1 }); break; }
+      case 'cannon': { const w = late(a.p); this.hiss(1800, 70, 0.7, 0.8, { when: w, pan: this.pan(a.p) }); this.tone(95, 28, 0.6, 0.8, { when: w, pan: this.pan(a.p) }); this.tone(1500, 420, SPIT_T, 0.09, { attack: 1.6, pan: this.pan(a.p) }); break; }
+      case 'shell': this.hiss(3000, 70, 1, 1.1); this.tone(90, 24, 0.7, 1); break;
+      case 'drop': this.tone(392, 392, 0.3, 0.08, { type: 'triangle' }); this.tone(523, 523, 0.3, 0.08, { type: 'triangle', when: 0.16 }); this.tone(659, 659, 0.7, 0.08, { type: 'triangle', when: 0.32 }); break;
+      case 'crate': this.hiss(1500, 300, 0.25, 0.35); this.tone(523, 523, 0.25, 0.1, { type: 'triangle', when: 0.1 }); this.tone(784, 784, 0.6, 0.1, { type: 'triangle', when: 0.24 }); break;
+      case 'roll': this.hiss(500, 160, 2.2, 0.3, { type: 'bandpass', q: 2 }); for (let i = 0; i < 6; i++) this.tone(180, 90, 0.12, 0.2, { type: 'triangle', when: 0.12 + i * 0.27 + rand(0, 0.08) }); break;
+      case 'reload': if (a === ROCKET) { this.click(700, 0.3, 0.16); this.hiss(500, 900, 0.5, 0.1, { type: 'bandpass', when: 2.4 }); this.click(600, 4.3, 0.24); this.click(1500, 4.9, 0.18); break; }
+        if (a === MACHINE) { this.click(800, 0.3, 0.2); this.click(1200, 1.3, 0.14); for (let i = 0; i < 5; i++) this.click(2600, 2.2 + i * 0.09, 0.07); this.click(700, 3.3, 0.22); this.click(1300, 3.9, 0.22); break; }
+        this.click(1100, 0.15); this.click(800, 0.55, 0.16); this.click(1000, 1.5, 0.2); this.click(1900, 2.15, 0.16); this.click(1500, 2.4, 0.16); break;
       case 'raise': this.hiss(900, 2200, 0.13, 0.07, { type: 'bandpass' }); break;
       case 'lower': this.hiss(1800, 700, 0.13, 0.06, { type: 'bandpass' }); break;
       case 'zoom': this.click(3000, 0, 0.05); break;
       case 'duck': this.hiss(500, 220, 0.2, 0.14); break;
       case 'winded': this.hiss(700, 1300, 0.45, 0.16, { type: 'bandpass', attack: 0.15 }); this.hiss(1100, 500, 0.5, 0.13, { type: 'bandpass', when: 0.55, attack: 0.15 }); break;
-      case 'hit': { const w = late(a.p), p = this.pan(a.p), v = vol(a.p); if (a.zone === 'plate') { this.tone(1900, 1500, 0.35, 0.18 * v, { type: 'triangle', when: w, pan: p }); this.tone(2870, 2500, 0.22, 0.1 * v, { when: w, pan: p }); } else { this.hiss(900, 140, 0.16, 0.5 * v, { when: w, pan: p }); this.tone(110, 48, 0.14, 0.45 * v, { when: w, pan: p }); } break; }
+      case 'hit': { const w = late(a.p), p = this.pan(a.p), v = vol(a.p); if (/plate|armor|metal|vent|fuel/.test(a.zone)) { this.tone(1900, 1500, 0.35, 0.18 * v, { type: 'triangle', when: w, pan: p }); this.tone(2870, 2500, 0.22, 0.1 * v, { when: w, pan: p }); } else { this.hiss(900, 140, 0.16, 0.5 * v, { when: w, pan: p }); this.tone(110, 48, 0.14, 0.45 * v, { when: w, pan: p }); } break; }
       case 'kill': if (b.zone === 'head') { this.tone(1320, 1310, 0.35, 0.09, { when: 0.05 }); this.tone(1980, 1970, 0.3, 0.05, { when: 0.05 }); } break;
-      case 'impact': this.hiss(2600, 400, 0.16, 0.2 * vol(a.p), { when: late(a.p), pan: this.pan(a.p) }); break;
+      case 'impact': if (b === MACHINE && Math.random() < 0.5) break; this.hiss(2600, 400, 0.16, 0.2 * vol(a.p), { when: late(a.p), pan: this.pan(a.p) }); break;
       case 'blast': this.hiss(1100, 60, 0.9, 0.7 * vol(a), { when: late(a), pan: this.pan(a) }); this.tone(90, 28, 0.6, 0.6 * vol(a), { when: late(a), pan: this.pan(a) }); break;
       case 'shotdown': this.hiss(1800, 200, 0.4, 0.4); break;
       case 'spit': this.tone(1150, 300, SPIT_T, 0.1, { pan: this.pan(a.p), attack: 1.4 }); this.hiss(400, 90, 0.4, 0.3, { when: 0.1, pan: this.pan(a.p) }); break;
@@ -68,8 +80,9 @@ const Snd = {
     if (this.windG) this.windG.gain.setTargetAtTime(0.035 + Math.abs(Game.wind) * 0.008, this.ac.currentTime, 0.4);
     if (Game.aimed() && Game.holding && Game.winded <= 0 && t > (this.last.heart || 0)) { this.last.heart = t + 0.95; this.tone(62, 40, 0.13, 0.4); this.tone(56, 36, 0.13, 0.28, { when: 0.2 }); }
     if (t > (this.last.growl || 0)) {
-      const c = Horde.list.filter((m) => !m.dead && m.state === 'march' && m.p[1] < 135); this.last.growl = t + rand(0.7, 1.8); if (!c.length) return;
-      const m = pick(c), f = m.kind === 'brute' ? 55 : m.kind === 'runner' ? 130 : 85, v = clamp(1.2 - m.p[1] / 135, 0.15, 1) * 0.3;
+      const c = Horde.list.filter((m) => !m.dead && m.state === 'march' && m.p[1] < (m.vehicle ? 300 : 135)); this.last.growl = t + rand(0.7, 1.8); if (!c.length) return;
+      const m = pick(c); if (m.vehicle) { const lo = m.kind === 'tank' ? 38 : 88, q = clamp(1.2 - m.p[1] / 160, 0.2, 1) * 0.3; this.tone(lo, lo * 1.15, 1.5, q, { type: 'sawtooth', pan: this.pan(m.p), attack: 0.3 }); this.hiss(lo * 6, lo * 5, 1.5, q * 0.8, { type: 'bandpass', q: 2, pan: this.pan(m.p), attack: 0.3 }); return; }
+      const f = m.kind === 'brute' ? 55 : m.kind === 'runner' ? 130 : 85, v = clamp(1.2 - m.p[1] / 135, 0.15, 1) * 0.3;
       this.tone(f * rand(0.9, 1.2), f * 0.6, rand(0.4, 0.8), v, { type: 'sawtooth', pan: this.pan(m.p), attack: 0.09 }); this.hiss(f * 7, f * 4, 0.5, v * 0.7, { type: 'bandpass', q: 3, pan: this.pan(m.p), attack: 0.1 });
     }
   }

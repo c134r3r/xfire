@@ -5,9 +5,9 @@
 const Hud = {
   $: {}, ctx: null, texts: {}, marker: 0,
   init() {
-    for (const id of ['hud', 'reticle', 'wave', 'left', 'score', 'hp', 'hpBar', 'ammo', 'ammoText', 'breath', 'breathBar', 'windBox', 'windArrow', 'wind', 'banner', 'note', 'incoming', 'incomingBar']) this.$[id] = document.getElementById(id);
+    for (const id of ['hud', 'reticle', 'wave', 'left', 'score', 'hp', 'hpBar', 'ammo', 'ammoText', 'breath', 'breathBar', 'windBox', 'windArrow', 'wind', 'banner', 'note', 'incoming', 'incomingBar', 'arms', 'gunText', 'heat', 'heatBar', 'barrels', 'barrelN', 'ups']) this.$[id] = document.getElementById(id);
     this.ctx = this.$.reticle.getContext('2d'); this.size();
-    this.$.ammo.innerHTML = '<i></i>'.repeat(RIFLE.mag);
+    this.slots = [...this.$.arms.children];
   },
   size() { const c = this.$.reticle, d = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; this.d = d; this.dirty = true; },
   set(id, v) { if (this.texts[id] === v) return; this.texts[id] = v; this.$[id].textContent = v; },
@@ -16,20 +16,32 @@ const Hud = {
   say(big, small, ms = 2400) { const b = this.$.banner; b.innerHTML = big + (small ? `<small>${small}</small>` : ''); b.classList.add('on'); clearTimeout(this.sayT); this.sayT = setTimeout(() => b.classList.remove('on'), ms); },
   note(text, cls = '') { const n = this.$.note; n.textContent = text; n.className = 'note on ' + cls; void n.offsetWidth; clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 1500); },
   handle(name, a, b) {
-    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.' }[a]; this.say('Wave ' + a, fresh || `${m.husk + m.runner + m.spitter + m.brute} mutants in the city`, fresh ? 4200 : 2400); }
+    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.', 5: 'Motorbikes. Fast, but one good hit is enough.', 7: 'A tank. Rockets, or the glowing vent at its front.' }[a]; this.say('Wave ' + a, fresh || `${Object.values(m).reduce((s, n) => s + n, 0)} mutants in the city`, fresh ? 4200 : 2400); }
     if (name === 'clear') this.say('Clear', '+20 health');
-    if (name === 'hit') this.marker = a.zone === 'plate' ? -1 : 1;
-    if (name === 'kill') { const z = { head: 'Head shot', sac: 'Sac burst', body: 'Kill', limb: 'Kill' }[b.zone] || 'Kill'; this.marker = 2; this.note(`${z}  ${Math.round(b.R)} m  +${fmt(b.pts)}`, b.zone === 'head' || b.zone === 'sac' ? 'hot' : ''); }
+    if (name === 'hit') this.marker = /plate|armor|metal/.test(a.zone) ? -1 : 1;
+    if (name === 'kill') { const z = { head: 'Head shot', sac: 'Sac burst', rocket: 'Direct hit', fuel: 'Fuel tank', vent: 'Vent hit' }[b.zone] || 'Kill'; this.marker = 2; this.note(`${z}  ${Math.round(b.R)} m  +${fmt(b.pts)}`, /head|sac|rocket|fuel|vent/.test(b.zone) ? 'hot' : ''); }
+    if (name === 'swept') { this.marker = 2; this.note(`${b.n > 1 ? b.n + ' at once' : 'Blown up'}  +${fmt(b.pts)}`, 'hot'); }
     if (name === 'shotdown') { this.marker = 2; this.note('Shot down  +300', 'hot'); }
-    if (name === 'hurt') this.note(a === 'spit' ? 'Hit by a spitter. Duck next time.' : 'One of them reached you', 'bad');
+    if (name === 'hurt') this.note(a === 'spit' ? 'Hit by a spitter. Duck next time.' : a === 'shell' ? 'Hit by a tank shell. Duck next time.' : 'One of them reached you', 'bad');
     if (name === 'dodged') this.note('Dodged');
     if (name === 'hit' && a.zone === 'plate') this.note('Armour. Aim for the head.');
+    if (name === 'hit' && a.zone === 'armor' && !Game.gunner) this.note('Armour. Use a rocket, or hit the glowing vent.');
+    if (name === 'hit' && Game.gunner && Game.t > (this.farT || 0) && len(sub(a.p, City.eye)) > MG_DAMAGE.far - 60) { this.farT = Game.t + 6; this.note('Too far for the machine gun'); }
+    if (name === 'drop') this.say('Supply crate', 'It comes down over the city. Shoot it open.', 3200);
+    if (name === 'cratelost') this.note('The crate is gone');
+    if (name === 'crate') this.say('Crate open', BONUS[b].text, 3400);
+    if (name === 'nobarrel') this.note('No barrel. Crates sometimes hold one.');
+    if (name === 'hot') this.note('Barrel too hot. Short bursts last longer.');
   },
   draw(dt) {
     const G = Game, on = G.state === 'play'; this.show('hud', on); this.marker = this.marker > 0 ? Math.max(0, this.marker - dt * 2.5) : Math.min(0, this.marker + dt * 2.5);
     if (on) {
       this.set('wave', String(Math.max(1, G.wave))); this.set('left', String(G.alive())); this.set('score', fmt(G.score)); this.set('hp', String(Math.ceil(G.hp))); this.bar('hpBar', G.hp / 100);
-      const am = G.reload > 0 ? 'Reloading' : ''; this.set('ammoText', am); if (this.texts.am !== G.ammo) { this.texts.am = G.ammo;[...this.$.ammo.children].forEach((e, i) => e.classList.toggle('on', i < G.ammo)); }
+      const am = G.reload > 0 ? 'Reloading' : Gear.semi > 0 && G.arm === RIFLE ? 'Semi-auto ' + Gear.semi : ''; this.set('ammoText', am); const mg = G.gunner, size = mg ? 0 : G.magSize(), key = mg ? -1 : size * 100 + G.ammo;
+      if (this.texts.am !== key) { this.texts.am = key; const box = this.$.ammo; if (box.children.length !== size) box.innerHTML = '<i></i>'.repeat(size); box.classList.toggle('big', G.arm === ROCKET); [...box.children].forEach((e, i) => e.classList.toggle('on', i < G.ammo)); }
+      this.show('gunText', mg); this.show('heat', mg); if (mg) { this.set('gunText', String(G.ammo)); this.bar('heatBar', G.heat); }
+      if (this.texts.arm !== G.arm) { this.texts.arm = G.arm; this.slots.forEach((e, i) => e.classList.toggle('on', ARMS[i] === G.arm)); }
+      this.show('barrels', Gear.barrels > 0); this.set('barrelN', String(Gear.barrels)); const U = Gear.up; this.set('ups', [U.mag && 'Magazine +' + U.mag, U.reload && 'Reload -' + U.reload * 12 + ' %', U.bolt && 'Bolt -' + U.bolt * 10 + ' %', U.breath && 'Breath +' + U.breath * 20 + ' %'].filter(Boolean).join('   '));
       this.show('breath', G.aimed()); if (this.texts.sc !== G.aimed()) { this.texts.sc = G.aimed(); document.body.classList.toggle('scoped', G.aimed()); } this.bar('breathBar', G.winded > 0 ? 0 : G.breath); this.show('windBox', Math.abs(G.windTo) > 0);
       if (Math.abs(G.windTo) > 0) { this.set('wind', Math.abs(G.wind).toFixed(1) + ' m/s'); const l = G.wind < 0; if (this.texts.wl !== l) { this.texts.wl = l; this.$.windArrow.style.transform = l ? 'scaleX(-1)' : ''; } }
       let t = 9; for (const s of Horde.spits) t = Math.min(t, SPIT_T - s.t); this.show('incoming', t < 9); if (t < 9) this.bar('incomingBar', t / SPIT_T);
@@ -37,11 +49,23 @@ const Hud = {
     const c = this.ctx; if (this.dirty) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.$.reticle.width, this.$.reticle.height); this.dirty = false; }
     if (!on) return; this.dirty = true; c.setTransform(this.d, 0, 0, this.d, 0, 0);
     const X = innerWidth / 2, Y = innerHeight / 2;
-    if (G.aimed()) this.reticle(c, X, Y); else if (G.scope === 0 && G.duck < 0.5) {      // the point the scope will open on
+    if (Gear.plotting) this.path(c); if (G.aimed()) this.reticle(c, X, Y); else if (G.gunner) this.irons(c, X, Y); else if (G.scope === 0 && G.duck < 0.5) {      // the point the scope will open on
       c.fillStyle = 'rgba(255,240,220,.9)'; c.beginPath(); c.arc(X, Y, 1.8, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,240,220,.5)'; c.lineWidth = 1.2; c.beginPath(); c.arc(X, Y, 13, 0, TAU); c.stroke();
     }
     this.climbers(c, X, Y);
   },
+  // behind the machine gun: four short lines that open with the heat, the sights are on the gun itself
+  irons(c, X, Y) {
+    const G = Game; if (G.mount < 1 || G.duck > 0.5) return; const w = (0.0022 + G.heat * 0.0055) * (G.scope > 0.5 ? 0.65 : 1), r = 5 + w / View.perPixel(); c.strokeStyle = G.reload > 0 ? 'rgba(255,240,220,.35)' : 'rgba(255,240,220,.9)'; c.lineWidth = 1.8; c.beginPath();
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(X + x * r, Y + y * r); c.lineTo(X + x * (r + 9), Y + y * (r + 9)); } c.stroke(); if (this.marker) this.cross(c, X, Y);
+    if (G.reload > 0) { c.strokeStyle = 'rgba(255,240,220,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, 26, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - G.reload / G.loadTime())); c.stroke(); }
+  },
+  // the way a barrel will roll, dot by dot, and where it ends
+  path(c) {
+    const P = Gear.path; if (!P) return; c.fillStyle = '#ff8a3a'; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1.5; for (let i = 1; i < P.length - 1; i++) { const q = View.project(P[i]); if (!q || q[2] < 16) continue; c.beginPath(); c.arc(q[0], q[1], clamp(120 / q[2], 1.8, 5), 0, TAU); c.stroke(); c.fill(); }
+    const e = P[P.length - 1], q = View.project(e), s = View.project(add(e, [BARREL.r, 0, 0])); if (q && s) { const r = Math.max(8, Math.hypot(s[0] - q[0], s[1] - q[1])); c.lineWidth = 2.5; c.strokeStyle = '#ff5a2a'; c.beginPath(); c.ellipse(q[0], q[1], r, r * 0.42, 0, 0, TAU); c.stroke(); }
+  },
+  cross(c, X, Y) { const k = Math.min(1, Math.abs(this.marker)), a = 9 + (1 - k) * 5, b = a + 9; c.strokeStyle = this.marker < 0 ? `rgba(190,190,190,${k})` : this.marker > 1 ? `rgba(255,70,30,${k})` : `rgba(255,245,230,${k})`; c.lineWidth = 2.4; c.beginPath(); for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { c.moveTo(X + x * a, Y + y * a); c.lineTo(X + x * b, Y + y * b); } c.stroke(); },
   reticle(c, X, Y) {
     const G = Game, R = 0.47 * Math.min(innerWidth, innerHeight), pp = 1 / View.perPixel(), [, pitch] = G.aim(), ink = 'rgba(12,8,6,.88)';
     c.save(); c.beginPath(); c.arc(X, Y, R * 0.985 * (View.iris || 0), 0, TAU); c.clip(); c.strokeStyle = ink; c.fillStyle = ink; const line = (a, b, d, e, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
@@ -50,16 +74,16 @@ const Hud = {
     for (let i = 1; i < 40; i++) { const x = Math.tan(i / 1000) * pp; if (x > R * 0.44) break; if (x * 1 < 5 * i && i % 5) continue; const h = i % 5 ? 3 : 7; line(X + x, Y - h, X + x, Y + h, 1); line(X - x, Y - h, X - x, Y + h, 1); }
     // down: the marks of the bullet's own fall. The one that fits the measured range lights up.
     const f = clamp(R / 28, 12, 17), rg = G.range; c.font = `600 ${f}px "Barlow Condensed", sans-serif`; c.textBaseline = 'middle'; let ly = -99;
-    for (const m of Bal.marks) {
-      const y = Math.tan(Bal.hold(m, pitch)) * pp, w = 26 - (m - 300) / 100 * 4, hot = rg > 0 && Math.abs(rg - m) < 50; if (y > R * 0.72) break;
+    const bal = G.arm.bal; for (const m of bal.marks) {
+      const y = Math.tan(bal.hold(m, pitch)) * pp, w = 26 - (m - 300) / 100 * 4, hot = rg > 0 && Math.abs(rg - m) < 50; if (y > R * 0.72) break;
       c.strokeStyle = c.fillStyle = hot ? '#ff4a1c' : ink; line(X - w / 2, Y + y, X + w / 2, Y + y, hot ? 2 : 1.3);
       if (y - ly > f * 0.95 || hot) { if (y - ly > f * 0.95) { c.fillText(String(m / 100), X + w / 2 + 5, Y + y + 1); ly = y; } }
     }
     c.fillStyle = '#ff3a14'; c.beginPath(); c.arc(X, Y, 1.9, 0, TAU); c.fill();
-    if (this.marker) { const k = Math.min(1, Math.abs(this.marker)), a = 9 + (1 - k) * 5, b = a + 9; c.strokeStyle = this.marker < 0 ? `rgba(190,190,190,${k})` : this.marker > 1 ? `rgba(255,70,30,${k})` : `rgba(255,245,230,${k})`; for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) line(X + sx * a, Y + sy * a, X + sx * b, Y + sy * b, 2.4); }
+    if (this.marker) this.cross(c, X, Y);
     const big = clamp(R / 15, 20, 32), tx = X + R * 0.40, ty = Y + R * 0.52; c.textAlign = 'left'; c.font = `700 ${big}px "Barlow Condensed", sans-serif`; c.lineJoin = 'round'; c.lineWidth = 4;
     const lab = (s, x, y) => { c.strokeStyle = 'rgba(10,7,5,.75)'; c.strokeText(s, x, y); c.fillStyle = '#ffe9cf'; c.fillText(s, x, y); };
-    lab(rg > 0 && rg < 900 ? Math.round(rg) + ' m' : '--- m', tx, ty); c.font = `600 ${big * 0.62}px "Barlow Condensed", sans-serif`; lab(ZOOMS[G.zoom] + 'x', tx, ty + big * 0.9); c.restore();
+    lab(rg > 0 && rg < 900 ? Math.round(rg) + ' m' : '--- m', tx, ty); c.font = `600 ${big * 0.62}px "Barlow Condensed", sans-serif`; lab(G.arm.zooms[G.zoom] + 'x', tx, ty + big * 0.9); c.restore();
   },
   // whatever is on the slope and out of the picture: an arrow at the edge, bigger the closer it is
   climbers(c, X, Y) {

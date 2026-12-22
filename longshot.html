@@ -13,7 +13,7 @@
   LONGSHOT - a sniper on a ridge over a burnt city full of mutants.
   Plain scripts in longshot/, no build step; works from file:// too. Needs WebGL 2.
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261222q">
+<link rel="stylesheet" href="shared/ui.css?v=20261222r">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root { --accent: #ff5a2a; }
@@ -41,7 +41,11 @@ body.playing:not(.touch) #game { cursor: none; }
 #ammo { display: flex; gap: 5px; align-items: center; height: 22px; }
 #ammo i { width: 7px; height: 20px; background: rgba(255, 236, 214, 0.18); clip-path: polygon(50% 0, 100% 28%, 100% 100%, 0 100%, 0 28%); }
 #ammo i.on { background: #ffc27a; }
-#ammoText { min-height: 0; font: 600 16px var(--hd); color: var(--warn); }
+#ammo.big i { width: 15px; } #ammo:empty { display: none; }
+#arms { display: flex; gap: 4px; } #arms span { padding: 4px 9px 5px; background: rgba(16, 11, 9, 0.72); color: rgba(255, 236, 214, 0.6); font: 600 16px var(--hd); } #arms b { margin-right: 6px; font-weight: 600; color: rgba(255, 236, 214, 0.45); } #arms .on { color: #1a0f0a; background: #ffc27a; } #arms .on b { color: rgba(26, 15, 10, 0.6); }
+#ups { font: 600 15px var(--hd); color: #8ff0e0; text-shadow: 0 1px 4px #000; margin-bottom: 6px; white-space: pre; min-height: 0; }
+#heatBar { background: linear-gradient(90deg, #ffc27a, #ff3a14); }
+#ammoText { min-height: 0; font: 600 16px var(--hd); color: var(--warn); margin-right: 8px; white-space: nowrap; } #ammoText:empty { display: none; }
 #breathBar { background: #ffe0c0; }
 #windArrow { display: inline-block; width: 30px; height: 12px; background: #ffe0c0; clip-path: polygon(0 38%, 62% 38%, 62% 0, 100% 50%, 62% 100%, 62% 62%, 0 62%); }
 #banner { position: absolute; left: 0; right: 0; top: 13%; opacity: 0; transition: opacity 0.35s; }
@@ -64,6 +68,8 @@ body.playing:not(.touch) #game { cursor: none; }
 #tDuck { left: calc(18px + env(safe-area-inset-left)); bottom: calc(76px + env(safe-area-inset-bottom)); width: 78px; height: 78px; }
 #tBreath { left: calc(108px + env(safe-area-inset-left)); bottom: calc(64px + env(safe-area-inset-bottom)); }
 #tReload { left: calc(24px + env(safe-area-inset-left)); bottom: calc(166px + env(safe-area-inset-bottom)); }
+#tArm { right: calc(108px + env(safe-area-inset-right)); bottom: calc(144px + env(safe-area-inset-bottom)); }
+#tBarrel { left: calc(108px + env(safe-area-inset-left)); bottom: calc(142px + env(safe-area-inset-bottom)); }
 #tPause { right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 46px; height: 46px; }
 @media (max-width: 620px) { #hud .row { flex-wrap: wrap; padding-right: 56px; } .meter { width: 104px; } }
 @media (max-height: 520px) { #best { margin-top: 8px; min-height: 0; } .note { top: 60%; } }
@@ -84,23 +90,27 @@ body.playing:not(.touch) #game { cursor: none; }
   <div id="banner"></div>
   <div class="note" id="note"></div>
   <div id="incoming" class="hidden">Incoming: duck<span class="meter"><i id="incomingBar"></i></span></div>
-  <div class="bl"><div class="card col"><span class="lbl">Health</span> <span class="val" id="hp">100</span><span class="meter"><i id="hpBar"></i></span></div></div>
+  <div class="bl"><div id="ups"></div><div class="card col"><span class="lbl">Health</span> <span class="val" id="hp">100</span><span class="meter"><i id="hpBar"></i></span></div></div>
   <div class="br">
     <div class="card col hidden" id="breath"><span class="lbl">Breath</span><span class="meter"><i id="breathBar"></i></span></div>
-    <div class="card" style="align-items:center"><span id="ammoText"></span><span id="ammo"></span></div>
+    <div class="card hidden" id="barrels"><span class="lbl"><span class="kb">G</span> Barrel</span><span class="val" id="barrelN">0</span></div>
+    <div class="card col hidden" id="heat"><span class="lbl">Heat</span><span class="meter"><i id="heatBar"></i></span></div>
+    <div class="card" style="align-items:center"><span id="ammoText"></span><span id="ammo"></span><span class="val hidden" id="gunText"></span></div>
+    <div id="arms" class="kb"><span><b>1</b>Rifle</span><span><b>2</b>Rocket</span><span><b>3</b>Machine gun</span></div>
   </div>
 </div>
 
 <div class="pads">
   <button id="tFire" tabindex="-1">Fire</button><button id="tScope" tabindex="-1">Scope</button><button id="tZoom" tabindex="-1">Zoom</button>
   <button id="tDuck" tabindex="-1">Duck</button><button id="tBreath" tabindex="-1">Steady</button><button id="tReload" tabindex="-1">Reload</button>
+  <button id="tArm" tabindex="-1">Weapon</button><button id="tBarrel" tabindex="-1">Barrel</button>
   <button id="tPause" tabindex="-1" aria-label="Pause">II</button>
 </div>
 
 <div class="overlay ui lead" id="menuScreen">
   <div class="panel">
     <div class="title">Long<em>shot</em></div>
-    <p class="subtitle">One rifle on a ridge, a burnt city below, and mutants that know the way up. Find them with your eyes, kill them through the scope.</p>
+    <p class="subtitle">Alone on a ridge, a burnt city below, and mutants that know the way up. Rifle for the distance, rockets for machines, the machine gun for whatever gets close.</p>
     <p id="noGl" class="hidden"></p>
     <div class="actions">
       <button class="btn" id="startBtn">Start game</button>
@@ -109,10 +119,12 @@ body.playing:not(.touch) #game { cursor: none; }
     <div class="controls kb">
       <div><span class="key">Mouse</span> look &nbsp; <span class="key">Right</span><span class="key">F</span> scope &nbsp; <span class="key">Left</span> fire</div>
       <div><span class="key">Wheel</span><span class="key">Q</span><span class="key">E</span> zoom &nbsp; <span class="key">Space</span> hold breath &nbsp; <span class="key">R</span> reload</div>
+      <div><span class="key">1</span> rifle &nbsp; <span class="key">2</span> rocket launcher &nbsp; <span class="key">3</span> machine gun &nbsp; <span class="key">G</span> roll a barrel</div>
       <div><span class="key">S</span> hold to duck &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
     </div>
     <div class="controls tc">
       <div>Drag to aim, <span class="key">Scope</span> to zoom in, <span class="key">Fire</span> to shoot</div>
+      <div><span class="key">Weapon</span> switches between rifle, rocket launcher and machine gun</div>
       <div>Hold <span class="key">Steady</span> for a calm sight, <span class="key">Duck</span> when something flies at you</div>
     </div>
     <p class="hint">The scope measures the distance. At 400 m, put the mark 4 on the target, not the crosshair.</p>
@@ -146,15 +158,19 @@ body.playing:not(.touch) #game { cursor: none; }
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222q"></script>
-<script src="longshot/00-core.js?v=20261222q"></script>
-<script src="longshot/01-ballistics.js?v=20261222q"></script>
-<script src="longshot/02-city.js?v=20261222q"></script>
-<script src="longshot/03-mutants.js?v=20261222q"></script>
-<script src="longshot/04-game.js?v=20261222q"></script>
-<script src="longshot/05-audio.js?v=20261222q"></script>
-<script src="longshot/06-gl.js?v=20261222q"></script>
-<script src="longshot/07-hud.js?v=20261222q"></script>
-<script src="longshot/08-main.js?v=20261222q"></script>
+<script src="shared/forge.js?v=20261222r"></script>
+<script src="longshot/00-core.js?v=20261222r"></script>
+<script src="longshot/01-ballistics.js?v=20261222r"></script>
+<script src="longshot/02-city.js?v=20261222r"></script>
+<script src="longshot/02b-bodies.js?v=20261222r"></script>
+<script src="longshot/03-mutants.js?v=20261222r"></script>
+<script src="longshot/03b-vehicles.js?v=20261222r"></script>
+<script src="longshot/04-game.js?v=20261222r"></script>
+<script src="longshot/04b-gear.js?v=20261222r"></script>
+<script src="longshot/05-audio.js?v=20261222r"></script>
+<script src="longshot/06a-mesh.js?v=20261222r"></script>
+<script src="longshot/06-gl.js?v=20261222r"></script>
+<script src="longshot/07-hud.js?v=20261222r"></script>
+<script src="longshot/08-main.js?v=20261222r"></script>
 </body>
 </html>

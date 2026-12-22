@@ -229,7 +229,7 @@ const City = {
     }
     // a spitter never leaves its roof, so all of it has to be in view or the wave could not be finished
     City.roofs = City.roofs.filter((r) => r.p[2] > 3 && [0.35, 0.9, 1.4, 1.9].every((z) => [-0.4, 0.4].every((x) => City.sees(eye, [r.p[0] + x, r.p[1], r.p[2] + z]))) && City.sees([r.p[0], r.p[1], r.p[2] + 2.4], [r.p[0], r.p[1], r.p[2] + 0.2]));
-    City.eye = eye;
+    City.eye = eye; City.nest = [-1.72, 0.42, City.ground(-1.72, 0.42) + 1.5];      // where the head is behind the machine gun
   }
   // a way from a crossing to the foot of the ridge. Seen streets are cheaper, so the horde
   // spends most of its march in view; the random part keeps the ways apart.
