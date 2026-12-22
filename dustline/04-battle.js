@@ -18,7 +18,7 @@ const Battle = {
   start(cfg) {
     this.info = cfg;
     this.active = true; this.t = 0; this.over = null; this.units = []; this.shells = []; this.fx = []; this.tracers = [];
-    this.banners = []; this.wrecks = []; this.shake = 0; this.volleyCd = 0; this.aiVolley = 7; this.aiT = { art: 3, veh: 5 };
+    this.banners = []; this.wrecks = []; this.shake = 0; this.volleyCd = 0; this.aiVolley = 7; this.aiT = { art: 3, veh: 5, cover: 2 };
     this.timers = []; this.drag = null; this.hoverEnemy = null;
     this.river = !!cfg.river;
     this.bridge = this.river ? { hp: 320, max: 320, dead: false } : null;
@@ -176,6 +176,15 @@ const Battle = {
       if (d > range) continue;
       if (pref && v.type === pref) d *= 0.6;
       if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  },
+  nearestOf(u, type, range) {
+    let best = null, bd = range;
+    for (const v of this.units) {
+      if (!v.alive || v.side === u.side || v.type !== type) continue;
+      const d = dist(u.x, u.y, v.x, v.y) - UNIT[v.type].radius;
+      if (d <= bd) { bd = d; best = v; }
     }
     return best;
   },
@@ -346,10 +355,13 @@ const Battle = {
       if (n.v) {
         // Orders go to the squad's anchor, not to where the survivors stand: each man adds his own
         // formation offset, so after losses the latter walks the squad off to an edge of the field.
-        const a = this.centroid(gI);
-        if (n.d > UNIT.inf.range * 0.8) { gI.tx = a[0] + (n.v.x - c[0]) * 0.3; gI.ty = a[1] + (n.v.y - c[1]) * 0.3; gI.holding = false; }
+        const free = inf.filter((u) => !u.cover), a = free.length && this.centroid({ units: free });
+        if (!a) gI.holding = false;       // every man is behind a rock: no order to give
+        else if (n.d > UNIT.inf.range * 0.8) { gI.tx = a[0] + (n.v.x - c[0]) * 0.3; gI.ty = a[1] + (n.v.y - c[1]) * 0.3; gI.holding = false; }
         else if (!gI.holding) { gI.tx = a[0]; gI.ty = a[1]; gI.holding = true; }
       }
+      this.aiT.cover -= dt;
+      if (this.aiT.cover <= 0) { this.takeCover(inf, foe); this.aiT.cover = 1; }
       this.aiVolley -= dt;
       if (this.aiVolley <= 0) {
         let k = 0;
@@ -358,20 +370,10 @@ const Battle = {
         this.aiVolley = rand(8, 12);
       }
     }
-    // raiders: wait a moment, then run at guns and infantry; fall back when shot up
+    // raiders: wait a moment, then go for the guns around the flank; fall back when shot up
     this.aiT.veh -= dt;
     const veh = gV.units.filter((u) => u.alive);
-    if (veh.length && this.aiT.veh <= 0) {
-      const hp = veh.reduce((s, u) => s + u.hp / u.max, 0) / veh.length;
-      if (hp < 0.3) { gV.tx = gV.home.x; gV.ty = gV.home.y; gV.chase = false; }
-      else {
-        const prefer = foe.filter((v) => v.type === 'art');
-        const pool = prefer.length && Math.random() < 0.6 ? prefer : foe.filter((v) => v.type !== 'veh').length ? foe.filter((v) => v.type !== 'veh') : foe;
-        const c = veh[0], tgt = pool.reduce((b, v) => dist(c.x, c.y, v.x, v.y) < dist(c.x, c.y, b.x, b.y) ? v : b, pool[0]);
-        gV.tx = tgt.x; gV.ty = tgt.y; gV.chase = true;
-      }
-      this.aiT.veh = 1.2;
-    }
+    if (veh.length && this.aiT.veh <= 0) { this.raid(gV, veh, foe); this.aiT.veh = 0.6; }
     // guns: shell the thickest enemy cluster
     this.aiT.art -= dt;
     if (this.aiT.art <= 0) {
@@ -379,8 +381,8 @@ const Battle = {
         if (!u.alive || u.cd > 0) continue;
         const cand = foe.filter((v) => { const d = dist(u.x, u.y, v.x, v.y); return d > UNIT.art.minRange && d < UNIT.art.range; });
         if (!cand.length) continue;
-        let best = cand[0], bn = 0;
-        for (const v of cand) { const n = cand.filter((w) => dist(v.x, v.y, w.x, w.y) < 110).length; if (n > bn) { bn = n; best = v; } }
+        const best = this.gunTarget(cand);
+        if (!best) continue;
         const lead = best.moving ? 40 : 0;
         const sc = (Camp.s && Camp.s.diff === 'hard' ? 45 : 75) + dist(u.x, u.y, best.x, best.y) * 0.06;
         this.shoot(u, best.x + Math.cos(best.ang) * lead, best.y + Math.sin(best.ang) * lead, sc);
@@ -397,6 +399,64 @@ const Battle = {
     }
     // an attacking AI that is bled white pulls back
     if (this.info.attacker === 'R' && this.t > 20 && this.power('R') < this.power('L') * 0.25) this.finish('L', 'enemy-retreat');
+  },
+
+  // A gunner's choice: the most worth inside one blast, and never a spot where
+  // the shell would come down among his own side.
+  gunTarget(cand) {
+    const worth = { inf: 1, veh: 1, art: 2.5 }, mates = this.alive('R');
+    let best = null, bs = 0;
+    for (const v of cand) {
+      if (mates.some((m) => dist(m.x, m.y, v.x, v.y) < UNIT.art.splash + UNIT[m.type].radius)) continue;
+      let score = 0;
+      for (const w of cand) if (dist(v.x, v.y, w.x, w.y) < 110) score += worth[w.type] * (w.moving ? 0.6 : 1);
+      if (score > bs) { bs = score; best = v; }
+    }
+    return best;
+  },
+  // Riflemen near a boulder step behind it, as long as they can still shoot
+  // from there; two to a boulder.
+  takeCover(inf, foe) {
+    const taken = new Map();
+    for (const u of inf) {
+      u.cover = null;
+      for (const r of this.rocks) {
+        const n = taken.get(r) || 0;
+        if (n >= 2 || dist(u.x, u.y, r.x, r.y) > r.r + 110) continue;
+        const threat = foe.reduce((b, v) => dist(r.x, r.y, v.x, v.y) < dist(r.x, r.y, b.x, b.y) ? v : b);
+        const ang = Math.atan2(r.y - threat.y, r.x - threat.x) + (n ? 0.6 : -0.3), d = r.r + 18;
+        const x = r.x + Math.cos(ang) * d, y = r.y + Math.sin(ang) * d;
+        if (y < 30 || y > FH - 18 || dist(x, y, threat.x, threat.y) > UNIT.inf.range) continue;
+        u.cover = { x, y }; taken.set(r, n + 1);
+        break;
+      }
+    }
+  },
+  // Raiders hunt guns first. They do not drive through the rifle line to get
+  // there but swing along the emptier edge. With no guns left to hunt they
+  // wait behind their own line until it is engaged or threatened.
+  raid(g, veh, foe) {
+    const mean = (us, k) => us.reduce((s, u) => s + u[k], 0) / us.length;
+    g.chase = false;
+    if (veh.reduce((s, u) => s + u.hp / u.max, 0) / veh.length < 0.3) { g.tx = g.home.x; g.ty = g.home.y; return; }
+    const x = mean(veh, 'x'), y = mean(veh, 'y');
+    const nearest = (pool) => pool.reduce((b, v) => dist(x, y, v.x, v.y) < dist(x, y, b.x, b.y) ? v : b);
+    const own = this.alive('R').filter((u) => u.type !== 'veh'), line = foe.filter((v) => v.type === 'inf');
+    // enemy raiders among our men come before everything else
+    const intruders = foe.filter((v) => v.type === 'veh' && own.some((u) => dist(u.x, u.y, v.x, v.y) < 220));
+    const guns = foe.filter((v) => v.type === 'art');
+    const engaged = !own.some((u) => u.type === 'inf') || own.some((u) => u.type === 'inf' && line.some((v) => dist(u.x, u.y, v.x, v.y) < UNIT.inf.range));
+    let tgt = null;
+    if (intruders.length) tgt = nearest(intruders);
+    else if (guns.length) tgt = nearest(guns);
+    else if (engaged || line.length <= 3 || (this.info.attacker === 'R' && this.t > 90)) tgt = nearest(foe);
+    if (!tgt) { g.tx = clamp(mean(own, 'x') + 110, 40, FW - 40); g.ty = mean(own, 'y'); return; }
+    const inTheWay = line.filter((v) => v.x < x - 60 && v.x > tgt.x + 60).length;
+    if (!intruders.length && inTheWay >= 3 && x - tgt.x > 260) {
+      // pick the edge once, so the column does not waver between the two
+      if (g.lane === undefined) g.lane = mean(line, 'y') > FH / 2 ? 80 : FH - 70;
+      g.tx = tgt.x + 60; g.ty = g.lane;
+    } else { g.tx = tgt.x; g.ty = tgt.y; g.chase = true; g.prey = Camp.s && Camp.s.diff === 'hard' ? tgt.type : null; }
   },
 
   // ---------- step ----------
@@ -433,13 +493,15 @@ const Battle = {
       u.cd -= dt; u.hit = Math.max(0, u.hit - dt); u.flash = Math.max(0, (u.flash || 0) - dt);
       const grp = u.grp;
       let tx = grp.tx + u.ox, ty = grp.ty + u.oy;
+      if (u.cover) { tx = u.cover.x; ty = u.cover.y; }
       // raiders on the move chase what they were sent at; idle ones guard
       if (u.type === 'veh') {
         if (u.side === 'L' && grp.focus && grp.focus.alive) { tx = grp.focus.x; ty = grp.focus.y; }
         else {
           const guard = u.side === 'L';
-          const t = this.nearestEnemy(u, guard ? 220 : grp.chase ? 420 : 160);
-          if (t && (guard || grp.chase)) { if (guard && dist(t.x, t.y, grp.tx, grp.ty) > 300) { /* stay on station */ } else { tx = t.x; ty = t.y; } }
+          // on hard, enemy raiders close in only on the kind of prey their squad picked
+          const t = guard ? this.nearestEnemy(u, 220) : grp.chase ? (grp.prey ? this.nearestOf(u, grp.prey, 420) : this.nearestEnemy(u, 420)) : null;
+          if (t) { if (guard && dist(t.x, t.y, grp.tx, grp.ty) > 300) { /* stay on station */ } else { tx = t.x; ty = t.y; } }
         }
       }
       this.moveUnit(u, tx, ty, dt);
