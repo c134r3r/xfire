@@ -169,7 +169,7 @@ const Game = {
   rangeN: 0,
   fly(dt) {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
-      const b = this.bullets[i]; b.q = b.p; b.t += dt; b.p = Bal.at(b, b.t);
+      const b = this.bullets[i]; b.q = b.p; b.t += dt; b.p = Bal.at(b, b.t); this.on('flight', b);
       const c = City.cast(b.q, b.p), h = Horde.hit(b.q, b.p); let s = null;
       for (const l of Horde.spits) { const d = sub(b.p, b.q), k = clamp(dot(sub(l.p, b.q), d) / dot(d, d), 0, 1); if (len(sub(add(b.q, d, k), l.p)) < 0.95 && (!c || k < c.t)) s = l; }
       if (s) { Horde.spits.splice(Horde.spits.indexOf(s), 1); this.hits++; this.streak++; this.score += 300; this.last = { pts: 300, R: len(sub(s.p, City.eye)), zone: 'spit', t: this.t }; this.on('shotdown', s.p, this.last); this.bullets.splice(i, 1); continue; }

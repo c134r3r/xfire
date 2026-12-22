@@ -109,6 +109,15 @@ void main(){ int k=int(kind); float r=length(v); if(r>1.) discard; vec2 u=v*.21+
   float n=texture(uN,u+uT*.003).g*.65+texture(uN,u*2.3-uT*.006).g*.35, f=smoothstep(.15,.75,(1.-r)*1.25+(n-.5)*1.5)*col.a; f*=k==0?smoothstep(0.,.08,age)*pow(1.-age,.8):(1.-age)*(1.-age*.4);
   vec3 N=normalize(vec3(v.x,-.4,v.y)); vec3 c=col.rgb*(vec3(.32,.26,.26)+SUNC*.34*clamp(-v.x*.6+v.y*.35+(n-.4)*1.2,0.,1.)); if(k==0) c+=vec3(1.5,.4,.08)*exp(-age*22.); if(k==5) c=col.rgb*1.7;
   o=vec4(fogged(c,P)*f,f); }`],
+      // flat on the surface: kind 0 a bullet hole with its chipped rim, 1 blood, 2 what a spitter leaves, 3 a scuff in the earth
+      decal: [H + VSB + `layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec2 v; out vec3 P; flat out float kind, sd;
+void main(){ v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 n=b.xyz, t=normalize(cross(n,abs(n.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))), s=cross(n,t); P=a.xyz+(t*v.x+s*v.y)*a.w; kind=b.w; sd=fract(dot(a.xyz,vec3(.37,.73,.19))); gl_Position=uVP*vec4(P,1.); }`,
+        H + G + `in vec2 v; in vec3 P; flat in float kind, sd; out vec4 o;
+void main(){ float r=length(v), n=texture(uN,v*.23+sd*vec2(5.1,8.7)).g; vec3 c; float f;
+  if(kind>2.5){ float q=r+(n-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
+  else if(kind<.5){ float q=r+(n-.5)*.7; f=smoothstep(1.,.75,q); c=mix(vec3(.012,.009,.008),vec3(.36,.29,.23),smoothstep(.34,.55,q)); f*=mix(1.,.75,smoothstep(.34,.55,q)); }
+  else { float q=r+(n-.5)*1.7; f=smoothstep(.85,.6,q)*.92; c=kind<1.5?vec3(.085,.004,.002):vec3(.09,.15,.012); }
+  if(f<.01) discard; o=vec4(fogged(c,P)*f,f); }`],
       glint: [H + VSB + `uniform float uPx,uMin; layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec4 c; void main(){ gl_Position=uVP*vec4(a.xyz,1.); float s=a.w*uPx/gl_Position.w; gl_PointSize=max(s,uMin); c=vec4(b.rgb,b.a); }`,
         H + `in vec4 c; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float f=max(0.,1.-r); o=vec4(c.rgb*(f*f*c.a*3.+smoothstep(.55,.2,r)*c.a),0.); }`],
       down: [this.K.QUAD_VS, H + `in vec2 v; out vec4 o; uniform sampler2D uA; uniform float uCut; void main(){ vec2 e=.5/vec2(textureSize(uA,0)); vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 q=vec2(i&1,i>>1)*2.-1.; c+=min(texture(uA,v+q*e*1.6).rgb,vec3(24.)); } c*=.25; float l=max(c.r,max(c.g,c.b)); c*=uCut>0.?smoothstep(uCut,uCut*2.2,l):1.; o=vec4(c,1.); }`],
@@ -155,6 +164,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     this.horde = set(120 * PER); this.self = set(120); this.selfD = new Float32Array(120 * LF);
     // particles: loops (fires, columns of smoke) stand in the first part, bursts go round in the rest
     this.MAXP = 1600; const pd = this.loops(); this.ring = this.loopN; this.pv = vao(); this.pb = this.buf(new Float32Array(this.MAXP * 16), gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd); this.attr(this.pb, [[0, 4, 0], [1, 4, 4], [2, 4, 8], [3, 4, 12]], 16, true); this.pend = [];
+    this.dv = vao(); this.dd = new Float32Array(96 * 8); this.db = this.buf(this.dd, gl.DYNAMIC_DRAW); this.attr(this.db, [[0, 4, 0], [1, 4, 4]], 8, true); this.dn = 0; this.di = 0;
     this.gv = vao(); this.gd = new Float32Array(200 * 8); this.gb = this.buf(this.gd, gl.DYNAMIC_DRAW); this.attr(this.gb, [[0, 4, 0], [1, 4, 4]], 8);
     this.rocks = this.makeRocks(); gl.bindVertexArray(null);
     this.fires = new Float32Array(32); City.fires.slice().sort((a, b) => a.p[1] - b.p[1]).slice(0, 8).forEach((f, i) => this.fires.set([f.p[0], f.p[1], f.p[2] + 2, 13 + f.r * 5], i * 4));
@@ -216,14 +226,30 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   },
 
   // ---------- particles ----------
+  // a mark that stays: 96 of them, the oldest goes first
+  decal(p, n, r, kind) {
+    const gl = this.gl, o = this.di * 8; this.dd.set([p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05, r, n[0], n[1], n[2], kind], o);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, this.dd, o, 8);
+    this.di = (this.di + 1) % 96; this.dn = Math.min(96, this.dn + 1);
+  },
   spawn(p, v, life, s0, s1, kind, col, a, delay = 0) { this.pend.push([p[0], p[1], p[2], Game.t + delay, v[0], v[1], v[2], life, s0, s1, kind, Math.random(), col[0], col[1], col[2], a]); },
   burst(n, p, dir, spread, sp, life, s0, s1, kind, col, a) { for (let i = 0; i < n; i++) { const k = rand(0.3, 1) * sp; this.spawn(p, [(dir[0] + rand(-spread, spread)) * k, (dir[1] + rand(-spread, spread)) * k, (dir[2] + rand(-spread, spread)) * k], life * rand(0.6, 1.2), s0 * rand(0.7, 1.3), s1 * rand(0.7, 1.3), kind, col, a); } },
   handle(name, a, b) {
     if (name === 'barrel' || name === 'restock') this.stale = true;
     if (!this.on) return; const dust = [0.5, 0.4, 0.31];
-    if (name === 'start') { this.flash = 0; this.pend.length = 0; }
+    if (name === 'start') { this.flash = 0; this.pend.length = 0; this.dn = this.di = 0; }
     if (name === 'shot') { this.flash = 1; this.lens = [rand(-0.05, 0.05), -0.22]; }
-    if (name === 'impact') { const n = a.n; this.burst(9, a.p, n, 0.5, 5, 1.7, 0.25, 1.7, 3, dust, 0.6); this.burst(8, a.p, n, 0.6, 9, 0.8, 0.05, 0.04, 4, [0.12, 0.09, 0.07], 1); if (!a.ground) this.burst(6, a.p, n, 0.7, 14, 0.35, 0.03, 0.02, 2, [1, 0.6, 0.25], 1); }
+    if (name === 'impact') {                                                       // what flies depends on what was struck
+      const n = a.n, p = a.p; this.decal(p, n, a.mat === 'tin' ? 0.11 : 0.17, a.mat === 'earth' ? 3 : 0);
+      if (a.mat === 'tin') { this.burst(22, p, n, 0.8, 18, 0.45, 0.04, 0.02, 2, [1, 0.75, 0.35], 1); this.burst(3, p, n, 0.4, 3, 0.9, 0.15, 0.7, 3, [0.16, 0.14, 0.13], 0.4); }
+      else if (a.mat === 'earth') { this.burst(10, p, [n[0], n[1], n[2] + 0.6], 0.35, 7, 2, 0.25, 1.9, 3, [0.36, 0.25, 0.16], 0.65); this.burst(9, p, n, 0.6, 8, 0.8, 0.07, 0.06, 4, [0.1, 0.07, 0.045], 1); }
+      else { const brick = a.mat === 'brick'; this.burst(9, p, n, 0.5, 5, 1.5, 0.22, 1.5, 3, brick ? [0.45, 0.17, 0.09] : [0.55, 0.52, 0.48], 0.65); this.burst(9, p, n, 0.6, 10, 0.8, 0.055, 0.045, 4, brick ? [0.22, 0.06, 0.03] : [0.24, 0.22, 0.2], 1); this.burst(5, p, n, 0.7, 14, 0.3, 0.03, 0.02, 2, [1, 0.6, 0.25], 1); }
+    }
+    // the air the bullet tore up, seen through the scope: it shows where a miss went
+    if (name === 'flight' && Game.aimed()) { const d = sub(a.p, a.q); for (let i = 0; i < 3; i++) { const p = add(a.q, d, i / 3); if (len(sub(p, City.eye)) > 30) this.spawn(p, [rand(-0.7, 0.7), rand(-0.7, 0.7), rand(-0.4, 0.8)], 0.4, 0.04, 0.2, 3, [0.85, 0.8, 0.75], 0.085, -0.0055 * i); } }
+    // blood on whatever stands behind, or on the ground below
+    if (name === 'hit' && a.zone !== 'plate') { const back = City.cast(a.p, add(a.p, b, 7)), g = City.ground(a.p[0], a.p[1]), sl = City.slope(a.p[0], a.p[1]), kind = a.m.kind === 'spitter' ? 2 : 1;
+      if (back && back.barrel === undefined) this.decal(back.p, back.n, rand(0.5, 0.8), kind); else this.decal([a.p[0] + b[0] * 1.2, a.p[1] + b[1] * 1.2, City.ground(a.p[0] + b[0] * 1.2, a.p[1] + b[1] * 1.2)], norm([-sl[0], -sl[1], 1]), rand(0.55, 0.85), kind); }
     if (name === 'hit') { const p = a.p, red = a.m.kind === 'spitter' ? [0.2, 0.3, 0.04] : [0.16, 0.012, 0.008], k = a.zone === 'head' ? 1.6 : 1; if (a.zone === 'plate') this.burst(16, p, [-b[0], -b[1], 0.3], 0.8, 16, 0.4, 0.03, 0.02, 2, [1, 0.7, 0.3], 1); else { this.burst(10 * k, p, b, 0.35, 5, 0.8, 0.12, 0.7 * k, 3, red, 0.75); this.burst(14 * k, p, [b[0], b[1], 0.4], 0.45, 7, 1.1, 0.055, 0.04, 4, red, 1); } }
     if (name === 'blast' || name === 'shotdown') { const g = [0.45, 0.7, 0.12], r = name === 'blast' ? b : 2.5; this.burst(16, a, [0, 0, 0.5], 1, r * 1.6, 1.4, 0.6, r * 0.45, 5, g, 0.55); this.burst(24, a, [0, 0, 0.8], 1, r * 2, 1.2, 0.07, 0.05, 2, [0.6, 1, 0.2], 1); this.burst(8, a, [0, 0, 0.7], 0.7, 4, 3, 0.8, r * 0.6, 3, [0.24, 0.23, 0.14], 0.5); }
     if (name === 'barrel') { this.burst(14, a, [0, 0, 0.6], 1, 9, 0.8, 1.4, 4.5, 1, [1, 0.5, 0.2], 0.9); this.burst(30, a, [0, 0, 0.7], 1, 22, 1.1, 0.08, 0.05, 2, [1, 0.6, 0.2], 1); this.burst(12, a, [0, 0, 0.9], 0.7, 7, 3.5, 1, 6, 3, [0.09, 0.075, 0.07], 0.75); }
@@ -341,6 +367,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     // shadows of the living and the dead: each spot is darkened once
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (n) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4); use('cast'); lumps(this.horde, n); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.STENCIL_TEST); }
+    if (this.dn) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-3, -6); use('decal'); gl.bindVertexArray(this.dv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dn); gl.disable(gl.POLYGON_OFFSET_FILL); }
     use('part'); K.f1('uWind', 1.6 + G.wind); gl.bindVertexArray(this.pv); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.MAXP);
     // eyes: the dots by which you find them from the ridge
     let g = 0; const px = this.H / 2 / th;

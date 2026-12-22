@@ -161,6 +161,19 @@ suite(async ({ ok, open, mode }) => {
   });
   ok('sniper: kneels, moves bolt and magazine, within 16 boxes and 120 lumps', figure.boxes <= 16 && figure.lumps <= 120 && figure.kneel < figure.stand - 0.45 && figure.bolt > 0.08 && figure.mag > 0.15, figure);
 
+  // marks stay where bullets and blood went, at most 96; the material decides what flies
+  const marks96 = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, V = L.View, C = L.City; T.clear(); T.scope(); V.dn = V.di = 0;
+    const wake = []; const spawn = V.spawn; V.spawn = function (...a) { if (a[2] === 0.4) wake.push(1); return spawn.apply(this, a); };
+    const s = C.spots.find((q) => q.d > 280 && q.d < 340), m = T.put('husk', s.p[0], s.p[1]), a = L.Bal.solve(G.eye(), m.J[1], [0, 0, 0], 0); T.still(); G.yaw = a[0]; G.pitch = a[1]; G.trigger(); T.run(100); V.spawn = spawn;
+    const out = { blood: V.dd[7], n: V.dn, wake: wake.length, mats: [...new Set(C.boxes.map((b) => b.mat))].sort() };
+    const at = [s.p[0], s.p[1], C.ground(...s.p)], hit = C.cast(L.add(at, [0.3, 0, 30]), L.add(at, [0.3, 0, -3])); V.handle('impact', hit);
+    out.hole = V.dd[8 + 7]; out.up = +V.dd[8 + 6].toFixed(2);
+    for (let i = 0; i < 200; i++) V.decal(at, [0, 0, 1], 0.2, 0); out.most = V.dn; V.draw(0.016); out.gl = V.gl.getError();
+    return out;
+  });
+  ok('marks: blood behind a hit, a hole where a bullet struck, 96 at most; a wake in the scope', marks96.n === 1 && marks96.blood === 1 && marks96.hole === 3 && marks96.up > 0.5 && marks96.most === 96 && marks96.gl === 0 && marks96.wake > 20 && marks96.mats.join() === 'brick,concrete,tin', marks96);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

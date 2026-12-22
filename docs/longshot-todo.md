@@ -78,11 +78,11 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 6. Einschläge und Spuren
 
-- [ ] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 96 Stück, ein Draw-Call), auf
+- [x] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 96 Stück, ein Draw-Call), auf
   der Fläche aus `City.cast().n`.
-- [ ] Verwirbelte Luft hinter dem Geschoss im Zielfernrohr, sichtbar etwa 0,4 s: so sieht man, wohin
+- [x] Verwirbelte Luft hinter dem Geschoss im Zielfernrohr, sichtbar etwa 0,4 s: so sieht man, wohin
   ein Fehlschuss ging.
-- [ ] Funken und Staub je nach Untergrund (Beton, Ziegel, Erde, Blech der Autos).
+- [x] Funken und Staub je nach Untergrund (Beton, Ziegel, Erde, Blech der Autos).
 
 ## 7. Stadt mit Merkpunkten
 

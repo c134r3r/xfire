@@ -23,7 +23,7 @@ const City = {
     const q = [q1[0] * cy - q1[2] * sy, q1[3] * sy + q1[1] * cy, q1[2] * cy + q1[0] * sy, q1[3] * cy - q1[1] * sy];
     const [i, j, k, w] = q;
     const e = {
-      c: [x, y, z], h: [hx, hy, hz], q, col, seed: R(), cx: o.cx === undefined ? x : o.cx, cy: o.cy === undefined ? y : o.cy, r: Math.hypot(hx, hy, hz),
+      c: [x, y, z], h: [hx, hy, hz], q, col, mat: o.mat || (col[0] > col[1] * 1.35 ? 'brick' : 'concrete'), seed: R(), cx: o.cx === undefined ? x : o.cx, cy: o.cy === undefined ? y : o.cy, r: Math.hypot(hx, hy, hz),
       ax: [1 - 2 * (j * j + k * k), 2 * (i * j + k * w), 2 * (i * k - j * w)],
       ay: [2 * (i * j - k * w), 1 - 2 * (i * i + k * k), 2 * (j * k + i * w)],
       az: [2 * (i * k + j * w), 2 * (j * k - i * w), 1 - 2 * (i * i + j * j)]
@@ -117,10 +117,10 @@ const City = {
   function car(x, y, yaw) {
     const col = pickR([[0.17, 0.11, 0.085], [0.21, 0.145, 0.105], [0.12, 0.12, 0.125], [0.24, 0.12, 0.07]]), z = City.ground(x, y), r = rr(-0.06, 0.06);
     const co = Math.cos(yaw), si = Math.sin(yaw), P = (a, b) => [x + a * co - b * si, y + a * si + b * co];
-    box(x, y, z + 0.62, 0.92, 2.2, 0.32, yaw, col, { roll: r });
-    let p = P(0, -0.25); box(p[0], p[1], z + 1.36, 0.76, 1.05, 0.06, yaw, col, { roll: r });
-    for (const [a, b] of [[-0.72, 0.75], [0.72, 0.75], [-0.72, -1.25], [0.72, -1.25]]) { p = P(a, b); box(p[0], p[1], z + 1.14, 0.05, 0.05, 0.24, yaw, col); }
-    for (const [a, b] of [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.4], [0.85, -1.4]]) if (chance(0.8)) { p = P(a, b); box(p[0], p[1], z + 0.3, 0.12, 0.3, 0.3, yaw, [0.06, 0.055, 0.05]); }
+    box(x, y, z + 0.62, 0.92, 2.2, 0.32, yaw, col, { roll: r, mat: 'tin' });
+    let p = P(0, -0.25); box(p[0], p[1], z + 1.36, 0.76, 1.05, 0.06, yaw, col, { roll: r, mat: 'tin' });
+    for (const [a, b] of [[-0.72, 0.75], [0.72, 0.75], [-0.72, -1.25], [0.72, -1.25]]) { p = P(a, b); box(p[0], p[1], z + 1.14, 0.05, 0.05, 0.24, yaw, col, { mat: 'tin' }); }
+    for (const [a, b] of [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.4], [0.85, -1.4]]) if (chance(0.8)) { p = P(a, b); box(p[0], p[1], z + 0.3, 0.12, 0.3, 0.3, yaw, [0.06, 0.055, 0.05], { mat: 'tin' }); }
   }
   const pickR = (a) => a[(R() * a.length) | 0];
 
@@ -150,8 +150,8 @@ const City = {
     for (let i = -5; i < 5; i++) for (let y = CITY_Y - 10; y < 660; y += 31) {
       if (chance(0.45)) continue;
       const x = (i + 0.5) * LOT + 8.6, z = City.ground(x, y), t = rr(-0.12, 0.12) + (chance(0.2) ? 0.7 : 0), h = 3.6;
-      box(x, y + Math.sin(-t) * h, z + Math.cos(t) * h, 0.07, 0.07, h, 0, [0.12, 0.1, 0.09], { tilt: t });
-      if (Math.abs(t) < 0.2) box(x - 0.8, y + Math.sin(-t) * h * 2, z + h * 2 - 0.05, 0.85, 0.06, 0.05, 0, [0.12, 0.1, 0.09]);
+      box(x, y + Math.sin(-t) * h, z + Math.cos(t) * h, 0.07, 0.07, h, 0, [0.12, 0.1, 0.09], { tilt: t, mat: 'tin' });
+      if (Math.abs(t) < 0.2) box(x - 0.8, y + Math.sin(-t) * h * 2, z + h * 2 - 0.05, 0.85, 0.06, 0.05, 0, [0.12, 0.1, 0.09], { mat: 'tin' });
     }
     for (const m of City.mounds) for (let n = 0; n < 9; n++) {
       const a = rr(0, TAU), d = m.r * Math.sqrt(R()), x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d, s = rr(0.2, 0.9);
@@ -178,7 +178,7 @@ const City = {
     const put = (x, y) => {
       const z = City.ground(x, y), id = City.barrels.length, b = { p: [x, y, z + 0.65], boxes: [], gone: false };
       // two squares turned against each other read as round
-      for (const [h, hz, col, yaw] of [[0.46, 0.65, red, 0], [0.46, 0.65, red, Math.PI / 4], [0.5, 0.07, band, 0], [0.5, 0.07, band, Math.PI / 4]]) { const e = box(x, y, z + (col === band ? 0.95 : 0.65), h, h, hz, yaw, col); e.barrel = id; e.gone = false; bin(e); b.boxes.push(e); }
+      for (const [h, hz, col, yaw] of [[0.46, 0.65, red, 0], [0.46, 0.65, red, Math.PI / 4], [0.5, 0.07, band, 0], [0.5, 0.07, band, Math.PI / 4]]) { const e = box(x, y, z + (col === band ? 0.95 : 0.65), h, h, hz, yaw, col, { mat: 'tin' }); e.barrel = id; e.gone = false; bin(e); b.boxes.push(e); }
       City.barrels.push(b);
     };
     const pool = City.spots.filter((s) => s.d > 240 && s.d < 540 && Math.abs(s.p[0]) < s.p[1] * 0.6);
@@ -224,11 +224,11 @@ const City = {
     const D = sub(b, a), n = Math.max(1, Math.ceil(Math.hypot(D[0], D[1]) / CELL)), d = [D[0] / n, D[1] / n, D[2] / n];
     let p = a.slice(), ga = p[2] - City.ground(p[0], p[1]);
     for (let i = 0; i < n; i++) {
-      let best = 2, nn = null, soil = false, who;
+      let best = 2, nn = null, soil = false, who, mat;
       const q = add(p, d);
       if (cells && Math.min(p[2], q[2]) < 40) {
         const x0 = Math.floor((Math.min(p[0], q[0]) - OX) / CELL), x1 = Math.floor((Math.max(p[0], q[0]) - OX) / CELL), y0 = Math.floor((Math.min(p[1], q[1]) - OY) / CELL), y1 = Math.floor((Math.max(p[1], q[1]) - OY) / CELL);
-        for (let y = Math.max(0, y0); y <= y1 && y < GY; y++) for (let x = Math.max(0, x0); x <= x1 && x < GX; x++) for (const o of cells[y * GX + x]) { if (o.gone) continue; const t = boxT(o, p, d); if (t < best) { best = t; nn = o.hit; who = o.barrel; } }
+        for (let y = Math.max(0, y0); y <= y1 && y < GY; y++) for (let x = Math.max(0, x0); x <= x1 && x < GX; x++) for (const o of cells[y * GX + x]) { if (o.gone) continue; const t = boxT(o, p, d); if (t < best) { best = t; nn = o.hit; who = o.barrel; mat = o.mat; } }
       }
       // the ground in three steps per cell
       let g0 = ga;
@@ -237,7 +237,7 @@ const City = {
         if (g1 <= 0) { const h = t - (g0 > 0 ? -g1 / (g0 - g1) : 1) / 3; if (h < best) { best = Math.max(0, h); soil = true; } g0 = g1; break; }
         g0 = g1;
       }
-      if (best <= 1) { const s = City.slope(p[0] + d[0] * best, p[1] + d[1] * best); return { t: (i + best) / n, p: add(p, d, best), n: soil || !nn ? norm([-s[0], -s[1], 1]) : nn, ground: soil, barrel: soil ? undefined : who }; }
+      if (best <= 1) { const s = City.slope(p[0] + d[0] * best, p[1] + d[1] * best); return { t: (i + best) / n, p: add(p, d, best), n: soil || !nn ? norm([-s[0], -s[1], 1]) : nn, ground: soil, barrel: soil ? undefined : who, mat: soil || !mat ? 'earth' : mat }; }
       ga = g0; p = q;
     }
     return null;
