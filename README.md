@@ -248,8 +248,10 @@ screen made everything except movement run 2.4x faster).
   defending (fighting without a player order) fall back to the nearest
   bay, get patched up and return to their post (green cross on the
   health bar). Vehicles sent on an attack by the player keep fighting.
-  Infantry can't be repaired and never retreat. The computer player does
-  not repair its buildings.
+  Infantry can't be repaired and never retreat. Its buildings
+  the computer player repairs only now and then: after each attack it
+  decides once (25 / 45 / 70 % on easy / normal / hard), starts 4 to 24
+  seconds later, one at a time - a wrench shows it, so strike again.
 - **Target priority**: auto-targeting prefers threats already in range
   and targets the weapon is good against.
 - Population cap of 70 (AI cap scales with difficulty).

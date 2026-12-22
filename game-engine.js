@@ -2124,8 +2124,8 @@ const REPAIR_SPEEDUP = 2;   // times faster than building anew
 const REPAIR_PRICE = 0.5;   // share of the building's price for all of its health
 const REPAIR_LULL = 180;    // ticks without a hit before work goes on
 
-function canRepair(b) {
-    return !!b && !!BUILDING_TYPES[b.type] && b.playerId === 0 && isAlive(b) && !b.isUnderConstruction && b.hp < BUILDING_TYPES[b.type].hp;
+function canRepair(b, playerId = 0) {
+    return !!b && !!BUILDING_TYPES[b.type] && b.playerId === playerId && isAlive(b) && !b.isUnderConstruction && b.hp < BUILDING_TYPES[b.type].hp;
 }
 
 // What is left to pay and to wait for (seconds)
@@ -2163,11 +2163,12 @@ function updateRepair(building, type) {
     if (type.hp - building.hp < 0.01) {
         building.hp = type.hp;
         building.repairing = false;
+        if (building.playerId !== 0) return;
         SoundManager.play('construction_complete', { volume: 0.6 });
         if (typeof VoiceManager !== 'undefined') VoiceManager.say('Repairs complete', 6000);
         return;
     }
-    if (game.tick % 7 === 0) {
+    if (game.tick % 7 === 0 && (building.playerId === 0 || isVisible(building.x, building.y))) {
         // welding sparks somewhere on the walls
         const x = building.x + (Math.random() - 0.5) * type.size * 0.8, y = building.y + (Math.random() - 0.5) * type.size * 0.8;
         for (let i = 0; i < 3; i++) {
@@ -2584,6 +2585,7 @@ function updateAI() {
     const playerUnits = game.units.filter(u => u.playerId === 0);
     const playerBuildings = game.buildings.filter(b => b.playerId === 0);
 
+    aiRepairs(ai, aiBuildings);
     executeAIStrategy(ai, aiUnits, aiBuildings, playerUnits, playerBuildings);
 
     // Small oil drip based on difficulty, slowly escalating so
@@ -2591,6 +2593,25 @@ function updateAI() {
     const difficultyOilBonus = { easy: 4, normal: 10, hard: 20 };
     const escalation = 1 + Math.min(1.2, (game.tick / 60) / 700);
     ai.oil += (difficultyOilBonus[gameSettings.difficulty] || 10) * escalation;
+}
+
+// The computer player repairs only now and then: once the shooting at a
+// building is over it makes up its mind, a single time. If it lets the
+// damage be, it stays until the next hit. If not, the work starts after a
+// while, one building at a time and only with oil to spare.
+const AI_REPAIR_CHANCE = { easy: 0.25, normal: 0.45, hard: 0.7 };
+function aiRepairs(ai, buildings) {
+    let busy = buildings.some(b => b.repairing);
+    for (const b of buildings) {
+        if (b.repairing || !canRepair(b, b.playerId) || repairHold(b) === 'fire') continue;
+        const hurt = b._hurtTick ?? 0;
+        if (b._repairMind?.hurt !== hurt) {
+            const yes = Math.random() < (AI_REPAIR_CHANCE[gameSettings.difficulty] ?? 0.45);
+            b._repairMind = { hurt, start: yes ? game.tick + 240 + Math.random() * 1200 : Infinity };
+        }
+        if (busy || game.tick < b._repairMind.start || ai.oil < repairQuote(b).oil + 200) continue;
+        b.repairing = busy = true;
+    }
 }
 
 // Find a free oil patch near a position (for AI derrick placement)
