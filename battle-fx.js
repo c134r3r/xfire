@@ -24,7 +24,7 @@ const BattleFX = (() => {
     const touch = window.matchMedia('(pointer: coarse)').matches;
 
     let F = null, main = null, ui = null, uctx = null, uiScale = 1;
-    let jobs = null, jobsTotal = 1, ready = false, reveal = 1, dt = 0;
+    let jobs = null, jobsTotal = 1, armies = 0, armyLeft = 0, ready = false, reveal = 1, dt = 0;
     let walls = [], props = [], decalQueue = [], hour = null, clock = 0;
 
     const WARM = [1, 0.6, 0.27], LAMP = [1, 0.86, 0.62], GREEN = [0.16, 1, 0.5], RED = [1, 0.1, 0.05], BONE = [1, 0.86, 0.5];
@@ -40,6 +40,7 @@ const BattleFX = (() => {
         ui.style.cssText = 'position:absolute;pointer-events:none;margin:0';
         F.canvas.parentNode.insertBefore(ui, F.canvas.nextSibling);
         uctx = ui.getContext('2d');
+        setTimeout(() => { if (isOn()) { F.warm(true); F.prewarm('xfire-wall', F.helpers.QUAD_VS, WALL_FS()); } }, 60);   // shaders compile behind the menu
         F.onlevel = () => { if (typeof resizeCanvas === 'function') resizeCanvas(); };
         F.onstop = () => {
             ui.remove();
@@ -125,7 +126,7 @@ const BattleFX = (() => {
         F.fx.dustColor = [0.44, 0.31, 0.17];
         planWalls(ms, N, rock, seed);
         planProps(ms, seed);
-        jobsTotal = jobs.length;
+        jobsTotal = jobs.length; armies = armyLeft = 0;
         game.particles = sink();
     }
 
@@ -303,11 +304,14 @@ void main(){
         } catch (e) { console.warn('[BattleFX]', e.message); F.stop(e.message); return true; }
         if (!isOn()) return true;
         if (jobs.length) return false;
+        // every picture of both armies: unpacking a sheet takes 10 to 20 ms, a dropped frame if it happens in battle
+        const left = IsoSprites.prewarmStep(14); armies = Math.max(armies, left);
+        if (left) { armyLeft = left; return false; }
         jobs = null; ready = true; reveal = 0;
         return true;
     }
     function drawLoading() {
-        const g = uctx, w = viewW, h = viewH, k = F.bakeProgress() * 0.6 + (jobs ? 1 - jobs.length / jobsTotal : 1) * 0.4, bw = Math.min(360, w * 0.6), x = w / 2 - bw / 2, y = h / 2;
+        const g = uctx, w = viewW, h = viewH, k = F.bakeProgress() * 0.5 + (jobs ? 1 - jobs.length / jobsTotal : 1) * 0.3 + (armies ? 1 - armyLeft / armies : 0) * 0.2, bw = Math.min(360, w * 0.6), x = w / 2 - bw / 2, y = h / 2;
         g.setTransform(uiScale, 0, 0, uiScale, 0, 0);
         g.fillStyle = '#0b0a08'; g.fillRect(0, 0, w, h);
         g.font = "600 22px 'Barlow Condensed', 'Arial Narrow', sans-serif"; g.textAlign = 'left'; g.textBaseline = 'alphabetic';

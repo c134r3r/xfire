@@ -5150,7 +5150,7 @@ function initGame() {
 // ============================================
 
 let lastTime = 0;
-let simAccumulator = 0;
+const simClock = Forge.ticker(60, 6);   // shared/forge.js: whole steps per picture on 60, 120, 144 Hz
 const SIM_DT = 1 / 60;
 
 // Fixed-timestep simulation: the game logic always advances in 1/60 s
@@ -5172,24 +5172,17 @@ function gameLoop(timestamp) {
     if (BattleFX.loading) {
         // the map is still being baked; the battle has not begun
         BattleFX.step();
-        simAccumulator = 0;
+        simClock.reset();
     } else if (game.status === 'PLAYING') {
         updateCamera(frameDt);
-        simAccumulator += frameDt;
-        let steps = 0;
-        while (simAccumulator >= SIM_DT && steps < 6 && game.status === 'PLAYING') {
+        for (let n = simClock.advance(frameDt * 1000); n > 0 && game.status === 'PLAYING'; n--) {
             update(SIM_DT);
             updateGameTimer();
             checkWinCondition();
             checkLoseCondition();
-            simAccumulator -= SIM_DT;
-            steps++;
         }
-        if (steps === 6) simAccumulator = 0; // too slow: drop time rather than spiral
         clampCamera();
-    } else {
-        simAccumulator = 0;
-    }
+    } else simClock.reset();
 
     render(frameDt);
     requestAnimationFrame(gameLoop);

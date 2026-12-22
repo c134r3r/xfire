@@ -77,7 +77,7 @@ body.coop #card2 { display: flex; }
 #card2 .lbl { color: #ff8ec0; }
 body.coop #lbl1 { color: var(--cyan); }
 #card2 .pip.on { background: linear-gradient(135deg, #ff9cc6, #c2457c); border-color: #ffc0dc; box-shadow: 0 0 8px rgba(255,142,192,0.7); }
-#section { font-size: 10px; letter-spacing: 3px; color: var(--cyan); }
+#section { font: 700 18px/1.1 var(--font-display); text-transform: capitalize; color: var(--cyan); }
 #chips, #chips2 { display: flex; gap: 4px; }
 #chips2 .chip { border-color: color-mix(in srgb, var(--c) 70%, #ff8ec0); }
 .chip { display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; background: rgba(12,8,6,0.85); border: 1px solid var(--c); border-radius: 5px; font-size: 9px; color: var(--c); }
@@ -238,7 +238,7 @@ body.touch.ingame #touch { display: block; }
 <body>
 <div id="wrap">
   <canvas id="game" width="480" height="270"></canvas>
-  <div id="hud">
+  <div id="hud" class="hud-ui">
     <div class="hud-tl">
       <div class="card"><span class="lbl" id="lbl1">ARMOR</span><div id="hearts"></div><span class="val coop-only" id="liv1">×5</span></div>
       <div class="card p2" id="card2"><span class="lbl">P2</span><div id="hearts2"></div><span class="val coop-only" id="liv2">×5</span></div>

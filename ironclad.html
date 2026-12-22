@@ -100,10 +100,8 @@ body:not(.ingame) .tbtn { display: none !important; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 #hiddenTag {
-  font-size: 10px;
-  letter-spacing: 3px;
-  color: #8fd0ff;
-  text-shadow: 0 0 12px rgba(143,208,255,0.9);
+  font: 600 16px/1.2 var(--font-display);
+  color: #9ddcff;
   opacity: 0;
   transition: opacity 0.25s;
 }
@@ -394,6 +392,8 @@ body.touch .tbtn { display: block; }
   #callout { font-size: 22px; }
 }
 /* the menu: IRONCLAD's own parts on top of shared/ui.css */
+@media (orientation: landscape) and (min-width: 861px) { #menuScreen { background: linear-gradient(90deg, rgba(14,9,7,0.97) 0%, rgba(14,9,7,0.92) 34%, rgba(14,9,7,0.62) 48%, rgba(14,9,7,0) 72%); } }
+#menuScreen .hint { max-width: 52ch; }
 #menuScreen .legend { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin: clamp(14px, 3vh, 28px) 0 0; }
 #menuScreen .legend .item { padding: 0; background: none; border-radius: 0; font: 600 15px/1.15 var(--hd); letter-spacing: 0; text-transform: capitalize; }
 #menuScreen .legend span { font: 400 12.5px/1.25 var(--ui); color: var(--muted); text-transform: none; }
@@ -408,12 +408,12 @@ body.touch .tbtn { display: block; }
 
 <div id="wrap">
   <canvas id="gameCanvas"></canvas>
-  <div id="hud">
+  <div id="hud" class="hud-ui">
     <div class="hud-tl">
       <div class="hud-card">
         <span class="lbl">HULL</span>
         <div class="bar"><i id="hpGhost" style="width:100%"></i><i id="hpFill" style="width:100%"></i></div>
-        <span id="hiddenTag">◈ HIDDEN</span>
+        <span id="hiddenTag">Hidden</span>
       </div>
       <div class="hud-card">
         <span class="lbl">BOOST</span>
@@ -445,7 +445,7 @@ body.touch .tbtn { display: block; }
 
 <div id="rotateHint">
   <div class="phone">📱</div>
-  <div>ROTATE YOUR DEVICE<br>DESERT ASSAULT PLAYS IN LANDSCAPE</div>
+  <div>Turn your device: IRONCLAD plays in landscape</div>
 </div>
 
 <!-- Main menu -->

@@ -64,3 +64,23 @@
 .ui .tabs button.on { color: var(--text); background: var(--plate-3); border-bottom-color: var(--accent); }
 .ui .tabs button:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 @media (max-height: 620px) { .ui.lead .title { font-size: 60px; } .ui.lead > .panel { padding-top: 14px; padding-bottom: 14px; } .ui .actions { margin-top: 14px; } .ui .btn { height: 42px; font-size: 18px; } }
+
+/* the readouts over a running game: class="hud-ui" on the HUD. Quiet dark plates, labels
+   that can be read at a glance, no glow - the light belongs to the picture behind them. */
+.hud-ui { font-family: var(--hd); font-variant-numeric: tabular-nums; }
+.hud-ui .hud-card, .hud-ui .card { border: 0; border-radius: 0; background: rgba(16, 11, 9, 0.8); box-shadow: none; padding: 5px 14px 6px 12px; gap: 9px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+.hud-ui .lbl { font: 500 16px/1.2 var(--hd); letter-spacing: 0; text-transform: lowercase; color: #cbbcab; }
+.hud-ui .lbl::first-letter { text-transform: uppercase; }
+.hud-ui .lbl { display: inline-block; }
+.hud-ui .val { font: 700 22px/1.1 var(--hd); letter-spacing: 0; color: var(--text); text-shadow: none; min-width: 0; text-align: left; margin-right: 8px; }
+.hud-ui .val:last-child { margin-right: 0; }
+.hud-ui .chip { border: 0; border-radius: 0; box-shadow: none; background: rgba(16, 11, 9, 0.82); border-bottom: 2px solid var(--c); font: 600 15px/1 var(--hd); letter-spacing: 0; text-transform: capitalize; color: var(--text); }
+.hud-ui #bossName { font: 700 20px/1.1 var(--hd); letter-spacing: 0.02em; color: #ffe0d8; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.hud-ui #banner { font: 700 clamp(44px, 9vh, 88px)/0.95 var(--hd); letter-spacing: 0; text-transform: uppercase; color: var(--text); text-shadow: 0 3px 18px rgba(0, 0, 0, 0.55); text-align: center; }
+.hud-ui #banner small { font: 500 clamp(18px, 2.8vh, 26px)/1.2 var(--ui); letter-spacing: 0; text-transform: none; color: #ffe2c4; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85); margin-top: 8px; }
+.hud-ui #callout { font: 700 clamp(28px, 5vh, 46px)/1 var(--hd); letter-spacing: 0; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6); }
+@media (max-width: 960px), (max-height: 560px) {
+  .hud-ui .hud-card, .hud-ui .card { padding: 3px 11px 4px 9px; gap: 7px; }
+  .hud-ui .lbl { font-size: 14px; } .hud-ui .val { font-size: 18px; } .hud-ui .chip { font-size: 13px; }
+  .hud-ui #bossBar { width: 34%; }
+}

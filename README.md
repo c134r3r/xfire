@@ -18,13 +18,47 @@ laptop/desktop play with mouse and keyboard.
 
 ## THE XFIRE COLLECTION (`index.html`)
 
-The start page: a tile per game over the blurred, drifting key art, with
-embers and far-off artillery flashes. XFIRE - THE ORIGIN is the large tile,
-IRONCLAD, UNDERWORKS, WARHEAD, NEON REGENT and DUSTLINE sit beside it
-(stacked on phones). Mouse, touch, arrow keys + Enter, or a gamepad (D-pad /
-stick, A or Start); the last game played stays selected. Every game links
-back here with a single **ZURÜCK ZUR XFIRE COLLECTION** button and no longer
-links to the others directly. Tile images live in `assets/collection/`.
+The start page: the chosen game fills the screen with a picture straight out of
+the game, with its title, a line about it and one Play button; the strip below
+holds all six (two rows of three on a phone held upright). Changing the game
+burns the new picture through the old one, starting at the tile you picked;
+fires in the pictures flicker, embers rise and the view leans with the pointer
+(`shared/stage.js`, one shader). Without WebGL, from `file://` or with reduced
+motion the pictures simply fade.
+
+Mouse, touch (first tap looks, second plays), arrow keys + Enter, or a gamepad
+(D-pad / stick, A or Start); the last game played stays selected. Every game
+links back here with a single **Zurück zur XFIRE Collection** button and does not
+link to the others directly. Pictures: `assets/collection/<game>.webp` (1600x900)
+and `<game>-s.webp` (480x270).
+
+## Shared by the games (`shared/`)
+
+NEON REGENT stands on its own; the other five games and the launcher share:
+
+- **`shared/forge.js`** - one WebGL2 renderer. Lights that throw shadows, ground
+  baked from a height field (sand, rock, gravel, craters, tracks, oil), GPU
+  particles, bloom, shock waves, heat, day and night. A game keeps drawing its
+  figures on a 2D canvas; Forge lights that layer and puts the world around it.
+  `Forge.kit` is the small toolkit below it (programs, textures, targets) for
+  games with geometry of their own, `Forge.ticker` turns any refresh rate into
+  whole 60 Hz steps, `Forge.ladder` lowers the quality when frames get slow.
+- **`shared/ui.css`** - fonts (Barlow), colours, buttons, plates, keys. Menus opt in
+  with `class="ui"`, readouts over a running game with `class="hud-ui"`; `--accent`
+  sets a game's colour.
+- **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE),
+  **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
+  (XFIRE, WARHEAD).
+
+Every game still runs without WebGL2: it then draws its plain canvas picture. The
+renderer picks its quality by itself, remembers it, and switches off where even the
+lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
+behind the menu or the loading bar, so their first use does not cost a frame.
+
+For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
+renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
+megapixels, `&fres=0.4` bakes the ground smaller. Main-thread cost per frame:
+`node tools/collection-tests/frame-cost.js <game>.html`.
 
 ## DUSTLINE (`dustline.html`)
 
@@ -59,6 +93,8 @@ hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
   `node tools/asset-baker/bake-props.mjs --samples 40 [--only tankerA,cab]`
   (about 7 min for all), then `python3 tools/asset-baker/pack-props.py`. The PNG
   masters are not in the repo, so a fresh clone needs one full bake before `--only`.
+- Field battles are lit on the GPU (`05b-battle-gl.js` on `shared/forge.js`): low sun,
+  long shadows, craters, burning wrecks, the oil channel as a trench.
 - Graphics reuse the XFire 3D sprite pack; map and battlefield are lit height
   fields, and horizon, light and bloom are rendered at full device resolution.
   Type: Barlow and Barlow Condensed (OFL, `assets/fonts/`). Music: three synthesized
@@ -289,8 +325,12 @@ actions.
 
 ## Graphics
 
-Everything is still procedural (no image assets besides the menu art),
-but rebuilt from scratch:
+With WebGL2 (`battle-fx.js` on `shared/forge.js`) the whole map becomes one lit
+height field, baked while the loading bar runs. Rock ridges are ray-marched from
+it into sprites, so units still pass behind them. Muzzle flashes, fires, lamps and
+explosions light the ground and the units around them, craters and tracks stay, and
+a full day passes in 16 minutes. The list below describes the picture without it;
+units, buildings and the interface are the same in both.
 
 - **Terrain**: a noise-painted wasteland texture (sand, dirt, rust,
   wet shores, rubble around cliffs) with organic water bodies, foam and
@@ -387,6 +427,9 @@ weaknesses, live HP and production status.
 
 A standalone top-down tank shooter, started from the collection launcher.
 
+- **Lit on the GPU** (`shared/forge.js`): the desert is a baked height field with
+  dunes, tracks and cracked rock; headlights, flashes and fires light it and throw
+  shadows. The next desert is built behind the menu.
 - **Fast**: 60 Hz fixed timestep, ~260 px/s tank with inertia, boost to
   ram and crush light vehicles, camera leads toward the aim.
 - **13 enemy types + Warlord boss** (every 5th wave, 4 attack patterns,
@@ -505,6 +548,9 @@ Solo play is unchanged.
   wall jump, dash with i-frames, stomp, drop through platforms.
 - Fair difficulty: checkpoints per section, pits and liquids cost armor
   and put you back on safe ground.
+- With WebGL2 (`underworks-fx.js` on `shared/forge.js`): relief backdrops and tiles,
+  lamps and flashes that throw shadows of floors and walls, GPU particles, bloom.
+  Without it:
 - 480x270 pixel rendering with a darkness layer lit by muzzle flashes,
   lava, lamps and explosions; glowing enemy eyes, white hit flashes,
   per-area weather (snow, embers, spores), foreground parallax, color
@@ -587,6 +633,10 @@ scripts in `warhead/`, no build step, works from `file://`.
   a glass sheet catches the room light, and fine grain at the top quality
   level. Where pixels can't be read (pages opened from `file://`) the
   balls keep the painted look.
+- **With WebGL2** (`07d-mesh.js`, `07e-gl.js`, `07f-panels.js`) the table is real
+  geometry: ramps, rails and toys as meshes, balls that mirror the table, inserts
+  that light the playfield from below, a baked shadow per lamp, and side panels
+  drawn in the same light. The points below describe the canvas version.
 - **Resolution:** the canvas renders at the screen's pixel density (at
   least 1.5x for supersampling, up to 3x on phones). If the frame rate
   drops, quality steps down - bloom first, then resolution - and the step
@@ -664,14 +714,19 @@ Tests (all headless): `smoke.mjs` (scenes, errors, timing), `walk.mjs` (zone pla
 
 GitHub Pages lets browsers cache files for 10 minutes, so right after a
 deploy a browser can combine the new `xfire.html` with old scripts. Every
-local script and stylesheet in `xfire.html` therefore carries a `?v=`
-version: **bump `XFIRE_VERSION` and all `?v=` values together on every
-release.** If startup still fails, a boot guard reloads once and then
+local script and stylesheet therefore carries a `?v=` version: **bump the
+`?v=` values of all pages, `XFIRE_VERSION` (`xfire.html`) and `Forge.VERSION`
+(`shared/forge.js`) together on every release**; bundles under `assets/` only
+when they change. If startup still fails, a boot guard reloads once and then
 shows the error on the loading screen.
 
 ## Files
 
 - `index.html` + `assets/collection/` — THE XFIRE COLLECTION launcher
+- `shared/` — renderer, launcher picture and interface styles for all games
+- `battle-fx.js` — XFire's battlefield on the shared renderer
+- `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
+- `tools/collection-tests/` — frame-cost measurement for all games
 - `xfire.html` / `styles.css` — XFire UI shell, menus, HUD, sidebar
 - `constants.js` — factions, unit/building stats, weapon tables, tech tree
 - `spriteGenerator.js` — procedural isometric sprite factory (16-direction

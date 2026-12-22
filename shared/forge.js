@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261221a' };
+const Forge = window.Forge = { VERSION: '20261222a' };
 
 // ---- GLSL shared by several programs ----
 const NOISE = `
@@ -532,7 +532,7 @@ Forge.create = function (opts) {
   const F = { canvas: cv, gl, on: true, dead: false, time: 0, level: Math.max(0, forceLevel), opts: o, stats: { lights: 0, parts: 0 } };
   let fail = null;
 
-  const K = Forge.kit(gl), { prog, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri } = K;
+  const K = Forge.kit(gl), { prog, prewarm, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri } = K;
   F.prewarm = (key, vs, fs) => { if (!F.dead) K.prewarm(key, vs, fs); };
 
   // ---- instance buffers ----
@@ -727,6 +727,7 @@ Forge.create = function (opts) {
 
   function detailTex() {
     if (detail) return detail;
+    gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     const N = 512; detail = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, detail);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, N, N, 3);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -785,13 +786,17 @@ Forge.create = function (opts) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sync1.f); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 
-  const sceneProg = (ground, lite) => prog('scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : '') + (o.stage ? o.stage.key : ''), QUAD_VS, sceneFS({ ground, layer: o.layer, lite, stage: o.stage, pixelated: o.pixelated }));
-  // Compile everything the game can need, so the first blast does not stall.
+  const sceneKey = (ground, lite) => 'scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : '') + (o.stage ? o.stage.key : '');
+  const sceneSrc = (ground, lite) => sceneFS({ ground, layer: o.layer, lite, stage: o.stage, pixelated: o.pixelated });
+  const sceneProg = (ground, lite) => prog(sceneKey(ground, lite), QUAD_VS, sceneSrc(ground, lite));
+  // Hand every program the game can need to the driver. It compiles them on its own threads,
+  // so call this in the menu: neither the first blast nor the first map then waits for a shader.
   F.warm = function (ground = false) {
-    for (const l of LV) prog('light' + Math.round(o.shadows * l.sh), LIGHT_VS, lightFS(Math.round(o.shadows * l.sh)));
-    prog('blur', QUAD_VS, FS.blur); prog('part', PART_VS, FS.part); prog('down', QUAD_VS, FS.down); prog('up', QUAD_VS, FS.up); prog('final', QUAD_VS, FS.final);
-    for (const lite of [false, true]) sceneProg(ground, lite);
-    if (ground) { prog('decal', DECAL_VS, FS.decal); prog('copy', QUAD_VS, FS.copy); }
+    for (const l of LV) { const n = Math.round(o.shadows * l.sh); prewarm('light' + n, LIGHT_VS, lightFS(n)); }
+    prewarm('blur', QUAD_VS, FS.blur); prewarm('part', PART_VS, FS.part); prewarm('down', QUAD_VS, FS.down); prewarm('up', QUAD_VS, FS.up); prewarm('final', QUAD_VS, FS.final);
+    for (const lite of [false, true]) prewarm(sceneKey(ground, lite), QUAD_VS, sceneSrc(ground, lite));
+    if (ground) { prewarm('detail', QUAD_VS, FS.detail); prewarm('height', QUAD_VS, FS.height); prewarm('surface', QUAD_VS, FS.surface); prewarm('decal', DECAL_VS, FS.decal); prewarm('copy', QUAD_VS, FS.copy);
+      setTimeout(() => { if (!F.dead) detailTex(); }, 900); }   // the close-up sand, rock and gravel, once their shader stands
   };
 
   // Pick the quality level before play starts: time a crowded frame per level and
