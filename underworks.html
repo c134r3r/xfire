@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222y">
+<link rel="stylesheet" href="shared/ui.css?v=20261222z">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -341,13 +341,29 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
 <div class="overlay ui hidden" id="pauseScreen">
   <div class="panel plate" style="max-width:400px">
     <div class="title">Paused</div>
-    <div class="actions">
+    <div class="actions" id="pauseMenu">
       <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="helpBtn">Controls</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
       <button class="btn secondary" id="restartBtn">Restart section</button>
       <button class="btn secondary" id="fsBtn2">Fullscreen</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="quitBtn">Quit</button>
+    </div>
+    <div class="pause-help hidden" id="pauseHelp">
+      <div class="controls">
+        <div id="pauseKb">
+          <div><span class="key">&larr;</span><span class="key">&rarr;</span><span class="key">A</span><span class="key">D</span> run &nbsp; <span class="key">&uarr;</span><span class="key">&darr;</span> aim, crouch &nbsp; <span class="key">Space</span><span class="key">K</span> jump</div>
+          <div><span class="key">J</span><span class="key">X</span> fire &nbsp; <span class="key">L</span><span class="key">C</span> smash &nbsp; <span class="key">Shift</span> dash &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+        </div>
+        <div id="pauseCoop" class="hidden">
+          <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim &nbsp; <span class="key">Space</span> jump &nbsp; <span class="key">F</span> fire</div>
+          <div><b style="color:#ff8ec0">P2</b> <span class="key">&larr;</span><span class="key">&uarr;</span><span class="key">&darr;</span><span class="key">&rarr;</span> move, aim &nbsp; <span class="key">.</span> jump &nbsp; <span class="key">/</span> fire</div>
+        </div>
+        <div id="pauseTouch" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
+        <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or press <span class="key">&darr;</span> and jump in the air to stomp it.</div>
+      </div>
+      <div class="actions"><button class="btn secondary" id="helpBackBtn">Back</button></div>
     </div>
     <div class="hint" id="fxNote"></div>
   </div>
@@ -374,9 +390,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222y"></script>
-<script src="shared/util.js?v=20261222y"></script>
-<script src="underworks-fx.js?v=20261222y"></script>
+<script src="shared/forge.js?v=20261222z"></script>
+<script src="shared/util.js?v=20261222z"></script>
+<script src="underworks-fx.js?v=20261222z"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1438,7 +1454,8 @@ function pollPads() {
       if (first >= 0 || (dir.left && !pd.left) || (dir.right && !pd.right) || (dir.up && !pd.up) || (dir.down && !pd.down)) {
         const step = ((dir.right && !pd.right) || (dir.down && !pd.down)) ? 1 : ((dir.left && !pd.left) || (dir.up && !pd.up)) ? -1 : 0;
         if (edge(0) && padNavShown) { const el = padMenuNav(0); if (el) el.click(); }
-        else if (edge(1)) { const ov = document.querySelector('.overlay:not(.hidden)'); const back = ov && ov.querySelector('#coopBack, #resumeBtn'); if (back) back.click(); }
+        else if (edge(1)) { const ov = document.querySelector('.overlay:not(.hidden)'); const hb = document.getElementById('pauseHelp');
+        const back = ov && (ov.querySelector('#coopBack') || (hb && !hb.classList.contains('hidden') ? ov.querySelector('#helpBackBtn') : ov.querySelector('#resumeBtn'))); if (back) back.click(); }
         else padMenuNav(step);
       }
       continue;
@@ -6482,9 +6499,24 @@ function renderLevelSelect() {
 renderLevelSelect();
 // the pause menu; the on-screen button behind it is out of reach meanwhile
 function showPause(on) {
+  if (on) {
+    // the controls that apply to this run: solo, co-op (keyboard only) or touch
+    const coop = !!G.coop;
+    document.getElementById('pauseKb').classList.toggle('hidden', coop || isTouch);
+    document.getElementById('pauseCoop').classList.toggle('hidden', !coop);
+    document.getElementById('pauseTouch').classList.toggle('hidden', !isTouch);
+  }
   document.getElementById('pauseScreen').classList.toggle('hidden', !on);
   document.getElementById('touch').inert = on;
+  showPauseHelp(false);
 }
+// the controls list from the pause menu
+function showPauseHelp(on) {
+  document.getElementById('pauseMenu').classList.toggle('hidden', on);
+  document.getElementById('pauseHelp').classList.toggle('hidden', !on);
+}
+document.getElementById('helpBtn').addEventListener('click', () => showPauseHelp(true));
+document.getElementById('helpBackBtn').addEventListener('click', () => showPauseHelp(false));
 function togglePause() {
   if (state === 'play') {
     state = 'paused'; Chip.stop(); Snd.ambience(null);

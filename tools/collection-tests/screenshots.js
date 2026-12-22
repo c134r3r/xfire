@@ -45,6 +45,10 @@ const GAMES = {
     await p.evaluate(() => togglePause());
     await wait(p, 700);
     await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
     await p.evaluate(() => {
       togglePause();
       game.units = game.units.filter((u) => u.playerId !== 0); game.buildings = game.buildings.filter((b) => b.playerId !== 0);
@@ -63,6 +67,10 @@ const GAMES = {
     await p.evaluate(() => togglePause());
     await wait(p, 700);
     await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
     await p.evaluate(() => { togglePause(); game.pu.shield = 0; game.player.invuln = 0; game.player.hp = 0; damagePlayer(1); });
     await until(p, () => !document.getElementById('overScreen').classList.contains('hidden'));
     await wait(p, 900);
@@ -84,6 +92,10 @@ const GAMES = {
     await p.evaluate(() => togglePause());
     await wait(p, 700);
     await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
     await p.evaluate(() => { togglePause(); gameOver(); });
     await wait(p, 900);
     await shot('end');
@@ -112,6 +124,10 @@ const GAMES = {
     await p.evaluate(() => { __longshot.UI.paused = false; __longshot.UI.pause(true); });
     await wait(p, 700);
     await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
     await p.evaluate(() => { __longshot.UI.pause(false); Object.assign(__longshot.Game, { score: 184350, kills: 143, heads: 61, shots: 201, hits: 150, longest: 612, wave: 12 }); __longshot.Game.hurtBy(500, 'husk'); });
     await until(p, () => !document.getElementById('overScreen').classList.contains('hidden'), null, 180000);
     await wait(p, 900);
@@ -131,6 +147,10 @@ const GAMES = {
     await p.evaluate(() => __warhead.UI.setPaused(true));
     await wait(p, 700);
     await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
     await p.evaluate(() => {
       __warhead.UI.setPaused(false);
       const { game, balls, Rules } = __warhead;
@@ -140,6 +160,23 @@ const GAMES = {
     });
     await wait(p, GL ? 3000 : 800);
     await shot('end');
+  },
+  async dustline(p, shot, file) {
+    await p.goto(file('dustline'));
+    await p.evaluate(() => localStorage.clear());
+    await p.reload();
+    await until(p, () => !document.getElementById('newBtn').disabled);
+    await click(p, 'newBtn');
+    await wait(p, 800);
+    await shot('menu');
+    await p.evaluate(() => setPaused(true));
+    await wait(p, 500);
+    await shot('pause');
+    await click(p, 'helpBtn');
+    await wait(p, 300);
+    await shot('help');
+    await click(p, 'helpBackBtn');
+    await p.evaluate(() => setPaused(false));
   },
 };
 
