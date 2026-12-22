@@ -54,10 +54,10 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 3. Explosive Fässer
 
-- [ ] Rote Fässer aus `City.box` (mit eigener Kennung) an 20 bis 25 sichtbaren Straßenstellen, höchstens
+- [x] Rote Fässer aus `City.box` (mit eigener Kennung) an 20 bis 25 sichtbaren Straßenstellen, höchstens
   6 m neben der Mitte. Treffer ruft `Game.blast(p, 9)`, Fässer im Umkreis gehen 0,25 s später hoch.
-- [ ] Zerstörte Fässer fehlen in Bild, Strahltest und Schatten; zur nächsten Welle stehen sie wieder.
-- [ ] Punkte: je Mutant der normale Wert, ab drei auf einmal "Chain" mit +50 %.
+- [x] Zerstörte Fässer fehlen in Bild, Strahltest und Schatten; zur nächsten Welle stehen sie wieder.
+- [x] Punkte: je Mutant der normale Wert, ab drei auf einmal "Chain" mit +50 %.
 - Fertig, wenn ein Test ein Fass zwischen drei Mutanten trifft und die Balance im Sollbereich bleibt.
 
 ## 4. Mutanten: Aussehen

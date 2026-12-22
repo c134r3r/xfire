@@ -32,6 +32,13 @@ function bot(runs, who) {
         if (!Game.want) { Game.setScope(true); continue; }
         if (!Game.aimed() || Game.bolt > 0 || Game.reload > 0 || Game.bullets.length) continue;
         const rank = (m) => (m.state === 'march' ? m.p[1] : m.state === 'spit' ? 250 : 700 + m.p[1]);
+        // a barrel with two or more beside it comes first: the check has to feel what barrels are worth
+        const keg = City.barrels.find((k) => !k.gone && Horde.list.filter((o) => !o.dead && len(sub(add(o.p, [0, 0, 1]), k.p)) < 6).length >= 2 && City.sees(Game.eye(), add(k.p, [0, 0, 0.4])));
+        if (keg) {
+          if (aim !== keg) { aim = keg; wait = react; continue; }
+          const a = Bal.solve(Game.eye(), keg.p, [0, 0, 0], Game.wind), off = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15 * err / 1000;
+          Game.yaw += a[0] + off() - Game.aim()[0]; Game.pitch += a[1] + off() - Game.aim()[1]; Game.trigger(); wait = react / 2; continue;
+        }
         const m = Horde.list.filter((o) => !o.dead && City.sees(Game.eye(), add(o.p, [0, 0, 1.2 * o.size]))).sort((a, b) => rank(a) - rank(b))[0];
         if (!m) continue;
         if (aim !== m) { aim = m; wait = react; continue; }

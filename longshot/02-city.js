@@ -8,7 +8,7 @@
 const City = {
   boxes: [],              // {c, h, ax, ay, az, q, col, seed, cx, cy, r}
   fires: [], smokes: [], roofs: [], nodes: [], spots: [], mounds: [], craters: [],
-  xs: null, ys: null, H: null
+  xs: null, ys: null, H: null, barrels: []      // {p, r, boxes, gone}
 };
 
 (function () {
@@ -166,18 +166,46 @@ const City = {
       if (n < 9) City.smokes.push({ p: [x, y, City.ground(x, y) + 3], r: rr(2.4, 5), h: rr(70, 170) });
     }
     network();
+    barrels();
   };
+
+  // ---------- red barrels ----------
+  // They stand in streets the ridge can see, a third of the places hold two. Placed after
+  // everything else and with numbers of their own, so the city stays what it was.
+  function barrels() {
+    const R2 = mulberry(5303), eye = City.eye, places = [], red = [0.62, 0.045, 0.02], band = [0.75, 0.5, 0.08];
+    const stands = (x, y) => { const z = City.ground(x, y); return City.sees(eye, [x, y, z + 0.5]) && City.sees(eye, [x, y, z + 1.2]) && [[0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]].every(([a, b]) => !City.cast([x, y, z + 0.8], [x + a, y + b, z + 0.8])) && !City.cast([x, y, z + 3], [x, y, z + 0.3]); };
+    const put = (x, y) => {
+      const z = City.ground(x, y), id = City.barrels.length, b = { p: [x, y, z + 0.65], boxes: [], gone: false };
+      // two squares turned against each other read as round
+      for (const [h, hz, col, yaw] of [[0.46, 0.65, red, 0], [0.46, 0.65, red, Math.PI / 4], [0.5, 0.07, band, 0], [0.5, 0.07, band, Math.PI / 4]]) { const e = box(x, y, z + (col === band ? 0.95 : 0.65), h, h, hz, yaw, col); e.barrel = id; e.gone = false; bin(e); b.boxes.push(e); }
+      City.barrels.push(b);
+    };
+    const pool = City.spots.filter((s) => s.d > 240 && s.d < 540 && Math.abs(s.p[0]) < s.p[1] * 0.6);
+    while (pool.length && places.length < 22) {
+      const s = pool.splice((R2() * pool.length) | 0, 1)[0];
+      // beside the middle of the street: which way is "beside" depends on where the street runs
+      const upright = Math.abs(((s.p[0] / LOT) % 1 + 1) % 1 - 0.5) < 0.01, off = (R2() < 0.5 ? -1 : 1) * (1 + R2() * 3.6);
+      const x = s.p[0] + (upright ? off : 0), y = s.p[1] + (upright ? 0 : off);
+      if (places.some((q) => Math.hypot(q[0] - x, q[1] - y) < 30) || !stands(x, y)) continue;
+      places.push([x, y]); put(x, y);
+      if (places.length % 3 === 0) { const nx = x + (upright ? 0 : 2.4), ny = y + (upright ? 2.4 : 0); if (stands(nx, ny)) put(nx, ny); }
+    }
+  }
+  City.drop = (b, gone = true) => { b.gone = gone; for (const e of b.boxes) e.gone = gone; };
+  City.restore = () => { for (const b of City.barrels) City.drop(b, false); };
 
   // ---------- ray casts ----------
   const CELL = 9, GX = 60, GY = 90, OX = -270, OY = -20; let cells = null;
   function grid() {
     cells = Array.from({ length: GX * GY }, () => []);
-    for (const b of City.boxes) {
+    for (const b of City.boxes) bin(b);
+  }
+  function bin(b) {
       const ex = Math.abs(b.ax[0]) * b.h[0] + Math.abs(b.ay[0]) * b.h[1] + Math.abs(b.az[0]) * b.h[2], ey = Math.abs(b.ax[1]) * b.h[0] + Math.abs(b.ay[1]) * b.h[1] + Math.abs(b.az[1]) * b.h[2];
       const x0 = clamp(Math.floor((b.c[0] - ex - OX) / CELL), 0, GX - 1), x1 = clamp(Math.floor((b.c[0] + ex - OX) / CELL), 0, GX - 1);
       const y0 = clamp(Math.floor((b.c[1] - ey - OY) / CELL), 0, GY - 1), y1 = clamp(Math.floor((b.c[1] + ey - OY) / CELL), 0, GY - 1);
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells[y * GX + x].push(b);
-    }
   }
   function boxT(b, p, d) {     // entry of the ray p + d*t into the box, or 2 when it misses within t <= 1
     const x = b.c[0] - p[0], y = b.c[1] - p[1], z = b.c[2] - p[2];
@@ -196,11 +224,11 @@ const City = {
     const D = sub(b, a), n = Math.max(1, Math.ceil(Math.hypot(D[0], D[1]) / CELL)), d = [D[0] / n, D[1] / n, D[2] / n];
     let p = a.slice(), ga = p[2] - City.ground(p[0], p[1]);
     for (let i = 0; i < n; i++) {
-      let best = 2, nn = null, soil = false;
+      let best = 2, nn = null, soil = false, who;
       const q = add(p, d);
       if (cells && Math.min(p[2], q[2]) < 40) {
         const x0 = Math.floor((Math.min(p[0], q[0]) - OX) / CELL), x1 = Math.floor((Math.max(p[0], q[0]) - OX) / CELL), y0 = Math.floor((Math.min(p[1], q[1]) - OY) / CELL), y1 = Math.floor((Math.max(p[1], q[1]) - OY) / CELL);
-        for (let y = Math.max(0, y0); y <= y1 && y < GY; y++) for (let x = Math.max(0, x0); x <= x1 && x < GX; x++) for (const o of cells[y * GX + x]) { const t = boxT(o, p, d); if (t < best) { best = t; nn = o.hit; } }
+        for (let y = Math.max(0, y0); y <= y1 && y < GY; y++) for (let x = Math.max(0, x0); x <= x1 && x < GX; x++) for (const o of cells[y * GX + x]) { if (o.gone) continue; const t = boxT(o, p, d); if (t < best) { best = t; nn = o.hit; who = o.barrel; } }
       }
       // the ground in three steps per cell
       let g0 = ga;
@@ -209,7 +237,7 @@ const City = {
         if (g1 <= 0) { const h = t - (g0 > 0 ? -g1 / (g0 - g1) : 1) / 3; if (h < best) { best = Math.max(0, h); soil = true; } g0 = g1; break; }
         g0 = g1;
       }
-      if (best <= 1) { const s = City.slope(p[0] + d[0] * best, p[1] + d[1] * best); return { t: (i + best) / n, p: add(p, d, best), n: soil || !nn ? norm([-s[0], -s[1], 1]) : nn, ground: soil }; }
+      if (best <= 1) { const s = City.slope(p[0] + d[0] * best, p[1] + d[1] * best); return { t: (i + best) / n, p: add(p, d, best), n: soil || !nn ? norm([-s[0], -s[1], 1]) : nn, ground: soil, barrel: soil ? undefined : who }; }
       ga = g0; p = q;
     }
     return null;

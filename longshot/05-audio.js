@@ -52,7 +52,7 @@ const Snd = {
       case 'hit': { const w = late(a.p), p = this.pan(a.p), v = vol(a.p); if (a.zone === 'plate') { this.tone(1900, 1500, 0.35, 0.18 * v, { type: 'triangle', when: w, pan: p }); this.tone(2870, 2500, 0.22, 0.1 * v, { when: w, pan: p }); } else { this.hiss(900, 140, 0.16, 0.5 * v, { when: w, pan: p }); this.tone(110, 48, 0.14, 0.45 * v, { when: w, pan: p }); } break; }
       case 'kill': if (b.zone === 'head') { this.tone(1320, 1310, 0.35, 0.09, { when: 0.05 }); this.tone(1980, 1970, 0.3, 0.05, { when: 0.05 }); } break;
       case 'impact': this.hiss(2600, 400, 0.16, 0.2 * vol(a.p), { when: late(a.p), pan: this.pan(a.p) }); break;
-      case 'blast': this.hiss(1100, 60, 0.9, 0.7 * vol(a), { when: late(a), pan: this.pan(a) }); this.tone(90, 28, 0.6, 0.6 * vol(a), { when: late(a), pan: this.pan(a) }); break;
+      case 'barrel': case 'blast': this.hiss(1100, 60, 0.9, 0.7 * vol(a), { when: late(a), pan: this.pan(a) }); this.tone(90, 28, 0.6, 0.6 * vol(a), { when: late(a), pan: this.pan(a) }); break;
       case 'shotdown': this.hiss(1800, 200, 0.4, 0.4); break;
       case 'spit': this.tone(1150, 300, SPIT_T, 0.1, { pan: this.pan(a.p), attack: 1.4 }); this.hiss(400, 90, 0.4, 0.3, { when: 0.1, pan: this.pan(a.p) }); break;
       case 'splash': this.hiss(1500, 90, 0.7, 0.8); this.tone(100, 30, 0.4, 0.7); this.hiss(5000, 2500, 1.5, 0.08, { type: 'highpass', when: 0.1 }); break;

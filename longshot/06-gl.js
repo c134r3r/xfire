@@ -145,7 +145,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const cube = []; for (let f = 0; f < 6; f++) { const ax = f >> 1, s = f & 1 ? 1 : -1, u = (ax + 1) % 3, w = (ax + 2) % 3; for (const [a, b] of s > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]) { const p = [0, 0, 0], q = [0, 0, 0]; p[ax] = s; p[u] = a; p[w] = b; q[ax] = s; cube.push(...p, ...q); } }
     const cb = this.buf(new Float32Array(cube)), inst = [[2, 4, 0], [3, 4, 4], [4, 4, 8], [5, 4, 12]];
     const B = new Float32Array(City.boxes.length * 16); City.boxes.forEach((b, i) => B.set([...b.c, b.cx, ...b.h, b.cy, ...b.q, ...b.col, b.seed], i * 16));
-    this.city = { v: vao(), n: City.boxes.length }; this.attr(cb, [[0, 3, 0], [1, 3, 3]], 6); this.attr(this.buf(B), inst, 16, true);
+    this.city = { v: vao(), n: City.boxes.length, d: B }; this.attr(cb, [[0, 3, 0], [1, 3, 3]], 6); this.city.b = this.buf(B, gl.DYNAMIC_DRAW); this.attr(this.city.b, inst, 16, true);
     this.gun = { v: vao(), n: 0, d: new Float32Array(16 * 16) }; this.attr(cb, [[0, 3, 0], [1, 3, 3]], 6); this.gun.b = this.buf(this.gun.d, gl.DYNAMIC_DRAW); this.attr(this.gun.b, inst, 16, true);
     // lumps: one ball for all of them
     const ball = [], RI = 10, SG = 16, pt = (a, b) => { const x = a / RI * Math.PI, y = b / SG * TAU; return [Math.sin(x) * Math.cos(y), Math.sin(x) * Math.sin(y), Math.cos(x)]; };
@@ -186,8 +186,8 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     this.rt = { f, c, d: z }; this.hdr = K.hdr(W, H); this.hf = K.fbo(this.hdr); this.blooms = [];
     for (let i = 0, bw = W, bh = H; i < (L.bloom || 1); i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); const t = K.hdr(bw, bh); this.blooms.push({ t, f: K.fbo(t), w: bw, h: bh }); }
   },
-  shadow() {
-    const gl = this.gl, K = this.K, S = Math.round(this.LV[this.level].sh * Math.min(1, Forge.testPx ? 0.5 : 1)); if (this.sm && this.sm.S === S) return; if (this.sm) { gl.deleteTexture(this.sm.t); gl.deleteFramebuffer(this.sm.f); }
+  shadow(again) {
+    const gl = this.gl, K = this.K, S = Math.round(this.LV[this.level].sh * Math.min(1, Forge.testPx ? 0.5 : 1)); if (this.sm && this.sm.S === S && !again) return; if (this.sm) { gl.deleteTexture(this.sm.t); gl.deleteFramebuffer(this.sm.f); }
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, S, S, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]);
@@ -201,16 +201,27 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     K.use(this.P('depthG')); gl.uniformMatrix4fv(K.cur.uVP, false, this.sm.m); gl.bindVertexArray(this.ground.v); gl.drawElements(gl.TRIANGLES, this.ground.n, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
   },
 
+  // a barrel that is gone has no size any more, in the picture and in the shadow map
+  barrels() {
+    const gl = this.gl, first = City.boxes.indexOf(City.barrels[0].boxes[0]); this.stale = false;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.city.b);
+    for (let i = first; i < City.boxes.length; i++) { const b = City.boxes[i], o = i * 16; this.city.d.set(b.gone ? [0, 0, 0] : b.h, o + 4); }
+    gl.bufferSubData(gl.ARRAY_BUFFER, first * 64, this.city.d, first * 16);
+    this.shadow(true);
+  },
+
   // ---------- particles ----------
   spawn(p, v, life, s0, s1, kind, col, a, delay = 0) { this.pend.push([p[0], p[1], p[2], Game.t + delay, v[0], v[1], v[2], life, s0, s1, kind, Math.random(), col[0], col[1], col[2], a]); },
   burst(n, p, dir, spread, sp, life, s0, s1, kind, col, a) { for (let i = 0; i < n; i++) { const k = rand(0.3, 1) * sp; this.spawn(p, [(dir[0] + rand(-spread, spread)) * k, (dir[1] + rand(-spread, spread)) * k, (dir[2] + rand(-spread, spread)) * k], life * rand(0.6, 1.2), s0 * rand(0.7, 1.3), s1 * rand(0.7, 1.3), kind, col, a); } },
   handle(name, a, b) {
+    if (name === 'barrel' || name === 'restock') this.stale = true;
     if (!this.on) return; const dust = [0.5, 0.4, 0.31];
     if (name === 'start') { this.flash = 0; this.pend.length = 0; }
     if (name === 'shot') { this.flash = 1; this.lens = [rand(-0.05, 0.05), -0.22]; }
     if (name === 'impact') { const n = a.n; this.burst(9, a.p, n, 0.5, 5, 1.7, 0.25, 1.7, 3, dust, 0.6); this.burst(8, a.p, n, 0.6, 9, 0.8, 0.05, 0.04, 4, [0.12, 0.09, 0.07], 1); if (!a.ground) this.burst(6, a.p, n, 0.7, 14, 0.35, 0.03, 0.02, 2, [1, 0.6, 0.25], 1); }
     if (name === 'hit') { const p = a.p, red = a.m.kind === 'spitter' ? [0.2, 0.3, 0.04] : [0.16, 0.012, 0.008], k = a.zone === 'head' ? 1.6 : 1; if (a.zone === 'plate') this.burst(16, p, [-b[0], -b[1], 0.3], 0.8, 16, 0.4, 0.03, 0.02, 2, [1, 0.7, 0.3], 1); else { this.burst(10 * k, p, b, 0.35, 5, 0.8, 0.12, 0.7 * k, 3, red, 0.75); this.burst(14 * k, p, [b[0], b[1], 0.4], 0.45, 7, 1.1, 0.055, 0.04, 4, red, 1); } }
     if (name === 'blast' || name === 'shotdown') { const g = [0.45, 0.7, 0.12], r = name === 'blast' ? b : 2.5; this.burst(16, a, [0, 0, 0.5], 1, r * 1.6, 1.4, 0.6, r * 0.45, 5, g, 0.55); this.burst(24, a, [0, 0, 0.8], 1, r * 2, 1.2, 0.07, 0.05, 2, [0.6, 1, 0.2], 1); this.burst(8, a, [0, 0, 0.7], 0.7, 4, 3, 0.8, r * 0.6, 3, [0.24, 0.23, 0.14], 0.5); }
+    if (name === 'barrel') { this.burst(14, a, [0, 0, 0.6], 1, 9, 0.8, 1.4, 4.5, 1, [1, 0.5, 0.2], 0.9); this.burst(30, a, [0, 0, 0.7], 1, 22, 1.1, 0.08, 0.05, 2, [1, 0.6, 0.2], 1); this.burst(12, a, [0, 0, 0.9], 0.7, 7, 3.5, 1, 6, 3, [0.09, 0.075, 0.07], 0.75); }
     if (name === 'splash') { const p = [0, 1.6, City.eye[2] - 0.9]; this.shake = 1; this.burst(22, p, [0, -0.2, 0.7], 1, 6, 1, 0.3, 1.4, 5, [0.45, 0.7, 0.12], 0.6); this.burst(30, p, [0, 0, 0.8], 1, 8, 1, 0.05, 0.04, 2, [0.6, 1, 0.2], 1); }
     if (name === 'hurt') this.shake = 1;
   },
@@ -260,7 +271,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   // radians per pixel of the window at the centre of the picture
   perPixel() { const c = this.camera(); return 2 * Math.tan(c.fov / 2) / innerHeight; },
   draw(dt) {
-    if (!this.on) return; const gl = this.gl, K = this.K, G = Game; this.time = (this.time || 0) + dt;
+    if (!this.on) return; if (this.stale) this.barrels(); const gl = this.gl, K = this.K, G = Game; this.time = (this.time || 0) + dt;
     const cam = this.camera(), inside = G.scope >= 1; this.flash = Math.max(0, this.flash - dt * 9); this.shake = Math.max(0, this.shake - dt * 2.2); const kl = Math.exp(-dt * 8); this.lens[0] *= kl; this.lens[1] *= kl;
     let f = cam.f; if (this.shake > 0) { const a = this.shake * this.shake * 0.018; f = norm(add(f, [rand(-a, a), 0, rand(-a, a)])); }
     const eye = cam.eye, asp = this.W / this.H, VP = mul4(perspMat(cam.fov, asp, inside ? 1.5 : 0.25, 2400), viewMat(eye, f)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), th = Math.tan(cam.fov / 2);

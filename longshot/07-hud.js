@@ -64,6 +64,7 @@ const Hud = {
     if (name === 'clear') this.say('Clear', '+20 health');
     if (name === 'hit') this.marker = a.zone === 'plate' ? -1 : 1;
     if (name === 'kill') { const z = { head: 'Head shot', sac: 'Sac burst', body: 'Kill', limb: 'Kill' }[b.zone] || 'Kill'; this.marker = 2; this.note(`${z}  ${Math.round(b.R)} m  +${fmt(b.pts)}`, b.zone === 'head' || b.zone === 'sac' ? 'hot' : ''); }
+    if (name === 'chain') { this.marker = 2; this.note(`${a.n >= 3 ? 'Chain' : 'Barrel'}  ${a.n} ${a.n > 1 ? 'kills' : 'kill'}  +${fmt(a.pts)}`, a.n >= 3 ? 'hot' : ''); }
     if (name === 'shotdown') { this.marker = 2; this.note('Shot down  +300', 'hot'); }
     if (name === 'hurt') this.note(a === 'spit' ? 'Hit by a spitter. Duck next time.' : 'One of them reached you', 'bad');
     if (name === 'dodged') this.note('Dodged');

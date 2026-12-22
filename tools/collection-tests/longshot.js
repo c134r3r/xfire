@@ -118,6 +118,26 @@ suite(async ({ ok, open, mode }) => {
   ok('brute: armour holds, the head does not', zones.plate > 200 && zones.head, zones);
   ok('a hit leg slows, shots wake the neighbours', zones.lame < 1 && zones.woke !== 'idle' && zones.heard, zones);
 
+  // a barrel between three: one shot, all dead, half again on top; gone until the next wave
+  const keg = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, C = L.City, out = { places: 0 }; T.clear(); G.restock(); T.scope();
+    const free = (p) => { const a = L.Bal.solve(G.eye(), p, [0, 0, 0], 0), b = L.Bal.fire(G.eye(), a[0], a[1], 0), end = a[2] / L.Bal.V - 0.006; for (let t = 0; t < end; t += 0.02) if (C.cast(L.Bal.at(b, t), L.Bal.at(b, Math.min(end, t + 0.02)))) return false; return true; };
+    const centre = (b) => b.p; out.places = C.barrels.filter((b, i) => !C.barrels.slice(0, i).some((o) => L.len(L.sub(o.p, b.p)) < 9)).length;
+    // streets run at every 54 m: how far the farthest barrel stands from the middle of one
+    const off = (v) => Math.abs(((v % 54) + 54) % 54 - 27);
+    out.street = Math.max(...C.barrels.map((b) => Math.min(off(b.p[0]), off(b.p[1] - 163 + 27))));
+    const k = C.barrels.findIndex((b) => free(b.p) && C.barrels.some((o) => o !== b && L.len(L.sub(o.p, b.p)) < 9)), b = C.barrels[k], mate = C.barrels.find((o) => o !== b && L.len(L.sub(o.p, b.p)) < 9);
+    const men = [[-3, 0], [3, 0], [0, 3]].map(([x, y]) => T.put('husk', centre(b)[0] + x, centre(b)[1] + y));
+    const a = L.Bal.solve(G.eye(), b.p, [0, 0, 0], 0); T.still(); G.yaw = a[0]; G.pitch = a[1]; const s0 = G.score; G.trigger();
+    let first = 0, second = 0; for (let i = 0; i < 120; i++) { T.run(1); if (b.gone && !first) first = i; if (mate.gone && !second) second = i; }
+    out.dead = men.filter((m) => m.dead).length; out.points = G.score - s0; out.delay = (second - first) / 60; out.through = !C.cast(L.add(b.p, [-1, 0, 0.3]), L.add(b.p, [1, 0, 0.3]));
+    T.run(1); G.wave = 0; G.nextWave(); L.Horde.clear(); out.back = !b.gone && !mate.gone && !!C.cast(L.add(b.p, [-1, 0, 0.3]), L.add(b.p, [1, 0, 0.3]));
+    return out;
+  });
+  ok('barrels: 20 to 25 places, at most 6 m off the middle of a street', keg.places >= 20 && keg.places <= 25 && keg.street <= 6, [keg.places, keg.street]);
+  ok('barrels: one shot takes three, chain pays half again, the next goes 0.25 s later', keg.dead === 3 && keg.points === 450 && Math.abs(keg.delay - 0.25) < 0.05, keg);
+  ok('barrels: gone for bullets and sight, back with the next wave', keg.through && keg.back, keg);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

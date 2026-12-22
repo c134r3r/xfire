@@ -17,6 +17,7 @@ const Game = {
   yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, zoom: 1, z: ZOOMS[1],
   ammo: RIFLE.mag, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, swayT: 0, sway: [0, 0], kick: 0, kickV: 0,
   duck: 0, ducking: false, bullets: [], range: 0, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null,
+  fuses: [],
   listeners: [], on(name, a, b) { for (const f of this.listeners) f(name, a, b); },
 
   eye() { return [City.eye[0], City.eye[1], City.eye[2] - this.duck * 0.95]; },
@@ -24,12 +25,13 @@ const Game = {
   aim() { return [this.yaw + this.sway[0] + this.slipYaw, clamp(this.pitch + this.sway[1] + this.kick + this.slipPitch, LIMIT.down, LIMIT.up + 0.05)]; },
   behind(yaw, pitch) { const f = dirOf(yaw, pitch), r = [Math.cos(yaw), -Math.sin(yaw), 0]; return add(add(add(this.eye(), f, -VIEW.back), r, VIEW.right), [0, 0, 1], VIEW.up); },
 
+  restock() { this.fuses.length = 0; City.restore(); this.on('restock'); },
   start() {
-    Horde.clear(); this.bullets.length = 0;
+    Horde.clear(); this.bullets.length = 0; this.restock();
     Object.assign(this, { state: 'play', wave: 0, score: 0, hp: 100, t: 0, rest: 2.5, wind: 0, windTo: 0, yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, ammo: RIFLE.mag, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, kick: 0, kickV: 0, duck: 0, ducking: false, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null });
     this.on('start');
   },
-  menu() { this.state = 'menu'; Horde.clear(); this.bullets.length = 0; this.scope = 0; this.want = false; this.duck = 0; this.ducking = false; this.populate(3); for (const m of Horde.list) m.wake = 1e9; },
+  menu() { this.state = 'menu'; Horde.clear(); this.bullets.length = 0; this.restock(); this.scope = 0; this.want = false; this.duck = 0; this.ducking = false; this.populate(3); for (const m of Horde.list) m.wake = 1e9; },
 
   // ---- waves ----
   mix(w) { return { husk: Math.min(22, 3 + Math.floor(w * 1.5)), runner: w < 2 ? 0 : Math.min(16, Math.floor(w * 1.05)), spitter: w < 3 ? 0 : Math.min(7, Math.floor((w - 1) / 2)), brute: w < 4 ? 0 : Math.min(8, Math.floor((w - 1) / 3)) }; },
@@ -44,7 +46,7 @@ const Game = {
     Horde.skin();
   },
   nextWave() {
-    this.wave++; this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave));
+    this.wave++; this.restock(); this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave));
     if (this.wave > 1) this.hp = Math.min(100, this.hp + 20);
     this.populate(this.wave); this.on('wave', this.wave);
   },
@@ -103,9 +105,25 @@ const Game = {
     m.dead = TICK; m.noHead = zone === 'head'; this.kills++; m.drop(at, push);
     if (m.kind === 'spitter' && (zone === 'sac' || m.charge > 0.3)) this.blast(at, 7, m);
   },
-  blast(at, r, by) {
-    this.on('blast', at, r);
+  blast(at, r, by, what = 'blast') {
+    this.on(what, at, r);
     for (const m of Horde.list) if (!m.dead && m !== by) { const c = add(m.p, [0, 0, 1]), d = len(sub(c, at)); if (d < r) { const p = norm(sub(c, at)); m.hp -= 260 * (1 - d / r) + 60; m.flinch = 1; if (m.hp <= 0) { this.score += m.K.score; this.kill(m, at, [p[0] * 9, p[1] * 9, 6], 'blast'); } } }
+  },
+  // A barrel: everything around it, and the barrels beside it a quarter second later.
+  // All that follows from one shot is one chain; from three dead on it pays half again.
+  boom(k, chain = { n: 0, pts: 0, open: 0, at: null }) {
+    const b = City.barrels[k]; if (b.gone) return this.settle(chain);
+    City.drop(b); chain.at = b.p;
+    const kills = this.kills, score = this.score;
+    this.blast(b.p, 9, null, 'barrel'); this.scare(b.p, 32);
+    chain.n += this.kills - kills; chain.pts += this.score - score;
+    City.barrels.forEach((o, j) => { if (!o.gone && len(sub(o.p, b.p)) < 9 && !this.fuses.some((f) => f.k === j)) { this.fuses.push({ k: j, t: 0.25, chain }); chain.open++; } });
+    this.settle(chain);
+  },
+  settle(chain) {
+    if (chain.open || !chain.n) return;
+    if (chain.n >= 3) { const extra = Math.round(chain.pts / 2); this.score += extra; chain.pts += extra; }
+    this.on('chain', chain);
   },
   hurtBy(n, why) {
     if (this.state !== 'play') return;
@@ -146,6 +164,7 @@ const Game = {
       const [y, p] = this.aim(), e = this.eye(), far = add(e, dirOf(y, p), 1000), c = City.cast(e, far), h = Horde.hit(e, far); this.range = h && (!c || h.t < c.t) ? h.t * 1000 : c ? c.t * 1000 : 0;
     }
     this.fly(dt); this.lob(dt);
+    for (let i = this.fuses.length - 1; i >= 0; i--) { const f = this.fuses[i]; if ((f.t -= dt) > 0) continue; this.fuses.splice(i, 1); f.chain.open--; this.boom(f.k, f.chain); }
   },
   rangeN: 0,
   fly(dt) {
@@ -155,6 +174,7 @@ const Game = {
       for (const l of Horde.spits) { const d = sub(b.p, b.q), k = clamp(dot(sub(l.p, b.q), d) / dot(d, d), 0, 1); if (len(sub(add(b.q, d, k), l.p)) < 0.95 && (!c || k < c.t)) s = l; }
       if (s) { Horde.spits.splice(Horde.spits.indexOf(s), 1); this.hits++; this.streak++; this.score += 300; this.last = { pts: 300, R: len(sub(s.p, City.eye)), zone: 'spit', t: this.t }; this.on('shotdown', s.p, this.last); this.bullets.splice(i, 1); continue; }
       if (h && (!c || h.t <= c.t)) { this.wound(h, b); this.scare(h.p, 32); this.bullets.splice(i, 1); continue; }
+      if (c && c.barrel !== undefined) { this.hits++; this.streak++; this.boom(c.barrel); this.bullets.splice(i, 1); continue; }
       if (c || b.t > Bal.MAX_T) { this.streak = 0; if (c) { this.on('impact', c); this.scare(c.p, 24); } this.bullets.splice(i, 1); }
     }
   },
