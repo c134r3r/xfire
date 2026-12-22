@@ -1,11 +1,11 @@
 'use strict';
-// Launcher: six tiles with all targets and pictures, arrow keys, Enter, the last game
+// Launcher: seven tiles with all targets and pictures, arrow keys, Enter, the last game
 // stays chosen, tap-then-tap on touch, and over http the burning picture comes up.
 const fs = require('fs');
 const path = require('path');
 const { suite, serve, frames, until, ROOT } = require('./lib');
 
-const KEYS = ['xfire', 'ironclad', 'underworks', 'warhead', 'neonregent', 'dustline'];
+const KEYS = ['xfire', 'ironclad', 'underworks', 'warhead', 'neonregent', 'dustline', 'longshot'];
 const state = (page) => page.evaluate(() => ({
   sel: document.querySelector('.tile.sel')?.dataset.key,
   title: document.getElementById('title').textContent.replace(/\s/g, ''),
@@ -15,9 +15,9 @@ const leftFor = async (page, file) => { await page.waitForURL((u) => u.pathname.
 
 suite(async ({ ok, open, mode }) => {
   const page = await open('index.html');
-  await until(page, () => document.querySelectorAll('.tile img').length === 6 && [...document.querySelectorAll('.tile img')].every((i) => i.complete && i.naturalWidth > 0));
+  await until(page, () => document.querySelectorAll('.tile img').length === 7 && [...document.querySelectorAll('.tile img')].every((i) => i.complete && i.naturalWidth > 0));
   const tiles = await page.evaluate(() => [...document.querySelectorAll('.tile')].map((t) => ({ key: t.dataset.key, href: t.getAttribute('href'), img: t.querySelector('img').getAttribute('src') })));
-  ok('six tiles', tiles.length === 6 && KEYS.every((k, i) => tiles[i].key === k), tiles.map((t) => t.key));
+  ok('seven tiles', tiles.length === 7 && KEYS.every((k, i) => tiles[i].key === k), tiles.map((t) => t.key));
   const missing = tiles.flatMap((t) => [t.href, t.img, `assets/collection/${t.key}.webp`]).filter((f) => !fs.existsSync(path.join(ROOT, f)));
   ok('every target and picture exists', missing.length === 0, missing);
 

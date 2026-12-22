@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'dustline.html'];
+const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'dustline.html', 'longshot.html'];
 // <script src> and <link href> that are neither under assets/ nor on another server
 const LOCAL = /(<(?:script|link)\b[^<>]*?\s(?:src|href)=")((?!assets\/|[a-z]+:|\/\/)[^"?]+\.(?:js|css))\?v=([^"&]*)(")/g;
 const EXTRA = [
