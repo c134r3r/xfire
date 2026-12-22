@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222e">
+<link rel="stylesheet" href="shared/ui.css?v=20261222f">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -196,7 +196,7 @@ body:not(.ingame) .tbtn { display: none !important; }
 .tbtn {
   position: absolute;
   z-index: 6;
-  width: 46px; height: 38px;
+  width: 46px; height: 40px;
   display: none;
   background: rgba(14,9,7,0.75);
   border: 1px solid var(--line);
@@ -207,6 +207,7 @@ body:not(.ingame) .tbtn { display: none !important; }
   pointer-events: auto;
 }
 body.touch .tbtn { display: block; }
+body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons */
 
 #rotateHint {
   display: none;
@@ -367,8 +368,8 @@ body.touch .tbtn { display: block; }
   #comboVal { font-size: 13px; }
   #comboBar { width: 44px !important; }
   #hiddenTag { font-size: 8px; letter-spacing: 1px; }
-  .tbtn { width: 38px; height: 30px; font-size: 13px; top: 6px !important; }
-  #touchPause { left: calc(50% - 41px) !important; }
+  .tbtn { width: 40px; height: 40px; font-size: 13px; top: 6px !important; }
+  #touchPause { left: calc(50% - 43px) !important; }
   #touchFullscreen { left: calc(50% + 3px) !important; }
   #bossBar { top: 42px; }
   #bossName { font-size: 9px; letter-spacing: 3px; }
@@ -508,7 +509,7 @@ body.touch .tbtn { display: block; }
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222e"></script>
+<script src="shared/forge.js?v=20261222f"></script>
 <script>
 'use strict';
 // ============================================================

@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222e">
+<link rel="stylesheet" href="shared/ui.css?v=20261222f">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -133,8 +133,9 @@ body.touch.ingame #touch { display: block; }
 #bFire { width: 70px; height: 70px; right: 110px; bottom: 18px; border-color: rgba(255,122,46,0.7); }
 #bMelee { width: 58px; height: 58px; right: 104px; bottom: 102px; border-color: rgba(255,216,74,0.7); }
 #bDash { width: 50px; height: 50px; right: 30px; bottom: 120px; }
-.tbtn { position: absolute; top: 8px; width: 40px; height: 32px; border-radius: 8px; pointer-events: auto; background: rgba(14,9,7,0.7); border: 1px solid var(--line); color: var(--accent-hi); font: 13px var(--font-display); }
+.tbtn { position: absolute; top: 8px; width: 40px; height: 40px; border-radius: 8px; pointer-events: auto; background: rgba(14,9,7,0.7); border: 1px solid var(--line); color: var(--accent-hi); font: 13px var(--font-display); }
 
+body.touch #bossBar { top: 54px; }   /* below the pause button */
 #rotateHint {
   display: none; position: fixed; inset: 0; z-index: 300; background: var(--bg); color: var(--accent-hi);
   flex-direction: column; justify-content: center; align-items: center; gap: 14px;
@@ -223,6 +224,8 @@ body.touch.ingame #touch { display: block; }
 /* the menu: UNDERWORKS' own parts on top of shared/ui.css */
 #menuScreen, #coopScreen { --accent: #57e0c8; }
 #menuScreen .btn:not(.secondary), #coopScreen .btn:not(.secondary) { color: #06231e; } #coopScreen .btn:not(.secondary):hover { background: #86f0dd; }
+/* wide screens: room for the whole name (the panel's left padding grows with the window) */
+@media (min-width: 861px) and (orientation: landscape) { #menuScreen.lead > .panel { width: min(46vw, calc(640px + 6vw)); } }
 #coopScreen { background: rgba(6, 4, 4, 0.66); } .ui .pre { letter-spacing: 0; font: 600 18px var(--hd); color: var(--accent-hi); margin: 0 0 4px; }
 #menuScreen .tabs .mode[data-mode="2"].on { background: var(--plate-3); border-color: transparent; border-bottom-color: #ff8ec0; }
 #menuScreen .levels { margin: 14px 0 0; gap: 10px; }
@@ -371,8 +374,8 @@ body.touch.ingame #touch { display: block; }
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222e"></script>
-<script src="underworks-fx.js?v=20261222e"></script>
+<script src="shared/forge.js?v=20261222f"></script>
+<script src="underworks-fx.js?v=20261222f"></script>
 <script>
 'use strict';
 // ============================================================

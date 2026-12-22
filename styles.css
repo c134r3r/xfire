@@ -1006,3 +1006,19 @@ body.touch-device .hover-tip { display: none !important; }
 /* narrow sidebars: the four tab names must fit side by side */
 @media (max-width: 1200px) { .build-tab { font-size: 13px; } }
 @media (pointer: coarse) and (max-width: 1000px) { .build-tab { font-size: 12px; } }
+
+/* the setup screen: room for the longest faction line */
+#settingsMenu .menu-container { width: min(92vw, 520px); }
+.setting-group select { max-width: 310px; }
+/* fingers: nothing lower than 40px */
+@media (pointer: coarse) {
+    .setting-group select { min-height: 40px; }
+    #tcPause, #tcFullscreen { height: 40px; }
+    .build-tab { min-height: 40px; }
+}
+/* a phone on its side: end screens whole without scrolling, the menu below the painted logo */
+@media (max-height: 520px) {
+    .menu-title, .menu-title.victory-title, .menu-title.defeat-title { font-size: 30px; }
+    .stats-box > div:last-child { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }
+    #mainMenu { align-items: flex-end; padding-bottom: 8px; }
+}

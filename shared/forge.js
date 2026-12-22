@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261222e' };
+const Forge = window.Forge = { VERSION: '20261222f' };
 
 // ---- GLSL shared by several programs ----
 const NOISE = `

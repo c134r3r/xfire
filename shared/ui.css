@@ -57,6 +57,8 @@
 .ui details.more summary { cursor: pointer; font: 600 17px var(--hd); color: var(--text); width: fit-content; }
 .ui details.more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .ui details.more[open] summary { margin-bottom: 4px; }
+/* a phone on its side: the figures of an end screen stand in two columns, so the buttons stay in view */
+@media (max-height: 520px) { .ui .stats { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; } .ui .stats .row { padding: 4px 0; } }
 /* a choice of a few: flat tabs with the accent below the active one */
 .ui .tabs { display: flex; gap: 4px; justify-content: flex-start; margin: 20px 0 0; }
 .ui .tabs button { height: 38px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: rgba(44, 34, 28, 0.8); color: var(--muted); font: 600 17px var(--hd); letter-spacing: 0; cursor: pointer; }

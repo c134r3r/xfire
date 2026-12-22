@@ -84,13 +84,13 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 6. Bildkontrolle in allen Größen
 
-- [ ] Launcher, Menü, laufendes Spiel, Pause und Endbild von XFIRE, IRONCLAD, UNDERWORKS und
+- [x] Launcher, Menü, laufendes Spiel, Pause und Endbild von XFIRE, IRONCLAD, UNDERWORKS und
   WARHEAD in 1280 x 720, 1366 x 768, 1920 x 1080, 2560 x 1440, dazu Berührungsgeräte
   844 x 390, 390 x 844 und 820 x 1180. Skript nach `tools/collection-tests/screenshots.js`,
   Bilder nach `tools/collection-tests/out/` (in `.gitignore`). Jedes Bild ansehen.
-- [ ] Prüfen: nichts abgeschnitten, kein Text über Text, Text auf hellem Bild lesbar,
+- [x] Prüfen: nichts abgeschnitten, kein Text über Text, Text auf hellem Bild lesbar,
   Knöpfe mindestens 40 px hoch auf Berührungsgeräten.
-- [ ] Reine CSS-Abstände direkt beheben, alles andere unter "Funde".
+- [x] Reine CSS-Abstände direkt beheben, alles andere unter "Funde".
 
 ## 7. Bedienung per Tastatur
 
@@ -149,3 +149,9 @@ nächsten Laden. Es fehlt nur die Bedienung.
 | --- | --- |
 | Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | wartet auf Freigabe zum Löschen |
 | UNDERWORKS: Ebenen im Koop-Modus und "Co-op keys" brachen mit `TypeError` ab (`#coopScreen .pre` gibt es seit dem neuen Menü nicht mehr), Koop war damit nicht startbar | in Punkt 2 behoben (die eine Zeile entfernt), sonst wäre der Rauchtest nicht grün |
+| Bildkontrolle, mit CSS behoben: UNDERWORKS-Titel bei 1920 und 2560 abgeschnitten; XFIRE-Fraktionszeile abgeschnitten, Menü quer auf dem Handy über dem Logo; Endbilder von XFIRE, IRONCLAD und UNDERWORKS quer auf dem Handy mit Knöpfen unterhalb des Rands; "Turn-based strategy" im Launcher bei 390 px gekürzt; Auswahlfelder, Reiter und Pause-/Vollbildknöpfe unter 40 px; Boss-Balken unter den Pause-Knöpfen | in Punkt 6 behoben |
+| WARHEAD auf Berührung: nach einem Highscore lassen sich die Initialen nicht bestätigen (links/rechts ändert nur den Buchstaben, die Launch-Fläche wirkt nur im laufenden Spiel). Die Eingabe endet erst durch Neuladen. Nachgestellt mit Tipps bei 390 x 844 | offen (kein CSS) |
+| WARHEAD auf Berührung, quer (844 x 390): der runde Pause-Knopf liegt über den letzten Ziffern der Punkteanzeige | offen (Canvas-Aufbau, kein CSS) |
+| XFIRE auf Berührung: Meldungen nennen Tasten ("Space: jump there") | offen (Text, kein CSS) |
+| XFIRE, IRONCLAD und UNDERWORKS zeigen im Hochformat nur den Dreh-Hinweis, auch auf Tablets (820 x 1180) | so gebaut, nichts geändert |
+| Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
