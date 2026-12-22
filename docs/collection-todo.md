@@ -121,11 +121,26 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 10. Listen im laufenden Spiel ohne `splice`
 
-- [ ] `ironclad.html` und `game-engine.js`: wo in jedem Schritt aus Listen mit mehr als etwa
+- [x] `ironclad.html` und `game-engine.js`: wo in jedem Schritt aus Listen mit mehr als etwa
   50 Einträgen einzeln entfernt wird, stattdessen in einem Durchgang verdichten (Reihenfolge
   erhalten). Kleine Listen so lassen.
-- [ ] Vorher und nachher mit `tools/collection-tests/frame-cost.js` messen, Werte in den Commit.
+- [x] Vorher und nachher mit `tools/collection-tests/frame-cost.js` messen, Werte in den Commit.
   Wird nichts messbar besser, die Änderung verwerfen und das hier notieren.
+
+Ergebnis: ausprobiert (`game.bullets`, `game.ebullets`, `game.decals`, `game.projectiles` in einem
+Durchgang verdichtet) und verworfen, weil nichts messbar besser wird. `frame-cost.js`, ohne
+WebGL, je 4 Läufe zu 12 s, Median / p95 in ms:
+
+| Spiel | vorher | nachher |
+| --- | --- | --- |
+| IRONCLAD | 8,7/29,7 · 5,5/10,3 · 7,9/14,9 · 9,0/18,6 | 7,4/19,2 · 6,4/11,4 · 8,7/18,0 · 7,3/19,2 |
+| XFIRE | 4,2/8,6 · 4,5/9,2 · 4,5/9,1 · 4,4/9,4 | 4,2/7,8 · 5,6/13,0 · 4,6/9,4 · 4,7/9,6 |
+
+In 20 s Spiel: höchstens 110 Spuren am Boden (XFIRE, 0,1 fallen je Schritt weg), 28 eigene
+Geschosse (IRONCLAD), 11 Projektile (XFIRE). Das Entfernen allein kostet so 0,6 us je Schritt,
+selbst bei 500 Einträgen und 25 Abgängen nur 7 us. `parts` und `treads` in IRONCLAD werden
+schon in einem Durchgang verdichtet. Die Partikel in `render.js` (XFIRE, rund 130, 4 je Schritt)
+standen nicht im Punkt.
 
 ## 11. Lint
 
