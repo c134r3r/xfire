@@ -691,7 +691,7 @@ function drawEntityOverlay(e) {
             }
         }
         if (e.group && e.playerId === 0 && (selected || showAll)) {
-            ctx.font = `bold ${Math.round(10 * k)}px Bahnschrift, Arial`;
+            ctx.font = `600 ${Math.round(12 * k)}px Barlow Condensed, Arial Narrow, Arial`;
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#000';
@@ -1105,7 +1105,7 @@ function drawDamageNumbers() {
         const y = s.y - 18 * zoom - dmg.offsetY;
         ctx.globalAlpha = Math.min(1, dmg.life * 2);
         const size = dmg.isCritical ? 15 : dmg.isWeak ? 10 : 12;
-        ctx.font = `bold ${size}px Bahnschrift, 'Segoe UI', Arial`;
+        ctx.font = `700 ${Math.round(size * 1.15)}px Barlow Condensed, Arial Narrow, Arial`;
         ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.lineWidth = 3;
         const text = dmg.damage + (dmg.isCritical ? '!' : '');
@@ -1215,7 +1215,7 @@ function drawBuildingPreview(role) {
 
     if (reason) {
         ctx.save();
-        ctx.font = 'bold 12px Bahnschrift, Arial';
+        ctx.font = '600 14px Barlow Condensed, Arial Narrow, Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const tw = ctx.measureText(reason).width + 16;
@@ -1248,7 +1248,7 @@ function drawObjectives() {
     ctx.textAlign = 'left';
     let y = 12;
     if (flash) {
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         const text = '✔  ' + flash.text;
         const w = ctx.measureText(text).width + 24;
         ctx.globalAlpha = Math.min(1, (flash.until - Date.now()) / 600);
@@ -1259,13 +1259,13 @@ function drawObjectives() {
         y += 34;
     }
     if (obj) {
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         const w = ctx.measureText(obj.text).width + 26;
         hudPanel(10, y, w, 40, 'rgba(242,162,58,0.7)');
         ctx.fillStyle = '#f2a23a';
-        ctx.font = 'bold 10px Bahnschrift, Arial';
+        ctx.font = '600 12px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillText('OBJECTIVE', 22, y + 11);
-        ctx.font = 'bold 13px Bahnschrift, Arial';
+        ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillStyle = '#f3e6c8';
         ctx.fillText(obj.text, 22, y + 27);
     }
@@ -1307,7 +1307,7 @@ function drawGuideArrow(wx, wy) {
 
 function drawModeHint(text, color) {
     ctx.save();
-    ctx.font = 'bold 13px Bahnschrift, Arial';
+    ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width + 32;
@@ -1328,7 +1328,7 @@ function drawBanner() {
     const age = Date.now() - (game.banner.start || 0);
     ctx.save();
     ctx.globalAlpha = Math.min(1, left / 600, age / 150);
-    ctx.font = 'bold 16px Bahnschrift, Arial';
+    ctx.font = '600 19px Barlow Condensed, Arial Narrow, Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(game.banner.text).width + 48;
@@ -1380,7 +1380,7 @@ function drawHelpOverlay() {
     ctx.save();
     hudPanel(x, y, w, h, 'rgba(242,162,58,0.7)');
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 16px Bahnschrift, Arial';
+    ctx.font = '600 19px Barlow Condensed, Arial Narrow, Arial';
     ctx.fillStyle = '#f2a23a';
     ctx.textAlign = 'center';
     ctx.fillText('CONTROLS', cw / 2, y + 22);
@@ -1388,17 +1388,17 @@ function drawHelpOverlay() {
     const split = x + w * 0.42;
     for (const [title, lines] of sections) {
         ctx.textAlign = 'left';
-        ctx.font = 'bold 11px Bahnschrift, Arial';
+        ctx.font = '600 13px Barlow Condensed, Arial Narrow, Arial';
         ctx.fillStyle = '#8a857a';
         ctx.fillText(title, x + 18, ly);
         ly += rowH * 0.9;
         for (const [k, v] of lines) {
             ctx.textAlign = 'right';
-            ctx.font = 'bold 13px Bahnschrift, Arial';
+            ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
             ctx.fillStyle = '#ffd890';
             ctx.fillText(k, split, ly);
             ctx.textAlign = 'left';
-            ctx.font = '13px Bahnschrift, Arial';
+            ctx.font = '600 15px Barlow Condensed, Arial Narrow, Arial';
             ctx.fillStyle = '#d8d4cc';
             ctx.fillText(v, split + 14, ly);
             ly += rowH;

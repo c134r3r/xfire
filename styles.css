@@ -2,7 +2,7 @@
    XFire - HUD & menu styles
    Wasteland command console: gunmetal panels, amber accents,
    team blue for everything that is yours.
-   Local font stacks only - no external requests.
+   Fonts, buttons and plates follow shared/ui.css, like every other game.
    ============================================ */
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -28,9 +28,9 @@
     --oil: #e8c45a;
     --tech: #c58bff;
     --sidebar-width: clamp(232px, 21vw, 288px);
-    --font-ui: 'Rajdhani', 'Barlow Semi Condensed', 'Bahnschrift', 'Segoe UI', 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
-    --font-display: 'Orbitron', 'Bahnschrift', 'Eurostile', 'Segoe UI', Arial, sans-serif;
-    --font-num: 'Bahnschrift', 'Segoe UI', 'Roboto Mono', ui-monospace, monospace;
+    --font-ui: Barlow, 'Segoe UI', sans-serif;
+    --font-display: "Barlow Condensed", 'Arial Narrow', sans-serif;
+    --font-num: "Barlow Condensed", 'Arial Narrow', sans-serif;
 }
 
 html, body { height: 100%; }
@@ -537,7 +537,7 @@ kbd {
     padding-bottom: 12vh;
     background:
         linear-gradient(180deg, rgba(5, 6, 8, 0.15) 0%, rgba(5, 6, 8, 0.25) 55%, rgba(5, 6, 8, 0.85) 100%),
-        url('assets/mainmenu-bg.png') center / cover no-repeat,
+        url('assets/keyart.webp') center / cover no-repeat,
         #0d0e10;
 }
 .fullscreen-overlay.hidden { display: none; }
@@ -969,3 +969,37 @@ body.touch-device .hover-tip { display: none !important; }
     .bg-fx > i { animation: none !important; }
     .bg-fx .shot { display: none; }
 }
+
+/* ============================================
+   MENUS IN THE COLLECTION'S SHARED LOOK (shared/ui.css)
+   ============================================ */
+:root { --accent: #ff7a2e; --amber: #ff9438; --amber-hi: #ffb868; }
+.menu-container, #mainMenu .menu-container {
+    background: rgba(23, 17, 14, 0.94); border: 0; border-top: 3px solid var(--accent); border-radius: 0; box-shadow: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none; text-align: left;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+.menu-container::before { display: none; }
+#mainMenu .menu-container { background: rgba(23, 17, 14, 0.86); width: min(92vw, 420px); }
+#mainMenu .menu-buttons { margin-top: 0; }
+.menu-title, .menu-title.victory-title, .menu-title.defeat-title { font: 700 44px/0.96 var(--font-display); letter-spacing: 0; background: none; color: var(--text); text-transform: uppercase; }
+.menu-title.victory-title { color: var(--good); } .menu-title.defeat-title { color: var(--bad); }
+.menu-btn {
+    border: 0; border-radius: 0; box-shadow: none; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+    padding: 11px 24px 12px; font: 700 20px/1.2 var(--font-display); letter-spacing: 0.01em; text-transform: none; text-align: center; color: #1c0e05; background: var(--accent); transition: background 0.15s;
+}
+.menu-btn:hover { filter: none; transform: none; box-shadow: none; background: #ff9450; }
+.menu-btn:active { transform: none; background: #e8661b; }
+.menu-btn:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
+.menu-btn.secondary { background: #2c221c; box-shadow: none; font-weight: 600; }
+.menu-btn.secondary:hover { background: #40322a; color: var(--text); box-shadow: none; }
+.settings-panel, .stats-box, .pause-settings { background: none; box-shadow: none; border-radius: 0; padding: 0; }
+.setting-group { margin-bottom: 0; padding: 7px 0; border-bottom: 1px solid rgba(255, 236, 214, 0.1); }
+.setting-group label { font: 500 16px var(--font-ui); letter-spacing: 0; text-transform: none; color: #b9aa9b; }
+.setting-group select { border: 0; border-bottom: 2px solid rgba(255, 236, 214, 0.26); border-radius: 0; background: #2c221c; font: 500 15px var(--font-ui); padding: 7px 10px; }
+.setting-group select:focus-visible { border-color: var(--accent); outline: 0; }
+.mixer-row label { text-align: left; font-size: 15px; } .toggle-setting { justify-content: flex-start; margin-left: 82px; }
+.loading-text { font: 600 18px var(--font-display); letter-spacing: 0; }
+.hud-logo { font: 700 24px/1 var(--font-display); letter-spacing: 0; }
+.hud-faction { font: 600 15px var(--font-display); letter-spacing: 0; text-transform: capitalize; }
+.build-tab { font: 600 14.5px/1 var(--font-display); letter-spacing: 0; }

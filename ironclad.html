@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
+<link rel="stylesheet" href="shared/ui.css?v=20261221d">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -24,8 +25,8 @@
   --player: #5fd4e6;
   --enemy: #ff4b3e;
   --good: #57e07a;
-  --font-display: 'Arial Black', 'Arial Bold', 'Helvetica Neue', Verdana, sans-serif;
-  --font-ui: 'Segoe UI', 'Trebuchet MS', 'DejaVu Sans', sans-serif;
+  --font-display: "Barlow Condensed", 'Arial Narrow', sans-serif;
+  --font-ui: Barlow, 'Segoe UI', sans-serif;
 }
 
 html, body {
@@ -54,7 +55,6 @@ html, body {
   cursor: crosshair;
   touch-action: none;
   border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(255,122,46,0.18), 0 30px 80px rgba(0,0,0,0.6);
 }
 body.touch #gameCanvas { border-radius: 0; box-shadow: none; }
 
@@ -265,7 +265,7 @@ body.touch .tbtn { display: block; }
   line-height: 1;
   text-shadow: 0 0 30px rgba(255,122,46,0.7), 0 4px 0 #5a1f06;
 }
-.title.defeat { color: var(--enemy); text-shadow: 0 0 30px rgba(255,75,62,0.7), 0 4px 0 #4a0a06; }
+.ui .title.defeat { color: var(--enemy); }
 .subtitle { color: var(--muted); font-size: 13px; letter-spacing: 6px; margin: 10px 0 22px; text-transform: uppercase; }
 
 .controls {
@@ -393,6 +393,15 @@ body.touch .tbtn { display: block; }
   #banner { font-size: 36px; letter-spacing: 7px; }
   #callout { font-size: 22px; }
 }
+/* the menu: IRONCLAD's own parts on top of shared/ui.css */
+#menuScreen .legend { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin: clamp(14px, 3vh, 28px) 0 0; }
+#menuScreen .legend .item { padding: 0; background: none; border-radius: 0; font: 600 15px/1.15 var(--hd); letter-spacing: 0; text-transform: capitalize; }
+#menuScreen .legend span { font: 400 12.5px/1.25 var(--ui); color: var(--muted); text-transform: none; }
+#menuScreen .legend img { width: 26px; height: 26px; }
+#gameCanvas { border-radius: 0; }
+@media (max-width: 1100px) { #menuScreen .legend { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-height: 640px) { #menuScreen .legend span { display: none; } #menuScreen .legend { gap: 6px 12px; } }
+@media (max-height: 460px) { #menuScreen .legend, #menuScreen .hint { display: none; } }
 </style>
 </head>
 <body>
@@ -440,66 +449,64 @@ body.touch .tbtn { display: block; }
 </div>
 
 <!-- Main menu -->
-<div class="overlay" id="menuScreen">
+<div class="overlay ui lead" id="menuScreen">
   <div class="panel">
-    <div class="title">IRONCLAD</div>
-    <div class="subtitle">Desert Assault</div>
+    <div class="title">Iron<em>clad</em></div>
+    <p class="subtitle">One tank against the desert. Hold out wave after wave, take the warlord when he comes, and let the red barrels do half the work.</p>
+    <div class="actions">
+      <button class="btn" id="startBtn">Deploy</button>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
+    </div>
     <div class="controls">
       <div id="kbControls">
-        <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> drive &nbsp;·&nbsp; <span class="key">MOUSE</span> aim &nbsp;·&nbsp; <span class="key">LMB</span>/<span class="key">SPACE</span> fire</div>
-        <div><span class="key">SHIFT</span> boost — ram light vehicles to crush them &nbsp;·&nbsp; <span class="key">P</span> pause &nbsp;·&nbsp; <span class="key">M</span> mute</div>
+        <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> drive &nbsp; <span class="key">Mouse</span> aim &nbsp; <span class="key">LMB</span><span class="key">Space</span> fire</div>
+        <div><span class="key">Shift</span> boost, rams light vehicles &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
       </div>
       <div id="touchControls" class="hidden">
-        <div><span class="key">LEFT THUMB</span> drive — push to the edge to BOOST and ram</div>
-        <div><span class="key">RIGHT THUMB</span> aim — fires while held, snaps onto nearby targets</div>
+        <div><span class="key">Left thumb</span> drive, push to the edge to boost and ram</div>
+        <div><span class="key">Right thumb</span> aim, fires while held and snaps onto nearby targets</div>
       </div>
-      <div class="hint">◈ Red barrels chain-react — lure enemies in and shoot them. Crates always hold a power-up.<br>
-      ◈ Break line of sight behind rocks to go HIDDEN. Red rings mark incoming shells — move!</div>
+      <div class="hint">Red barrels chain-react. Break line of sight behind rocks to go hidden. Red rings mark incoming shells: move.</div>
     </div>
     <div class="legend" id="legend"></div>
-    <div class="actions">
-      <button class="btn" id="startBtn">DEPLOY</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
-    </div>
   </div>
 </div>
 
 <!-- Pause -->
-<div class="overlay hidden" id="pauseScreen">
-  <div class="panel" style="max-width:420px">
-    <div class="title" style="font-size:40px">PAUSED</div>
-    <div class="subtitle">Standby</div>
+<div class="overlay ui hidden" id="pauseScreen">
+  <div class="panel plate" style="max-width:460px">
+    <div class="title">Paused</div>
     <div class="actions">
-      <button class="btn" id="resumeBtn">RESUME</button>
-      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
-      <button class="btn secondary" id="quitBtn">QUIT</button>
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary" id="quitBtn">Quit</button>
     </div>
   </div>
 </div>
 
 <!-- Game over -->
-<div class="overlay hidden" id="overScreen">
-  <div class="panel" style="max-width:460px">
-    <div class="title defeat">DESTROYED</div>
+<div class="overlay ui hidden" id="overScreen">
+  <div class="panel plate" style="max-width:480px">
+    <div class="title defeat">Destroyed</div>
     <div class="subtitle">Tank lost in the dunes</div>
     <div class="stats">
-      <div class="row"><span>SCORE</span><span id="finalScore">0</span></div>
-      <div class="row"><span>WAVE</span><span id="finalWave">1</span></div>
-      <div class="row"><span>KILLS</span><span id="finalKills">0</span></div>
-      <div class="row"><span>BEST COMBO</span><span id="finalCombo">0</span></div>
-      <div class="row"><span>TIME</span><span id="finalTime">0:00</span></div>
-      <div class="row"><span>HIGH SCORE</span><span id="bestScore">0</span></div>
+      <div class="row"><span>Score</span><span id="finalScore">0</span></div>
+      <div class="row"><span>Wave</span><span id="finalWave">1</span></div>
+      <div class="row"><span>Kills</span><span id="finalKills">0</span></div>
+      <div class="row"><span>Best combo</span><span id="finalCombo">0</span></div>
+      <div class="row"><span>Time</span><span id="finalTime">0:00</span></div>
+      <div class="row"><span>High score</span><span id="bestScore">0</span></div>
     </div>
-    <div class="newbest hidden" id="newBest">NEW HIGH SCORE</div>
+    <div class="newbest hidden" id="newBest">New high score</div>
     <div class="actions">
-      <button class="btn" id="retryBtn">REDEPLOY</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+      <button class="btn" id="retryBtn">Redeploy</button>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
     </div>
   </div>
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261221a"></script>
+<script src="shared/forge.js?v=20261221d"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1375,7 +1382,7 @@ function crateSprite() {
     g.fillStyle = '#ffd84a';
     g.beginPath(); g.arc(0, 0, 7, 0, TAU); g.fill();
     g.fillStyle = '#4a2f14';
-    g.font = '900 10px Arial Black, Verdana';
+    g.font = '700 12px Barlow Condensed, Arial Narrow';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('?', 0, 1);
   });
@@ -3534,7 +3541,7 @@ function render() {
       drawPack(ctx, pCrate, 'shadow', c.x, c.y, 0, 20);
       drawPack(ctx, pCrate, 'sheet', c.x, c.y, 0, 20);
       ctx.fillStyle = '#4a2f14';
-      ctx.font = '900 10px Arial Black, Verdana';
+      ctx.font = '700 12px Barlow Condensed, Arial Narrow';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('?', c.x, c.y + 1);
       continue;
@@ -4079,7 +4086,7 @@ function drawTelegraphs() {
     }
     // lost the trail: your hiding worked
     if (!e.sees && e.lastSeen && !def.air && def.ai !== 'boss' && def.ai !== 'mortar') {
-      ctx.font = '900 14px Arial Black, Verdana, sans-serif';
+      ctx.font = '700 16px Barlow Condensed, Arial Narrow, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(255,220,120,0.9)';
       ctx.fillText('?', e.x, e.y - def.size - 12);
@@ -4101,7 +4108,7 @@ function drawTexts() {
     const a = Math.min(1, t.life / 20);
     const pop = t.life > t.max - 6 ? 1 + (t.life - (t.max - 6)) * 0.08 : 1;
     ctx.globalAlpha = a;
-    ctx.font = `900 ${Math.round(t.size * pop)}px Arial Black, Verdana, sans-serif`;
+    ctx.font = `700 ${Math.round(t.size * pop * 1.15)}px Barlow Condensed, Arial Narrow, sans-serif`;
     ctx.strokeStyle = 'rgba(10,6,4,0.85)';
     ctx.lineWidth = 4;
     ctx.strokeText(t.text, t.x, t.y);
@@ -4313,6 +4320,7 @@ function adaptQuality(ms) {
   else if (renderEma < 6) quality = Math.min(1, quality + 0.005);
   if (q0 >= 0.6 && quality < 0.6 && RS > 1) fitCanvas();   // give up the sharp canvas before the effects
 }
+const clock = Forge.ticker(60, 4);   // whole steps per picture on 60, 120, 144 Hz: no judder
 function frame(now) {
   requestAnimationFrame(frame);
   if (!lastT) lastT = now;
@@ -4320,6 +4328,7 @@ function frame(now) {
   lastT = now;
   if (fxOn()) {
     // the next desert is built behind the menu, a few milliseconds per frame
+    if (FX.canvas.style.opacity !== (FX.bakeProgress() < 1 ? '0' : '1')) { FX.canvas.style.transition = 'opacity 0.7s'; FX.canvas.style.opacity = FX.bakeProgress() < 1 ? '0' : '1'; }   // no half-built desert
     if (FX.bakeProgress() < 1) { if (FX.bakeStep(7)) FX.calibrate(); if (startWanted) prepareLabel(); }
     else if (startWanted) startGame();
     if (game.state === 'playing') FX.tune(dt * 1000);
@@ -4327,10 +4336,7 @@ function frame(now) {
   if (dt > 0.25) dt = 0.25;
   document.body.classList.toggle('ingame', game.state !== 'menu' && game.state !== 'over');
   if (game.state === 'playing' || game.state === 'dying') {
-    acc += dt;
-    let n = 0;
-    while (acc >= TICK && n < 4) { step(); acc -= TICK; n++; }
-    if (n >= 4) acc = 0;
+    for (let n = clock.advance(dt * 1000); n > 0; n--) step();
     const r0 = performance.now();
     render();
     adaptQuality(performance.now() - r0);
@@ -4357,7 +4363,7 @@ function buildLegend() {
     const d = POWERUPS[k];
     const el = document.createElement('div');
     el.className = 'item';
-    el.innerHTML = `<img src="${ICONS[k]}" alt=""><div>${d.label}<span>${d.desc}</span></div>`;
+    el.innerHTML = `<img src="${ICONS[k]}" alt=""><div>${d.label.toLowerCase()}<span>${d.desc}</span></div>`;
     host.appendChild(el);
   }
 }
@@ -4365,7 +4371,7 @@ function buildLegend() {
 let startWanted = false;
 function prepareLabel() {
   const pct = Math.round(FX.bakeProgress() * 100) + ' %';
-  for (const id of ['startBtn', 'retryBtn']) { const b = $(id); b.dataset.t = b.dataset.t || b.textContent; b.textContent = 'BUILDING DESERT ' + pct; }
+  for (const id of ['startBtn', 'retryBtn']) { const b = $(id); b.dataset.t = b.dataset.t || b.textContent; b.textContent = 'Building desert ' + pct; }
 }
 const WORLD_KEYS = ['rocks', 'barrels', 'crates', 'roads', 'husks', 'scrub'];
 function startGame() {
@@ -4435,7 +4441,7 @@ $('retryBtn').addEventListener('click', startGame);
 const MusicToggle = {
   on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch (e) { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.38 : 0, Snd.ac.currentTime, 0.05); this.label(); },
-  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());

@@ -10,7 +10,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const view = { W: 0, H: 0, dpr: 1, port: false, dmd: null, left: null, right: null, launch: null, table: null, ballSpr: null };
 const backglass = new Image();
-backglass.src = window.XFIRE_KEYART || 'assets/mainmenu-bg.png';
+backglass.src = window.XFIRE_KEYART || 'assets/keyart.webp';
 backglass.onload = () => { view.bg = null; if (view.W) layout(); };   // the playfield art uses it too
 
 // Render resolution: the device's pixel density, at least 1.5x (ordinary

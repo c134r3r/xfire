@@ -45,3 +45,22 @@
   .ui.lead .title { font-size: clamp(54px, 17vw, 96px); }
 }
 @media (prefers-reduced-motion: reduce) { .ui * { animation-duration: 0.01s !important; transition-duration: 0.01s !important; } }
+
+/* pieces the menus of several games share */
+.ui .stats { padding: 0; margin: 22px 0 0; background: none; border: 0; border-radius: 0; font: 500 16px/1.2 var(--ui); }
+.ui .stats .row { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ui .stats .row span:first-child { color: var(--muted); letter-spacing: 0; font: 500 16px var(--ui); }
+.ui .stats .row span:last-child { font: 600 22px var(--hd); color: var(--text); letter-spacing: 0; }
+.ui .controls { padding: 0; margin-top: clamp(14px, 2.8vh, 26px); background: none; border: 0; border-radius: 0; font: 400 14.5px/1.95 var(--ui); color: var(--muted); }
+.ui .hint { color: var(--muted); font: 400 14px/1.5 var(--ui); margin-top: 10px; }
+.ui details.more { margin-top: 14px; max-width: 60ch; }
+.ui details.more summary { cursor: pointer; font: 600 17px var(--hd); color: var(--text); width: fit-content; }
+.ui details.more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.ui details.more[open] summary { margin-bottom: 4px; }
+/* a choice of a few: flat tabs with the accent below the active one */
+.ui .tabs { display: flex; gap: 4px; justify-content: flex-start; margin: 20px 0 0; }
+.ui .tabs button { height: 38px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: rgba(44, 34, 28, 0.8); color: var(--muted); font: 600 17px var(--hd); letter-spacing: 0; cursor: pointer; }
+.ui .tabs button:hover { color: var(--text); }
+.ui .tabs button.on { color: var(--text); background: var(--plate-3); border-bottom-color: var(--accent); }
+.ui .tabs button:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
+@media (max-height: 620px) { .ui.lead .title { font-size: 60px; } .ui.lead > .panel { padding-top: 14px; padding-bottom: 14px; } .ui .actions { margin-top: 14px; } .ui .btn { height: 42px; font-size: 18px; } }

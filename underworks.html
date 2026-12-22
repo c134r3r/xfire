@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
+<link rel="stylesheet" href="shared/ui.css?v=20261221d">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -21,8 +22,8 @@
   --text: #f3e9dc;
   --muted: #a8968a;
   --enemy: #ff4b3e;
-  --font-display: 'Arial Black', 'Arial Bold', 'Helvetica Neue', Verdana, sans-serif;
-  --font-ui: 'Segoe UI', 'Trebuchet MS', 'DejaVu Sans', sans-serif;
+  --font-display: "Barlow Condensed", 'Arial Narrow', sans-serif;
+  --font-ui: Barlow, 'Segoe UI', sans-serif;
 }
 html, body {
   height: 100%;
@@ -169,7 +170,6 @@ body.touch.ingame #touch { display: block; }
 
 /* ---------- Screens ---------- */
 .overlay { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: center; padding: 14px; background: radial-gradient(ellipse at center, rgba(14,9,8,0.5), rgba(6,4,4,0.92)); }
-#menuScreen, #coopScreen { background: radial-gradient(ellipse at center, rgba(14,9,8,0.28), rgba(6,4,4,0.62)); }
 .hidden { display: none !important; }
 .panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -220,6 +220,19 @@ body.touch.ingame #touch { display: block; }
   #banner { font-size: 26px; letter-spacing: 6px; }
   #callout { font-size: 16px; }
 }
+/* the menu: UNDERWORKS' own parts on top of shared/ui.css */
+#menuScreen, #coopScreen { --accent: #57e0c8; }
+#menuScreen .btn:not(.secondary), #coopScreen .btn:not(.secondary) { color: #06231e; } #coopScreen .btn:not(.secondary):hover { background: #86f0dd; }
+#coopScreen { background: rgba(6, 4, 4, 0.66); } .ui .pre { letter-spacing: 0; font: 600 18px var(--hd); color: var(--accent-hi); margin: 0 0 4px; }
+#menuScreen .tabs .mode[data-mode="2"].on { background: var(--plate-3); border-color: transparent; border-bottom-color: #ff8ec0; }
+#menuScreen .levels { margin: 14px 0 0; gap: 10px; }
+#menuScreen .lvl { padding: 14px 16px 13px; text-align: left; border: 0; border-radius: 0; border-top: 3px solid var(--lc); background: var(--plate-3); box-shadow: none; clip-path: var(--cut); transition: background 0.15s; }
+#menuScreen .lvl:hover:not(:disabled) { transform: none; filter: none; background: color-mix(in srgb, var(--lc) 26%, #2c221c); }
+#menuScreen .lvl:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
+#menuScreen .lvl .n { display: none; } #menuScreen .lvl .nm { margin: 0; font: 700 22px/1 var(--hd); letter-spacing: 0; text-transform: capitalize; } #menuScreen .lvl .df { font: 400 14px var(--ui); letter-spacing: 0; text-transform: capitalize; }
+#menuScreen .lvl:disabled { filter: none; opacity: 0.55; } #menuScreen .lvl:disabled .df::before { content: ''; }
+#coopScreen .kcol { background: none; border: 0; border-top: 2px solid var(--line-2); border-radius: 0; padding: 10px 0 0; } #coopScreen .krow { font: 400 14px/2.2 var(--ui); letter-spacing: 0; } #coopScreen .kcol h3 { font: 700 19px var(--hd); letter-spacing: 0; }
+.kbtn { font-size: 15px; font-weight: 600; border-radius: 0; }
 </style>
 </head>
 <body>
@@ -254,115 +267,110 @@ body.touch.ingame #touch { display: block; }
 <div id="toast"></div>
 <div id="rotateHint"><div class="phone">📱</div><div>ROTATE YOUR DEVICE<br>UNDERWORKS PLAYS IN LANDSCAPE</div></div>
 
-<div class="overlay" id="menuScreen">
+<div class="overlay ui lead" id="menuScreen">
   <div class="panel">
-    <div class="pre">IRONCLAD</div>
-    <div class="title">UNDERWORKS</div>
-    <div class="subtitle">Three levels · each one hits harder</div>
-    <div class="modes" id="modeSel">
-      <button class="mode on" data-mode="1">1 PLAYER</button>
-      <button class="mode" data-mode="2">2 PLAYERS · CO-OP</button>
+    <div class="title">Under<em>works</em></div>
+    <p class="subtitle">Three levels down into the machine works. Shoot them until they reel, then smash them.</p>
+    <div class="modes tabs" id="modeSel">
+      <button class="mode on" data-mode="1">1 player</button>
+      <button class="mode" data-mode="2">2 players, co-op</button>
     </div>
     <div class="levels" id="levelSelect"></div>
     <div class="controls">
       <div id="kbControls">
-        <div><span class="key">←</span><span class="key">→</span>/<span class="key">A</span><span class="key">D</span> run · <span class="key">↑</span><span class="key">↓</span> aim, crouch · <span class="key">SPACE</span>/<span class="key">K</span> jump</div>
-        <div><span class="key">J</span>/<span class="key">X</span> fire · <span class="key">L</span>/<span class="key">C</span> smash · <span class="key">SHIFT</span> dash · <span class="key">↓</span> + jump in the air: stomp · <span class="key">P</span> pause · <span class="key">M</span> mute</div>
+        <div><span class="key">&larr;</span><span class="key">&rarr;</span><span class="key">A</span><span class="key">D</span> run &nbsp; <span class="key">&uarr;</span><span class="key">&darr;</span> aim, crouch &nbsp; <span class="key">Space</span><span class="key">K</span> jump</div>
+        <div><span class="key">J</span><span class="key">X</span> fire &nbsp; <span class="key">L</span><span class="key">C</span> smash &nbsp; <span class="key">Shift</span> dash &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
       </div>
       <div id="coopControls" class="hidden">
-        <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim, crouch · <span class="key">SPACE</span> jump · <span class="key">F</span> fire</div>
-        <div><b style="color:#ff8ec0">P2</b> <span class="key">←</span><span class="key">↑</span><span class="key">↓</span><span class="key">→</span> move, aim, crouch · <span class="key">.</span> jump · <span class="key">/</span> fire (keys can be changed)</div>
-        <div>Separate armor bars. A fallen pilot rejoins at the partner after a few seconds. Both down: back to the checkpoint. Foes are tougher; shots finish reeling enemies.</div>
+        <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim &nbsp; <span class="key">Space</span> jump &nbsp; <span class="key">F</span> fire</div>
+        <div><b style="color:#ff8ec0">P2</b> <span class="key">&larr;</span><span class="key">&uarr;</span><span class="key">&darr;</span><span class="key">&rarr;</span> move, aim &nbsp; <span class="key">.</span> jump &nbsp; <span class="key">/</span> fire</div>
+        <div class="hint">A fallen pilot rejoins at the partner after a few seconds. Both down: back to the checkpoint.</div>
       </div>
-      <div id="touchControls" class="hidden">
-        <div>Left thumb: stick to run, aim and crouch. Right thumb: JUMP, FIRE, SMASH, DASH.</div>
-      </div>
-      <div class="hint" style="margin-bottom:6px">◈ Controller (PlayStation/Xbox, Bluetooth or USB): press any button once so the browser sees it. D-pad/stick move, ✕ jump, □ fire, ○ smash, R1 dash, OPTIONS pause. In co-op the first pad is P1, the second P2. Menus: D-pad + ✕.</div>
-      <div class="hint" style="margin-bottom:6px">◈ Fullscreen: button below or <span class="key">ALT</span>+<span class="key">ENTER</span>. On a TV, connect by HDMI and go fullscreen: the picture renders in the screen's own resolution.</div>
-      <div class="hint">◈ Shoot enemies until they reel (★), then SMASH them — finishers drop armor and score.<br>
-      ◈ Shield troopers only break to a smash. Red barrels chain-react.<br>
-      ◈ Cracked floor: crouch on it (hold ↓ / stick down) or stomp it (↓ + JUMP in the air).</div>
+      <div id="touchControls" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
     </div>
+    <details class="more"><summary>Tips and controllers</summary>
+      <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or press <span class="key">&darr;</span> and jump in the air to stomp it.</div>
+      <div class="hint">Controller: press any button once so the browser sees it. Stick moves, &#10005; jumps, &#9633; fires, &#9675; smashes, R1 dashes, Options pauses. In co-op the first pad is P1, the second P2.</div>
+      <div class="hint">Fullscreen: <span class="key">Alt</span><span class="key">Enter</span> or the button. On a TV over HDMI the picture renders in the screen's own resolution.</div>
+    </details>
     <div class="actions">
-      <button class="btn secondary" id="keysBtn">CO-OP KEYS</button>
-      <button class="btn secondary" id="fsBtn">FULLSCREEN</button>
-      <button class="btn secondary" id="musicBtn">MUSIC: GUITAR</button>
-      <a class="btn secondary" href="index.html">ZURÜCK ZUR XFIRE COLLECTION</a>
+      <button class="btn secondary" id="keysBtn">Co-op keys</button>
+      <button class="btn secondary" id="fsBtn">Fullscreen</button>
+      <button class="btn secondary" id="musicBtn">Music: guitar</button>
+      <a class="btn secondary" href="index.html">Zurück zur XFIRE Collection</a>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="coopScreen">
-  <div class="panel" style="max-width:660px">
-    <div class="pre">CO-OP</div>
-    <div class="title" style="font-size:32px">KEY CHECK</div>
+<div class="overlay ui hidden" id="coopScreen">
+  <div class="panel plate" style="max-width:660px">
+    <div class="title">Key check</div>
     <div class="subtitle" style="margin:8px 0 6px">Hold keys of both pilots at once: every key you press must light up</div>
     <div class="kcols">
       <div class="kcol p1"><h3>P1<span class="padtag" id="ptag1"></span></h3><div id="kp1"></div></div>
       <div class="kcol p2"><h3>P2<span class="padtag" id="ptag2"></span></h3><div id="kp2"></div></div>
     </div>
-    <div class="kpad">🎮 Controller: <span>JUMP</span> <button class="kbtn" id="padJump"></button> <span>FIRE</span> <button class="kbtn" id="padFire"></button> <span>· press a button on each pad: 1st = P1, 2nd = P2</span></div>
+    <div class="kpad">Controller: <span>Jump</span> <button class="kbtn" id="padJump"></button> <span>Fire</span> <button class="kbtn" id="padFire"></button> <span>· press a button on each pad: 1st = P1, 2nd = P2</span></div>
     <div class="kmeta" id="kmeta"></div>
     <div class="hint">Click a key to change it, then press the new one. Laptop keyboards often drop keys when many are held: if one stays dark while others are down, move it to another spot.</div>
     <div class="actions">
-      <button class="btn" id="coopGo">START CO-OP</button>
-      <button class="btn secondary" id="coopReset">DEFAULT KEYS</button>
-      <button class="btn secondary" id="coopBack">BACK</button>
+      <button class="btn" id="coopGo">Start co-op</button>
+      <button class="btn secondary" id="coopReset">Default keys</button>
+      <button class="btn secondary" id="coopBack">Back</button>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="overScreen">
-  <div class="panel" style="max-width:420px">
-    <div class="pre">ALL LIVES LOST</div>
-    <div class="title" style="font-size:40px;color:#ff4b3e;text-shadow:0 0 28px rgba(255,75,62,0.6),0 4px 0 #3a0c08">GAME OVER</div>
+<div class="overlay ui hidden" id="overScreen">
+  <div class="panel plate" style="max-width:420px">
+    <div class="title">Game over</div>
     <div class="stats" style="margin-top:14px">
-      <div class="row"><span>SCORE</span><span id="oScore">0</span></div>
-      <div class="row"><span>KILLS</span><span id="oKills">0</span></div>
+      <div class="row"><span>Score</span><span id="oScore">0</span></div>
+      <div class="row"><span>Kills</span><span id="oKills">0</span></div>
     </div>
     <div class="actions">
-      <button class="btn" id="retryBtn">RETRY LEVEL</button>
-      <button class="btn secondary" id="overMenuBtn">MENU</button>
+      <button class="btn" id="retryBtn">Retry level</button>
+      <button class="btn secondary" id="overMenuBtn">Menu</button>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="pauseScreen">
-  <div class="panel" style="max-width:400px">
-    <div class="title" style="font-size:36px">PAUSED</div>
+<div class="overlay ui hidden" id="pauseScreen">
+  <div class="panel plate" style="max-width:400px">
+    <div class="title">Paused</div>
     <div class="actions">
-      <button class="btn" id="resumeBtn">RESUME</button>
-      <button class="btn secondary" id="musicToggleBtn">MUSIC: ON</button>
-      <button class="btn secondary" id="restartBtn">RESTART SECTION</button>
-      <button class="btn secondary" id="fsBtn2">FULLSCREEN</button>
-      <button class="btn secondary" id="quitBtn">QUIT</button>
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary" id="restartBtn">Restart section</button>
+      <button class="btn secondary" id="fsBtn2">Fullscreen</button>
+      <button class="btn secondary" id="quitBtn">Quit</button>
     </div>
   </div>
 </div>
 
-<div class="overlay hidden" id="winScreen">
-  <div class="panel" style="max-width:460px">
+<div class="overlay ui hidden" id="winScreen">
+  <div class="panel plate" style="max-width:460px">
     <div class="pre" id="wPre">LEVEL 1 COMPLETE</div>
     <div class="title" id="wTitle">THE PIT</div>
     <div class="subtitle" id="wSub">The Warden is scrap. The core waits below.</div>
     <div class="stats">
-      <div class="row"><span>SCORE</span><span id="wScore">0</span></div>
-      <div class="row"><span>TIME</span><span id="wTime">0:00</span></div>
-      <div class="row"><span>KILLS</span><span id="wKills">0</span></div>
-      <div class="row"><span>FINISHERS</span><span id="wFin">0</span></div>
-      <div class="row"><span>DEATHS</span><span id="wDeaths">0</span></div>
-      <div class="row"><span>BEST</span><span id="wBest">0</span></div>
+      <div class="row"><span>Score</span><span id="wScore">0</span></div>
+      <div class="row"><span>Time</span><span id="wTime">0:00</span></div>
+      <div class="row"><span>Kills</span><span id="wKills">0</span></div>
+      <div class="row"><span>Finishers</span><span id="wFin">0</span></div>
+      <div class="row"><span>Deaths</span><span id="wDeaths">0</span></div>
+      <div class="row"><span>Best</span><span id="wBest">0</span></div>
     </div>
     <div class="actions">
-      <button class="btn" id="nextBtn">NEXT LEVEL</button>
-      <button class="btn secondary" id="againBtn">REPLAY LEVEL</button>
-      <button class="btn secondary" id="menuBtn">MENU</button>
+      <button class="btn" id="nextBtn">Next level</button>
+      <button class="btn secondary" id="againBtn">Replay level</button>
+      <button class="btn secondary" id="menuBtn">Menu</button>
     </div>
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261221b"></script>
-<script src="underworks-fx.js?v=20261221b"></script>
+<script src="shared/forge.js?v=20261221d"></script>
+<script src="underworks-fx.js?v=20261221d"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1659,7 +1667,7 @@ function drawIcon(g, type, r, color) {
       g.quadraticCurveTo(-0.45 * r, 0.35 * r, -0.48 * r, -0.38 * r); g.closePath(); g.stroke(); break;
     case 'repair': L([[0, -0.5], [0, 0.5]]); L([[-0.5, 0], [0.5, 0]]); break;
     case 'oneup':
-      g.font = `900 ${Math.round(r * 0.95)}px "Arial Black", Verdana, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `700 ${Math.round(r * 0.95)}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('1UP', 0, r * 0.05); break;
     case 'overdrive':
       g.beginPath(); g.moveTo(0.15 * r, -0.62 * r); g.lineTo(-0.35 * r, 0.08 * r); g.lineTo(0, 0.08 * r); g.lineTo(-0.15 * r, 0.62 * r); g.lineTo(0.38 * r, -0.12 * r); g.lineTo(0.02 * r, -0.12 * r); g.closePath(); g.fill(); break;
@@ -5645,7 +5653,7 @@ function render() {
   for (const P of S.players) if (shown(P)) {
     const vy = S.mode === 'bike' ? P.y - 9 : P.y;
     if (S.coop && state === 'play') {
-      ctx.globalAlpha = 0.85; ctx.textAlign = 'center'; ctx.font = '900 6px "Arial Black", Verdana';
+      ctx.globalAlpha = 0.85; ctx.textAlign = 'center'; ctx.font = '700 6px "Barlow Condensed", "Arial Narrow"';
       ctx.fillStyle = '#000'; ctx.fillText(P.slot ? 'P2' : 'P1', Math.round(P.x) + 1, Math.round(vy - 32) + 1);
       ctx.fillStyle = P.slot ? '#ff8ec0' : '#57e0c8'; ctx.fillText(P.slot ? 'P2' : 'P1', Math.round(P.x), Math.round(vy - 32));
     }
@@ -5675,7 +5683,7 @@ function render() {
   ctx.textAlign = 'center';
   for (const t of S.texts) {
     ctx.globalAlpha = Math.min(1, t.life / 15);
-    ctx.font = `900 ${t.size}px "Arial Black", Verdana, sans-serif`;
+    ctx.font = `700 ${t.size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     ctx.fillStyle = '#000'; ctx.fillText(t.text, Math.round(t.x) + 1, Math.round(t.y) + 1);
     ctx.fillStyle = t.color; ctx.fillText(t.text, Math.round(t.x), Math.round(t.y));
   }
@@ -5906,7 +5914,7 @@ function drawGlowFx(cx, cy) {
       if (!onScreen(hx, hy, 40)) continue;
       const bob = Math.sin(S.time * 0.12) * 2;
       ctx.globalAlpha = 0.9; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd84a';
-      ctx.font = '900 8px "Arial Black", Verdana, sans-serif';
+      ctx.font = '700 8px "Barlow Condensed", "Arial Narrow", sans-serif';
       ctx.fillText(isTouch ? 'STICK DOWN' : 'HOLD DOWN', hx, hy - 24);
       ctx.fillText('▼', hx, hy - 12 + bob);
       ctx.globalAlpha = 1;
@@ -6094,9 +6102,9 @@ function drawTunnel() {
   }
   // pipe warning: a flashing icon before an overhead pipe arrives
   const next = B.objs.find(o => o.type === 'pipe' && o.x - d > W - 10 && o.x - d < W + 260);
-  if (next && S.time % 20 < 12 && !FX.on) { ctx.fillStyle = '#ffd84a'; ctx.font = '900 10px "Arial Black", Verdana'; ctx.textAlign = 'right'; ctx.fillText('▼ DUCK', W - 6, BIKE_GROUND - 30); }
+  if (next && S.time % 20 < 12 && !FX.on) { ctx.fillStyle = '#ffd84a'; ctx.font = '700 10px "Barlow Condensed", "Arial Narrow"'; ctx.textAlign = 'right'; ctx.fillText('▼ DUCK', W - 6, BIKE_GROUND - 30); }
   const zap = B.objs.find(o => o.type === 'zap' && o.x - d > W - 10 && o.x - d < W + 260);
-  if (zap && S.time % 20 < 12 && !FX.on) { ctx.fillStyle = '#bff8ff'; ctx.font = '900 10px "Arial Black", Verdana'; ctx.textAlign = 'right'; ctx.fillText('⚡ TIME IT', W - 6, BIKE_GROUND - 44); }
+  if (zap && S.time % 20 < 12 && !FX.on) { ctx.fillStyle = '#bff8ff'; ctx.font = '700 10px "Barlow Condensed", "Arial Narrow"'; ctx.textAlign = 'right'; ctx.fillText('⚡ TIME IT', W - 6, BIKE_GROUND - 44); }
 }
 
 function renderLighting(cx, cy) {
@@ -6209,9 +6217,9 @@ function drawIntroOverlay() {
   if (t > 150 && t < 290) {
     ctx.globalAlpha = Math.min(1, (t - 150) / 20) * Math.min(1, (290 - t) / 20);
     ctx.textAlign = 'center';
-    ctx.font = '900 9px "Arial Black", Verdana';
+    ctx.font = '700 9px "Barlow Condensed", "Arial Narrow"';
     ctx.fillStyle = '#ff7a2e'; ctx.fillText('I R O N C L A D', W / 2, H - 14);
-    ctx.font = '900 16px "Arial Black", Verdana';
+    ctx.font = '700 16px "Barlow Condensed", "Arial Narrow"';
     ctx.fillStyle = '#57e0c8'; ctx.fillText('U N D E R W O R K S', W / 2, 20);
     ctx.globalAlpha = 1;
   }
@@ -6496,7 +6504,7 @@ function renderLevelSelect() {
   const un = unlockedLevels();
   const el = document.getElementById('levelSelect');
   el.innerHTML = LEVELS.map((l, i) => `<button class="lvl" data-level="${i}" style="--lc:${LEVEL_COLORS[i]}"${i >= un ? ' disabled' : ''}>
-    <div class="n">${i + 1}</div><div class="nm">${l.name}</div><div class="df">${i >= un ? 'LOCKED' : LEVEL_TAGS[i]}</div></button>`).join('');
+    <div class="n">${i + 1}</div><div class="nm">${l.name.toLowerCase()}</div><div class="df">${i >= un ? 'Locked' : LEVEL_TAGS[i].toLowerCase()}</div></button>`).join('');
   for (const b of el.querySelectorAll('.lvl')) b.addEventListener('click', () => { if (menuMode === 2) openCoopScreen(+b.dataset.level); else startGame(+b.dataset.level); });
 }
 renderLevelSelect();
@@ -6522,7 +6530,7 @@ document.getElementById('menuBtn').addEventListener('click', () => {
 const MusicToggle = {
   on: (() => { try { return localStorage.getItem('underworks_music') !== '0'; } catch (e) { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.3 : 0, Snd.ac.currentTime, 0.05); this.label(); },
-  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'MUSIC: ON' : 'MUSIC: OFF'; },
+  label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('underworks_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
@@ -6616,7 +6624,7 @@ function closeCoopScreen() {
 }
 document.getElementById('coopGo').addEventListener('click', () => { closeCoopScreen(); startGame(coopLevel, false, true); });
 document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
-function showMusicStyle() { document.getElementById('musicBtn').textContent = 'MUSIC: ' + (musicStyle === 'riff' ? 'GUITAR' : 'CLASSIC'); }
+function showMusicStyle() { document.getElementById('musicBtn').textContent = 'Music: ' + (musicStyle === 'riff' ? 'guitar' : 'classic'); }
 document.getElementById('musicBtn').addEventListener('click', () => {
   musicStyle = musicStyle === 'riff' ? 'classic' : 'riff';
   try { localStorage.setItem('underworks_music', musicStyle); } catch (e) { /* private mode */ }
