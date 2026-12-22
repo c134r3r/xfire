@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222d">
+<link rel="stylesheet" href="shared/ui.css?v=20261222e">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -479,8 +479,10 @@ body.touch .tbtn { display: block; }
     <div class="actions">
       <button class="btn" id="resumeBtn">Resume</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="quitBtn">Quit</button>
     </div>
+    <div class="hint" id="fxNote"></div>
   </div>
 </div>
 
@@ -506,7 +508,7 @@ body.touch .tbtn { display: block; }
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222d"></script>
+<script src="shared/forge.js?v=20261222e"></script>
 <script>
 'use strict';
 // ============================================================
@@ -4425,6 +4427,7 @@ function togglePause(forcePause) {
   if (game.state === 'playing') {
     game.state = 'paused';
     Music.stop();
+    fxShow();
     $('pauseScreen').classList.remove('hidden');
   } else if (game.state === 'paused' && !forcePause) {
     game.state = 'playing';
@@ -4446,6 +4449,7 @@ const MusicToggle = {
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
+const fxShow = window.Forge ? Forge.control($('fxBtn'), $('fxNote')) : () => {};
 $('resumeBtn').addEventListener('click', () => togglePause());
 $('quitBtn').addEventListener('click', () => {
   Music.stop();

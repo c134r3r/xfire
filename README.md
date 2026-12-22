@@ -54,6 +54,9 @@ Every game still runs without WebGL2: it then draws its plain canvas picture. Th
 renderer picks its quality by itself, remembers it, and switches off where even the
 lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
 behind the menu or the loading bar, so their first use does not cost a frame.
+The player's own choice is "Effects: auto / on / off" (`Forge.setting`): a button
+in the pause menu, in XFIRE a field in "Skirmish setup". It counts for all games
+and applies at the next start; the line beside it says why the effects are off.
 
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4

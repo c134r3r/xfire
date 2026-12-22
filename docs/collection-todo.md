@@ -77,7 +77,7 @@ Startwege in die Spiele stehen in `tools/collection-tests/frame-cost.js` (`PLAY`
 `Forge.setting('auto' | 'on' | 'off')` speichert die Wahl für alle Spiele, sie gilt ab dem
 nächsten Laden. Es fehlt nur die Bedienung.
 
-- [ ] Knopf "Effects: auto / on / off" im Pausemenü von IRONCLAD, UNDERWORKS, WARHEAD und
+- [x] Knopf "Effects: auto / on / off" im Pausemenü von IRONCLAD, UNDERWORKS, WARHEAD und
   DUSTLINE, Auswahlfeld in XFIREs "Skirmish setup". Daneben der Hinweis, dass die Wahl beim
   nächsten Start gilt, und, wenn Forge aus ist, der Grund aus `Forge.why`.
 - Fertig, wenn die Wahl ein Neuladen übersteht und in allen fünf Spielen wirkt (Test in Punkt 2 ergänzen).

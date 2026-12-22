@@ -16,6 +16,7 @@ const UI = {
   setPaused(p) {
     if (game.state !== 'play' && game.state !== 'bonus') p = false;
     this.paused = p;
+    if (p) showFx();
     this.pause.classList.toggle('hidden', !p);
     if (Snd.ac) { if (p) Snd.ac.suspend(); else Snd.ac.resume(); }
   }
@@ -179,6 +180,7 @@ const MusicToggle = {
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
+const showFx = window.Forge ? Forge.control(document.getElementById('fxBtn'), document.getElementById('fxNote')) : () => {};
 document.getElementById('resumeBtn').addEventListener('click', () => UI.setPaused(false));
 document.getElementById('quitBtn').addEventListener('click', () => {
   UI.setPaused(false);

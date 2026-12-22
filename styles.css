@@ -994,6 +994,7 @@ body.touch-device .hover-tip { display: none !important; }
 .menu-btn.secondary:hover { background: #40322a; color: var(--text); box-shadow: none; }
 .settings-panel, .stats-box, .pause-settings { background: none; box-shadow: none; border-radius: 0; padding: 0; }
 .setting-group { margin-bottom: 0; padding: 7px 0; border-bottom: 1px solid rgba(255, 236, 214, 0.1); }
+.setting-note { font: 400 13px/1.4 var(--font-ui); color: #8f8175; padding: 4px 0; border-bottom: 1px solid rgba(255, 236, 214, 0.1); }
 .setting-group label { font: 500 16px var(--font-ui); letter-spacing: 0; text-transform: none; color: #b9aa9b; }
 .setting-group select { border: 0; border-bottom: 2px solid rgba(255, 236, 214, 0.26); border-radius: 0; background: #2c221c; font: 500 15px var(--font-ui); padding: 7px 10px; }
 .setting-group select:focus-visible { border-color: var(--accent); outline: 0; }

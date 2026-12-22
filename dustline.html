@@ -44,6 +44,7 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 .title { font: 700 46px/0.96 var(--hd); color: var(--text); text-transform: uppercase; letter-spacing: 0.005em; }
 .title em { font-style: normal; color: var(--accent); }
 .kind { font: 600 17px var(--hd); color: var(--accent-2); margin-bottom: 6px; }
+.hint { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 10px; }
 .subtitle { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 12px 0 0; max-width: 52ch; }
 .key { display: inline-block; min-width: 22px; padding: 1px 7px 0; margin-right: 6px; border-bottom: 2px solid var(--line-2); font: 600 14px/19px var(--hd); color: var(--text); background: var(--plate-3); text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
@@ -159,6 +160,8 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 #tip span { color: var(--muted); } #tip span.good { color: var(--good); } #tip span.bad { color: var(--bad); }
 #tip small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
 @media (max-height: 760px) { .rbtn { height: 98px; padding-bottom: 7px; } .rbtn img { max-height: 32px; } .rbtn small { margin-top: 4px; } #info { min-height: 104px; } #side > section { padding: 11px 20px; } }
+/* a phone on its side: the four pause buttons and the line below them fit without scrolling */
+@media (max-height: 480px) { #pauseScreen .panel { padding: 16px 28px 20px; } #pauseScreen .title { font-size: 34px; } #pauseScreen .subtitle { margin-top: 6px; font-size: 14px; } #pauseScreen .actions { margin-top: 12px; gap: 6px; } #pauseScreen .btn { height: 42px; } #pauseScreen .hint { margin-top: 8px; } }
 @media (prefers-reduced-motion: reduce) { .panel, .overlay, #coach { animation: none; } }
 </style>
 </head>
@@ -250,8 +253,10 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
     <div class="actions" style="flex-direction:column;align-items:stretch">
       <button class="btn" id="resumeBtn">Resume</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="quitBtn">Quit to menu</button>
     </div>
+    <div class="hint" id="fxNote"></div>
   </div>
 </div>
 
@@ -270,16 +275,16 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 <script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261221f"></script>
 <script src="assets/sprites-hq/desert-props.bundle.js?v=20261221e"></script>
 <script src="assets/sprites-hq/dustline-props.bundle.js?v=20261221f"></script>
-<script src="shared/forge.js?v=20261222d"></script>
-<script src="dustline/00-core.js?v=20261222d"></script>
-<script src="dustline/00-art.js?v=20261222d"></script>
-<script src="dustline/01-audio.js?v=20261222d"></script>
-<script src="dustline/02-campaign.js?v=20261222d"></script>
-<script src="dustline/03-map.js?v=20261222d"></script>
-<script src="dustline/04-battle.js?v=20261222d"></script>
-<script src="dustline/05-battle-view.js?v=20261222d"></script>
-<script src="dustline/05b-battle-gl.js?v=20261222d"></script>
-<script src="dustline/07-minigames.js?v=20261222d"></script>
-<script src="dustline/06-main.js?v=20261222d"></script>
+<script src="shared/forge.js?v=20261222e"></script>
+<script src="dustline/00-core.js?v=20261222e"></script>
+<script src="dustline/00-art.js?v=20261222e"></script>
+<script src="dustline/01-audio.js?v=20261222e"></script>
+<script src="dustline/02-campaign.js?v=20261222e"></script>
+<script src="dustline/03-map.js?v=20261222e"></script>
+<script src="dustline/04-battle.js?v=20261222e"></script>
+<script src="dustline/05-battle-view.js?v=20261222e"></script>
+<script src="dustline/05b-battle-gl.js?v=20261222e"></script>
+<script src="dustline/07-minigames.js?v=20261222e"></script>
+<script src="dustline/06-main.js?v=20261222e"></script>
 </body>
 </html>

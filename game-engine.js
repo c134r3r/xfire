@@ -4645,6 +4645,11 @@ function goToMainMenu() {
 }
 
 function goToSettings() {
+    // the GPU graphics switch of all games (shared/forge.js)
+    if (window.Forge) {
+        document.getElementById('effectsSelect').value = Forge.setting();
+        document.getElementById('effectsNote').textContent = Forge.note();
+    }
     showScreen('settingsMenu');
 }
 
@@ -4944,6 +4949,9 @@ function restoreSavedSettings() {
 }
 
 function setupMenuHandlers() {
+    const effects = document.getElementById('effectsSelect');
+    effects.addEventListener('change', () => { if (window.Forge) Forge.setting(effects.value); });
+
     // Add click sound to ALL menu buttons
     document.querySelectorAll('.menu-btn').forEach(btn => {
         btn.addEventListener('click', () => {
