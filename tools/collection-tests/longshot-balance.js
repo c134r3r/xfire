@@ -23,7 +23,7 @@ function bot([err, react, duck], opt) {
   City.build(); if (opt.includes('bare')) Gear.plan = () => {};
   Game.start(); if (opt.includes('max')) Gear.up = { mag: 3, reload: 3, bolt: 3, breath: 2 };
   let wait = 0, aim = null, dodge = null, since = 0, wave = 0, stuck = '', armT = 0; const kills = {}, by = (id) => { kills[id] = (kills[id] || 0) + 1; }, all = !opt.includes('rifle');
-  Game.listeners.push((n) => { if (n === 'kill' || n === 'swept') by(Game.arm.id); if (n === 'crate') by('crates'); if (n === 'roll') by('barrels'); });
+  Game.listeners.push((n) => { if (n === 'kill' || n === 'swept' || n === 'chain') by(Game.arm.id); if (n === 'crate') by('crates'); if (n === 'roll') by('barrels'); });
   while (Game.state === 'play' && Game.wave < 20) {
     Game.tick(); since = Game.wave === wave ? since + TICK : 0; wave = Game.wave; armT += TICK;
     if (since > 420) { stuck = Horde.list.filter((m) => !m.dead).map((m) => m.kind + ' ' + m.state).join(', '); break; }
@@ -48,6 +48,9 @@ function bot([err, react, duck], opt) {
     const box = Gear.crates.find((c) => c.down && City.sees(Game.eye(), c.p)), rank = (m) => (m.state === 'march' ? m.p[1] : m.state === 'spit' ? 250 : 700 + m.p[1]) - (m.kind === 'biker' ? 90 : 0);
     const m = Horde.list.filter((o) => !o.dead && (Game.arm === ROCKET ? o === tank : true) && City.sees(Game.eye(), add(o.p, [0, 0, 1.2 * o.size]))).sort((a, b) => rank(a) - rank(b))[0];
     if (box && Game.arm === RIFLE && (!m || rank(m) > 200)) { fire(box.p, [0, 0, 0]); continue; }
+    // a red barrel with two or more beside it comes first: the check has to feel what barrels are worth
+    const keg = Game.arm === RIFLE && City.barrels.find((k) => !k.gone && Horde.list.filter((o) => !o.dead && len(sub(add(o.p, [0, 0, 1]), k.p)) < 6).length >= 2 && City.sees(Game.eye(), add(k.p, [0, 0, 0.4])));
+    if (keg) { if (aim !== keg) { aim = keg; wait = react; continue; } fire(keg.p, [0, 0, 0]); continue; }
     if (!m) continue;
     if (aim !== m) { aim = m; wait = react; continue; }
     fire(m.kind === 'tank' ? (Game.arm === ROCKET ? add(m.p, [0, 0, 1.3]) : m.J[HEAD]) : m.J[m.kind === 'brute' ? HEAD : CHEST], m.vel);

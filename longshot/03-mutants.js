@@ -33,6 +33,7 @@ class Mutant {
   // it knows about you now: spitters start to spit, everything else sets off
   rouse(delay = 0) { if (this.state === 'idle') this.wake = Math.min(this.wake, this.t + delay); }
   setOff() {
+    Game.on('wake', this);
     if (this.kind === 'spitter') { this.state = 'spit'; this.cool = rand(2, 6); return; }
     this.state = 'march';
     const j = this.vehicle ? 0.4 : 1, w = City.route(this.near).map(([x, y]) => [x + rand(-3.4, 3.4) * j, y + rand(-3, 3) * j]), last = w[w.length - 1];

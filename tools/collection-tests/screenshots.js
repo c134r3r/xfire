@@ -1,15 +1,16 @@
 'use strict';
-// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS and WARHEAD (menu, game,
+// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT (menu, game,
 // pause, end) in the common window sizes, into tools/collection-tests/out/ - to be
 // looked at. It also lists buttons that are not wholly in view and, on the touch
 // sizes, buttons lower than 40 px.
-//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead]
+//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead longshot]
+// LONGSHOT has no picture without WebGL: it always gets the software renderer.
 //   SIZES=844x390,1280x720   only these sizes
 //   MODE=webgl               with the GPU graphics (software renderer, slow)
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-const { ROOT, OUT, until, frames } = require('./lib');
+const { ROOT, OUT, until, frames, GL_ARGS } = require('./lib');
 
 const DESK = ['1280x720', '1366x768', '1920x1080', '2560x1440'], TOUCH = ['844x390', '390x844', '820x1180'];
 const SIZES = process.env.SIZES ? process.env.SIZES.split(',') : [...DESK, ...TOUCH];
@@ -17,6 +18,7 @@ const GL = process.env.MODE === 'webgl';
 const QUERY = GL ? '?forge=1&flevel=0&fpx=0.6' : '?forge=0';
 const wait = (p, ms) => p.waitForTimeout(ms);
 const click = (p, id) => p.evaluate((id) => document.getElementById(id).click(), id);
+const NEEDS_GL = ['longshot'];
 
 // each game: walks through its screens and calls shot(name) on each one
 const GAMES = {
@@ -89,6 +91,32 @@ const GAMES = {
     await wait(p, 900);
     await shot('won');
   },
+  async longshot(p, shot) {
+    await p.goto('file://' + ROOT + '/longshot.html?forge=1&flevel=1&fpx=0.6');
+    await until(p, () => !!window.__longshot && __longshot.View.time > 0.1, null, 180000);
+    await shot('menu');
+    await p.evaluate(() => { __longshot.UI.lock = () => {}; document.getElementById('startBtn').click(); });
+    // a software renderer is far too slow to play: hold the loop, step the rules, draw once
+    const draw = () => p.evaluate(() => { const { View, Hud } = __longshot; View.draw(0.1); View.draw(0.1); Hud.draw(0.1); });
+    // a wave on the way, with wind, so that every readout is there
+    await p.evaluate(() => { const { Game, Horde, UI } = __longshot; UI.paused = true; Game.wave = 3; Game.nextWave(); Game.wind = Game.windTo = 6; for (const m of Horde.list) m.wake = m.t + 1; for (let i = 0; i < 180; i++) Game.tick(); });
+    await draw();
+    await shot('game');
+    // the banner gone: the first hint stands where it belongs
+    await p.evaluate(() => document.getElementById('banner').classList.remove('on'));
+    await wait(p, 700);
+    await shot('hint');
+    await p.evaluate(() => { const { Game, Horde, City, add, sub, anglesOf } = __longshot; const m = Horde.list.find((o) => City.sees(Game.eye(), add(o.p, [0, 0, 1.2]))) || Horde.list[0]; [Game.yaw, Game.pitch] = anglesOf(sub(add(m.p, [0, 0, 1.2]), Game.eye())); Game.setScope(true); [Game.yaw, Game.pitch] = anglesOf(sub(add(m.p, [0, 0, 1.2]), Game.eye())); for (let i = 0; i < 60; i++) Game.tick(); });
+    await draw();
+    await shot('scope');
+    await p.evaluate(() => { __longshot.UI.paused = false; __longshot.UI.pause(true); });
+    await wait(p, 700);
+    await shot('pause');
+    await p.evaluate(() => { __longshot.UI.pause(false); Object.assign(__longshot.Game, { score: 184350, kills: 143, heads: 61, shots: 201, hits: 150, longest: 612, wave: 12 }); __longshot.Game.hurtBy(500, 'husk'); });
+    await until(p, () => !document.getElementById('overScreen').classList.contains('hidden'), null, 180000);
+    await wait(p, 900);
+    await shot('end');
+  },
   async warhead(p, shot, file) {
     await p.goto(file('warhead'));
     await until(p, () => !!window.__warhead);
@@ -139,16 +167,17 @@ const CHECK = (touch) => [...document.querySelectorAll('button, a.btn, .btn, sel
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(GAMES);
-  const browser = await chromium.launch({ args: GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [] });
+  const browser = await chromium.launch({ args: GL ? GL_ARGS : [] });
+  const glBrowser = !GL && names.some((n) => NEEDS_GL.includes(n)) ? await chromium.launch({ args: GL_ARGS }) : browser;
   let bad = 0;
   for (const size of SIZES) for (const name of names) {
     const [width, height] = size.split('x').map(Number), touch = TOUCH.includes(size);
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const context = await (NEEDS_GL.includes(name) ? glBrowser : browser).newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
     const page = await context.newPage();
     page.on('pageerror', (e) => { bad++; console.log('PAGEERROR', size, name, e.message.split('\n')[0]); });
     const shot = async (screen) => {
       await frames(page);
-      await page.screenshot({ path: path.join(OUT, `${GL ? 'gl-' : ''}${size}-${name}-${screen}.png`) });
+      await page.screenshot({ path: path.join(OUT, `${GL || NEEDS_GL.includes(name) ? 'gl-' : ''}${size}-${name}-${screen}.png`) });
       const list = await page.evaluate(CHECK, touch);
       if (list.length) console.log('check', size, name, screen, list.join(', '));
     };
@@ -156,6 +185,7 @@ const CHECK = (touch) => [...document.querySelectorAll('button, a.btn, .btn, sel
     catch (e) { bad++; console.log('FAIL', size, name, e.message.split('\n')[0]); }
     await context.close();
   }
+  if (glBrowser !== browser) await glBrowser.close();
   await browser.close();
   console.log(bad ? 'FAILED ' + bad : 'done: ' + OUT);
   process.exitCode = bad ? 1 : 0;

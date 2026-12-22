@@ -735,6 +735,15 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   All upgrades together are worth about one wave.
 - **Burning barrel:** hold `G` to see the way it will roll, let go to roll it. It goes off
   when it runs into something (9 m), or later when it is shot.
+- **Red barrels** stand at 22 places in the streets and are back with every wave. All barrels, red or
+  rolled, set each other off after a quarter second, and rockets set them off too. Three or more
+  dead in one chain pay half again.
+- **Moods:** every four waves the light turns: sunset, ash storm (short sight, more wind), night.
+  Out there look for their eyes.
+- **City:** church ruin, water tower, fallen highway, gas station, crane and billboard to find places again.
+- **First game:** four hints teach look, scope, breath and range mark; "Show hints again" in the pause menu.
+- **Sound:** a voice per kind, everything but the heart muffled on a held breath, a quiet pad that
+  fills as they climb ("Music" in the pause menu).
 - **Mutants:** husks walk, runners weave, brutes wear armour (aim for the head),
   spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
   They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.

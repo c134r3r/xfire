@@ -38,72 +38,73 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 1. In die gemeinsamen Prüfungen aufnehmen
 
-- [ ] `tools/collection-tests/keyboard.js`: Menü, Pause und Endbild von LONGSHOT wie bei WARHEAD
+- [x] `tools/collection-tests/keyboard.js`: Menü, Pause und Endbild von LONGSHOT wie bei WARHEAD
   (Tab-Folge, sichtbarer Fokus, Enter genau einmal, dahinter `inert`).
-- [ ] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
-- [ ] `screenshots.js`: Menü, Übersicht, Zielfernrohr, Pause, Endbild in allen Größen; jedes Bild
+- [x] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
+- [x] `screenshots.js`: Menü, Übersicht, Zielfernrohr, Pause, Endbild in allen Größen; jedes Bild
   ansehen. Prüfen: nichts abgeschnitten, kein Text über Text, Knöpfe auf Touch frei.
-- [ ] `frame-cost.js`: Eintrag für `longshot.html`, Welle 8 mit `Game.populate(8)`.
+- [x] `frame-cost.js`: Eintrag für `longshot.html`, Welle 8 mit `Game.populate(8)`.
 - Fertig, wenn `node tools/collection-tests/run.mjs` dreimal nacheinander grün ist.
 
 ## 2. Einführung in Welle 1
 
-- [ ] Vier Hinweise nacheinander, jeder verschwindet erst, wenn man es getan hat: umsehen, Zielfernrohr
+- [x] Vier Hinweise nacheinander, jeder verschwindet erst, wenn man es getan hat: umsehen, Zielfernrohr
   auf einen Mutanten, Atem anhalten, Entfernung ablesen und die Marke auflegen. Der erste Schuss,
   der wegen des Falls zu kurz geht, zeigt einmal "Too low: use mark N" (N aus `Game.range`).
-- [ ] Nur beim allerersten Spiel (`store`), im Pausemenü "Show hints again".
+- [x] Nur beim allerersten Spiel (`store`), im Pausemenü "Show hints again".
 - Fertig, wenn ein Test die Folge mit echten Eingaben durchspielt und ein zweites Spiel keine Hinweise zeigt.
 
 ## 3. Explosive Fässer in der Stadt
 
 Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). Offen sind feste in der Stadt.
 
-- [ ] Rote Fässer aus `City.box` (mit eigener Kennung) an 20 bis 25 sichtbaren Straßenstellen, höchstens
-  6 m neben der Mitte. Treffer ruft `Game.explode(p, BARREL)`, Fässer im Umkreis gehen 0,25 s später hoch.
-- [ ] Zerstörte Fässer fehlen in Bild, Strahltest und Schatten; zur nächsten Welle stehen sie wieder.
-- [ ] Punkte: je Mutant der normale Wert, ab drei auf einmal "Chain" mit +50 %.
+- [x] Rote Fässer aus `City.box` (mit eigener Kennung) an 20 bis 25 sichtbaren Straßenstellen, höchstens
+  6 m neben der Mitte. Treffer ruft `Game.explode(p, BARREL)`; alle Fässer im Umkreis, auch gerollte, gehen 0,25 s später hoch.
+- [x] Zerstörte Fässer fehlen in Bild, Strahltest und Schatten; zur nächsten Welle stehen sie wieder.
+- [x] Punkte: je Mutant der normale Wert, ab drei auf einmal "Chain" mit +50 %.
 - Fertig, wenn ein Test ein Fass zwischen drei Mutanten trifft und die Balance im Sollbereich bleibt.
 
 ## 4. Mutanten: Aussehen
 
-- [x] Je Art eine klare Silhouette, geschlossene Haut statt aufgereihter Kugeln, Zonen für jedes Stück.
+- [x] Je Art eine klare Silhouette, geschlossene Haut statt aufgereihter Kugeln, Zonen für jedes Stück:
+  Husk mit Stacheln und ungleichen Armen, Runner auf allen vieren, Brute mit Helmrand, Spucker mit Schlauch.
 - [ ] Bewegung von Hand prüfen, wenn das Spiel auf einer echten Grafikkarte läuft.
 
 ## 5. Scharfschütze und Gewehr
 
-- [x] Figur mit Helm, Weste, Rucksack, Händen und Stiefeln; Gewehr, Raketenwerfer und MG als eigene Modelle.
-- [ ] Geduckt kniet sie, statt nur gestaucht zu werden. Der Kammergriff folgt `Game.bolt`, die Hand geht
-  mit; Nachladen mit sichtbarem Magazin.
+- [x] Figur mit Kapuze, Rucksack, Händen und Stiefeln; Gewehr, Raketenwerfer und MG als eigene Modelle.
+- [x] Geduckt kniet sie, das Gewehr mit Zweibein auf den Sandsäcken. Der Kammergriff folgt `Game.bolt`, die
+  Hand geht mit; beim Nachladen fällt das leere Magazin, die Hand holt ein volles vom Gürtel.
 
 ## 6. Einschläge und Spuren
 
-- [ ] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 96 Stück, ein Draw-Call), auf
+- [x] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 96 Stück, ein Draw-Call), auf
   der Fläche aus `City.cast().n`.
-- [ ] Verwirbelte Luft hinter dem Geschoss im Zielfernrohr, sichtbar etwa 0,4 s: so sieht man, wohin
+- [x] Verwirbelte Luft hinter dem Geschoss im Zielfernrohr, sichtbar etwa 0,4 s: so sieht man, wohin
   ein Fehlschuss ging.
-- [ ] Funken und Staub je nach Untergrund (Beton, Ziegel, Erde, Blech der Autos).
+- [x] Funken und Staub je nach Untergrund (Beton, Ziegel, Erde, Blech der Autos).
 
 ## 7. Stadt mit Merkpunkten
 
-- [ ] Sechs unverwechselbare Bauten, damit man Orte wiederfindet: Kirchenruine mit halbem Turm,
+- [x] Sechs unverwechselbare Bauten, damit man Orte wiederfindet: Kirchenruine mit halbem Turm,
   Wasserturm, eingestürzte Hochstraße, Tankstelle, Kran, Reklametafel. Nur aus `City.box`, auf
   freien Grundstücken (`open`), Straßen bleiben frei.
-- [ ] `City.spots.length` bleibt über 500 (heute 549), `City.roofs.length` über 300 (heute 446).
-- [ ] Hängende Kabel, Türrahmen, Betonstahl an Bruchkanten; zusammen höchstens 28000 Kästen (heute 19100).
+- [x] `City.spots.length` bleibt über 500 (heute 549), `City.roofs.length` über 300 (heute 446).
+- [x] Hängende Kabel, Türrahmen, Betonstahl an Bruchkanten; zusammen höchstens 28000 Kästen (heute 19100).
 
 ## 8. Tageszeiten
 
-- [ ] Alle vier Wellen wechselt die Stimmung: Abendrot (heute), Aschesturm (Sicht auf 400 m,
+- [x] Alle vier Wellen wechselt die Stimmung: Abendrot (heute), Aschesturm (Sicht auf 400 m,
   stärkerer Wind), Nacht (Augen und Feuer leuchten, Mündungsblitz erhellt den Hügel). Farben aus
   `GLSL` in Uniforms ziehen, zwischen den Wellen 3 s überblenden.
-- [ ] Im Aschesturm und nachts müssen alle Ziele durch Augen oder Bewegung zu finden sein: Bilder prüfen.
+- [x] Im Aschesturm und nachts müssen alle Ziele durch Augen oder Bewegung zu finden sein: Bilder prüfen.
 
 ## 9. Musik und Ton
 
-- [ ] Leise Fläche, die mit der Zahl der Kletterer dichter wird, Schalter "Music" im Pausemenü. Muster:
+- [x] Leise Fläche, die mit der Zahl der Kletterer dichter wird, Schalter "Music" im Pausemenü. Muster:
   `Music` in `warhead/02-audio.js`.
-- [ ] Eigene Laute je Art (Weckruf, Tod), Schritte und Geröll der Kletterer von der richtigen Seite.
-- [ ] Bei angehaltenem Atem wird alles außer dem Herzschlag dumpf (Tiefpass auf `Snd.out`).
+- [x] Eigene Laute je Art (Weckruf, Tod), Schritte und Geröll der Kletterer von der richtigen Seite.
+- [x] Bei angehaltenem Atem wird alles außer dem Herzschlag dumpf (Tiefpass auf `Snd.out`).
 
 ## 10. Bedienung
 
@@ -119,8 +120,8 @@ Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). 
 
 ## 12. Bilder für den Launcher
 
-- [ ] Zum Schluss `assets/collection/longshot.webp` (1600 x 900) und `-s.webp` (480 x 270) neu aus dem Spiel
-  aufnehmen: Menükamera, `flevel=0`, ohne Oberfläche.
+- [x] `assets/collection/longshot.webp` (1600 x 900) und `-s.webp` (480 x 270) neu aus dem Spiel
+  aufgenommen: nahe der Menükamera, `flevel=0`, ohne Oberfläche. Nach größeren Änderungen am Bild wiederholen.
 
 ## Erst nach Entscheidung (nicht einfach anfangen)
 
@@ -133,3 +134,7 @@ Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). 
 | Fund | Stand |
 | --- | --- |
 | Auf einer echten Grafikkarte wurde noch nicht gemessen (hier nur Software-Renderer) | offen |
+| `longshot.js`, 600-m-Marke, schlug unter Last in etwa jedem fünften Lauf fehl: der Testplatz war nur entlang der Sichtlinie frei, der Kugelbogen streifte je nach Mutantengröße eine Deckenkante. Test behoben (Spielverhalten ist richtig) | behoben |
+| `warhead.js` "the table keeps running" schlug in einem von fünf Gesamtläufen fehl (290 statt über 300 Ticks, Software-Renderer unter Last) | offen |
+| Jedes gesprengte rote Fass und jeder Wellenbeginn legte die Schattentextur der ganzen Stadt neu an (möglicher Ruckler im Gefecht). Jetzt wird in dieselbe Textur gezeichnet, und nur wenn wirklich ein Fass fehlte | behoben |
+| Hochformat am Telefon: Munition und Waffen lagen über der Gesundheit | behoben |

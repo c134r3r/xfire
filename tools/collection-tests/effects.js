@@ -71,6 +71,27 @@ suite(async ({ ok, open }) => {
     await page.context().close();
   }
 
+  // LONGSHOT draws with WebGL in any case: "off" means its lowest quality. No flevel here,
+  // a pinned quality would win over the choice.
+  const ls = await open(null);
+  await ls.goto('file://' + ROOT + '/longshot.html?fpx=0.06');
+  const lsPause = async () => {
+    await until(ls, () => !!window.__longshot && __longshot.View.on);
+    await ls.evaluate(() => { __longshot.UI.lock = () => {}; });
+    await ls.click('#startBtn');
+    await until(ls, () => __longshot.Game.state === 'play');
+    await ls.keyboard.press('p');
+    await ls.waitForSelector('#fxBtn', { state: 'visible' });
+  };
+  await lsPause();
+  ok('longshot: starts on auto, with the hint', (await ls.textContent('#fxBtn')) === 'Effects: auto' && /next start/.test(await ls.textContent('#fxNote')));
+  await ls.click('#fxBtn'); await ls.click('#fxBtn');
+  await ls.reload();
+  await lsPause();
+  const low = await ls.evaluate(() => ({ button: document.getElementById('fxBtn').textContent, level: __longshot.View.level }));
+  ok('longshot: off after a reload, lowest quality', low.button === 'Effects: off' && low.level === 2, low);
+  await ls.context().close();
+
   const page = await open(null);
   const read = async () => ({ value: await page.inputValue('#effectsSelect'), note: await page.textContent('#effectsNote') });
   await page.goto(URL('xfire'));

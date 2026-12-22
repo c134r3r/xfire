@@ -2,10 +2,53 @@
 // ============================================================
 // LONGSHOT - readouts: the reticle on a canvas of its own, everything else in HTML
 // ============================================================
+// The first game teaches the four steps of a shot, one at a time: a hint stays until
+// the player has done it. The first bullet that falls short says which mark to use -
+// into the ground, or into a leg although the crosshair itself lay on the mutant.
+const HINTS = [
+  ['Look around: move the mouse', 'Look around: drag across the picture'],
+  ['Find glowing eyes, then right click or F for the scope', 'Find glowing eyes, then tap Scope'],
+  ['Hold your breath: keep Space down', 'Hold your breath: keep Steady down'],
+  ['Read the range in the scope: at 400 m put mark 4 on the target, then fire', 'Read the range in the scope: at 400 m put mark 4 on the target, then tap Fire']
+];
+const Hints = {
+  step: HINTS.length, told: true, did: 0, shot: null,
+  start() { if (!store.get('hinted', false)) this.again(); else { this.step = HINTS.length; this.told = true; this.shot = null; } },
+  again() { store.set('hinted', true); this.step = 0; this.told = false; this.did = 0; this.shot = null; },
+  next() { this.step++; this.did = 0; },
+  // the mutant under the crosshair: its distance, or 0
+  under(slack) {
+    const e = Game.eye(), [y, p] = Game.aim();
+    for (const m of Horde.list) {
+      if (m.dead) continue;
+      const d = sub(m.J[CHEST], e), a = anglesOf(d);
+      if (Math.hypot(turn(a[0] - y) * Math.cos(p), a[1] - p) < slack && City.sees(e, m.J[CHEST])) return len(d);
+    }
+    return 0;
+  },
+  handle(name, a) {
+    if (name === 'start') return this.start();
+    if (name === 'turn' && this.step === 0 && (this.did += a) > 0.25) this.next();
+    // this.shot: the range, when the crosshair lay on a mutant beyond the zero (no mark used)
+    if (name === 'shot' && a === RIFLE) { const [y, p] = Game.aim(), e = Game.eye(), far = add(e, dirOf(y, p), 1000), h = Horde.hit(e, far), c = h && City.cast(e, far); this.shot = h && (!c || h.t < c.t) && h.t * 1000 > 250 ? h.t * 1000 : null; }
+    const low = this.shot && (name === 'impact' || (name === 'hit' && a.zone === 'limb'));
+    if (low && !this.told) { Hud.note('Too low: use mark ' + clamp(Math.round(this.shot / 100), 3, 6), 'hot'); this.told = true; }
+    if (name === 'hit' && this.step === 3 && !low && Game.arm === RIFLE) this.next();
+    if (name === 'hit' || name === 'impact') this.shot = null;
+  },
+  // the two steps that are a state and not an event, and the text on screen
+  draw(dt) {
+    if (this.step === 1 && Game.aimed() && this.under(0.012)) this.next();
+    if (this.step === 2 && Game.aimed() && Game.holding && Game.winded <= 0 && (this.did += dt) > 0.8) this.next();
+    const on = Game.state === 'play' && this.step < HINTS.length;
+    Hud.show('hint', on); if (on) Hud.set('hint', HINTS[this.step][UI.touch ? 1 : 0]);
+  }
+};
+
 const Hud = {
   $: {}, ctx: null, texts: {}, marker: 0,
   init() {
-    for (const id of ['hud', 'reticle', 'wave', 'left', 'score', 'hp', 'hpBar', 'ammo', 'ammoText', 'breath', 'breathBar', 'windBox', 'windArrow', 'wind', 'banner', 'note', 'incoming', 'incomingBar', 'arms', 'gunText', 'heat', 'heatBar', 'barrels', 'barrelN', 'ups']) this.$[id] = document.getElementById(id);
+    for (const id of ['hud', 'reticle', 'wave', 'left', 'score', 'hp', 'hpBar', 'ammo', 'ammoText', 'breath', 'breathBar', 'windBox', 'windArrow', 'wind', 'banner', 'note', 'incoming', 'incomingBar', 'hint', 'arms', 'gunText', 'heat', 'heatBar', 'barrels', 'barrelN', 'ups']) this.$[id] = document.getElementById(id);
     this.ctx = this.$.reticle.getContext('2d'); this.size();
     this.slots = [...this.$.arms.children];
   },
@@ -16,10 +59,12 @@ const Hud = {
   say(big, small, ms = 2400) { const b = this.$.banner; b.innerHTML = big + (small ? `<small>${small}</small>` : ''); b.classList.add('on'); clearTimeout(this.sayT); this.sayT = setTimeout(() => b.classList.remove('on'), ms); },
   note(text, cls = '') { const n = this.$.note; n.textContent = text; n.className = 'note on ' + cls; void n.offsetWidth; clearTimeout(this.noteT); this.noteT = setTimeout(() => n.classList.remove('on'), 1500); },
   handle(name, a, b) {
-    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.', 5: 'Motorbikes. Fast, but one good hit is enough.', 7: 'A tank. Rockets, or the glowing vent at its front.' }[a]; this.say('Wave ' + a, fresh || `${Object.values(m).reduce((s, n) => s + n, 0)} mutants in the city`, fresh ? 4200 : 2400); }
+    Hints.handle(name, a);
+    if (name === 'wave') { const m = Game.mix(a), fresh = { 2: 'Runners weave between the ruins. Lead them.', 3: 'Wind from now on. Spitters on the roofs: shoot the sac, or duck.', 4: 'Brutes wear scrap iron. Aim for the head.', 5: 'Motorbikes. Fast, but one good hit is enough.', 7: 'A tank. Rockets, or the glowing vent at its front.' }[a], air = Game.mood !== Game.moodOf(a - 1) && { dusk: 'The sun is back.', storm: 'Ash storm: strong wind, short sight. Look for their eyes.', night: 'Night. Look for their eyes.' }[Game.mood], tell = [air, fresh].filter(Boolean).join('<br>'); this.say('Wave ' + a, tell || `${Object.values(m).reduce((s, n) => s + n, 0)} mutants in the city`, tell ? 4200 : 2400); }
     if (name === 'clear') this.say('Clear', '+20 health');
     if (name === 'hit') this.marker = /plate|armor|metal/.test(a.zone) ? -1 : 1;
     if (name === 'kill') { const z = { head: 'Head shot', sac: 'Sac burst', rocket: 'Direct hit', fuel: 'Fuel tank', vent: 'Vent hit' }[b.zone] || 'Kill'; this.marker = 2; this.note(`${z}  ${Math.round(b.R)} m  +${fmt(b.pts)}`, /head|sac|rocket|fuel|vent/.test(b.zone) ? 'hot' : ''); }
+    if (name === 'chain') { this.marker = 2; this.note(`${a.n >= 3 ? 'Chain' : 'Barrel'}  ${a.n} ${a.n > 1 ? 'kills' : 'kill'}  +${fmt(a.pts)}`, a.n >= 3 ? 'hot' : ''); }
     if (name === 'swept') { this.marker = 2; this.note(`${b.n > 1 ? b.n + ' at once' : 'Blown up'}  +${fmt(b.pts)}`, 'hot'); }
     if (name === 'shotdown') { this.marker = 2; this.note('Shot down  +300', 'hot'); }
     if (name === 'hurt') this.note(a === 'spit' ? 'Hit by a spitter. Duck next time.' : a === 'shell' ? 'Hit by a tank shell. Duck next time.' : 'One of them reached you', 'bad');
@@ -36,6 +81,7 @@ const Hud = {
   draw(dt) {
     const G = Game, on = G.state === 'play'; this.show('hud', on); this.marker = this.marker > 0 ? Math.max(0, this.marker - dt * 2.5) : Math.min(0, this.marker + dt * 2.5);
     if (on) {
+      Hints.draw(dt);
       this.set('wave', String(Math.max(1, G.wave))); this.set('left', String(G.alive())); this.set('score', fmt(G.score)); this.set('hp', String(Math.ceil(G.hp))); this.bar('hpBar', G.hp / 100);
       const am = G.reload > 0 ? 'Reloading' : Gear.semi > 0 && G.arm === RIFLE ? 'Semi-auto ' + Gear.semi : ''; this.set('ammoText', am); const mg = G.gunner, size = mg ? 0 : G.magSize(), key = mg ? -1 : size * 100 + G.ammo;
       if (this.texts.am !== key) { this.texts.am = key; const box = this.$.ammo; if (box.children.length !== size) box.innerHTML = '<i></i>'.repeat(size); box.classList.toggle('big', G.arm === ROCKET); [...box.children].forEach((e, i) => e.classList.toggle('on', i < G.ammo)); }
@@ -67,7 +113,7 @@ const Hud = {
   },
   cross(c, X, Y) { const k = Math.min(1, Math.abs(this.marker)), a = 9 + (1 - k) * 5, b = a + 9; c.strokeStyle = this.marker < 0 ? `rgba(190,190,190,${k})` : this.marker > 1 ? `rgba(255,70,30,${k})` : `rgba(255,245,230,${k})`; c.lineWidth = 2.4; c.beginPath(); for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { c.moveTo(X + x * a, Y + y * a); c.lineTo(X + x * b, Y + y * b); } c.stroke(); },
   reticle(c, X, Y) {
-    const G = Game, R = 0.47 * Math.min(innerWidth, innerHeight), pp = 1 / View.perPixel(), [, pitch] = G.aim(), ink = 'rgba(12,8,6,.88)';
+    const G = Game, R = 0.47 * Math.min(innerWidth, innerHeight), pp = 1 / View.perPixel(), [, pitch] = G.aim(), ink = View.air && View.air.uShade < 0.5 ? 'rgba(255,128,70,.85)' : 'rgba(12,8,6,.88)';   // lit at night
     c.save(); c.beginPath(); c.arc(X, Y, R * 0.985 * (View.iris || 0), 0, TAU); c.clip(); c.strokeStyle = ink; c.fillStyle = ink; const line = (a, b, d, e, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
     line(X - R, Y, X - R * 0.45, Y, 3.4); line(X + R * 0.45, Y, X + R, Y, 3.4); line(X, Y + R * 0.72, X, Y + R, 3.4); line(X - R * 0.45, Y, X - 5, Y, 1.1); line(X + 5, Y, X + R * 0.45, Y, 1.1); line(X, Y - R, X, Y - 5, 1.1); line(X, Y + 5, X, Y + R * 0.72, 1.1);
     // sideways: one tick per mil (1 m at 1000 m), every fifth longer

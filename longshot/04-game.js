@@ -19,10 +19,11 @@ const VIEW = { fov: 50 * DEG, back: 4.4, up: 0.95, right: 0.95 };
 const LIMIT = { yaw: 62 * DEG, up: 12 * DEG, down: -56 * DEG };
 
 const Game = {
-  state: 'menu', wave: 0, score: 0, best: store.get('best', 0), hp: 100, t: 0, rest: 0, wind: 0, windTo: 0,
+  state: 'menu', mood: 'dusk', wave: 0, score: 0, best: store.get('best', 0), hp: 100, t: 0, rest: 0, wind: 0, windTo: 0,
   yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, zoom: 1, z: ZOOMS[1],
   arm: RIFLE, ammo: RIFLE.mag, mags: {}, swap: 0, mount: 0, firing: false, heat: 0, aired: 0, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, swayT: 0, sway: [0, 0], kick: 0, kickV: 0,
   duck: 0, ducking: false, bullets: [], range: 0, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null,
+  fuses: [],
   listeners: [], on(name, a, b) { for (const f of this.listeners) f(name, a, b); },
 
   // the head: behind the rifle or behind the machine gun
@@ -32,12 +33,13 @@ const Game = {
   aim() { return [this.yaw + this.sway[0] + this.slipYaw, clamp(this.pitch + this.sway[1] + this.kick + this.slipPitch, LIMIT.down, LIMIT.up + 0.05)]; },
   behind(yaw, pitch) { const f = dirOf(yaw, pitch), r = [Math.cos(yaw), -Math.sin(yaw), 0]; return add(add(add(this.eye(), f, -VIEW.back), r, VIEW.right), [0, 0, 1], VIEW.up); },
 
+  restock() { this.fuses.length = 0; const gone = City.barrels.some((b) => b.gone); City.restore(); this.on('restock', gone); },
   start() {
-    Horde.clear(); this.bullets.length = 0;
-    Object.assign(this, { state: 'play', wave: 0, score: 0, hp: 100, t: 0, rest: 2.5, wind: 0, windTo: 0, yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, arm: RIFLE, ammo: RIFLE.mag, mags: { rocket: ROCKET.mag, mg: MACHINE.mag }, zoom: 1, swap: 0, mount: 0, firing: false, heat: 0, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, kick: 0, kickV: 0, duck: 0, ducking: false, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null });
+    Horde.clear(); this.bullets.length = 0; this.restock();
+    Object.assign(this, { state: 'play', mood: 'dusk', wave: 0, score: 0, hp: 100, t: 0, rest: 2.5, wind: 0, windTo: 0, yaw: 0, pitch: -0.17, slipYaw: 0, slipPitch: 0, scope: 0, want: false, arm: RIFLE, ammo: RIFLE.mag, mags: { rocket: ROCKET.mag, mg: MACHINE.mag }, zoom: 1, swap: 0, mount: 0, firing: false, heat: 0, bolt: 0, reload: 0, breath: 1, holding: false, winded: 0, kick: 0, kickV: 0, duck: 0, ducking: false, hurt: 0, streak: 0, shots: 0, hits: 0, heads: 0, kills: 0, longest: 0, last: null });
     Gear.reset(); this.on('start');
   },
-  menu() { this.state = 'menu'; Horde.clear(); this.bullets.length = 0; this.scope = 0; this.want = false; this.duck = 0; this.ducking = false; this.arm = RIFLE; this.mount = 0; this.firing = false; Gear.reset(); this.populate(3); for (const m of Horde.list) m.wake = 1e9; },
+  menu() { this.state = 'menu'; Horde.clear(); this.bullets.length = 0; this.scope = 0; this.want = false; this.duck = 0; this.ducking = false; this.arm = RIFLE; this.mount = 0; this.firing = false; Gear.reset(); this.restock(); this.populate(3); for (const m of Horde.list) m.wake = 1e9; },
 
   // ---- waves ----
   mix(w) { return { husk: Math.min(20, 3 + Math.floor(w * (w < 5 ? 1.5 : 1.2))), runner: w < 2 ? 0 : Math.min(14, Math.floor(w * (w < 5 ? 1.05 : 0.85))), spitter: w < 3 ? 0 : Math.min(7, Math.floor((w - 1) / 2)), brute: w < 4 ? 0 : Math.min(8, Math.floor((w - 1) / 3)), biker: w < 5 ? 0 : Math.min(5, Math.floor((w - 2) / 3)), tank: w < 7 ? 0 : Math.min(3, Math.floor((w - 4) / 3)) }; },
@@ -50,8 +52,11 @@ const Game = {
       Horde.list.push(makeMutant(kind, spot, kind === 'spitter' ? rand(5, 11) : 6 + k++ * Math.max(0.9, 4.6 - w * 0.42) + rand(0, 3)));
     }
   },
+  // every four waves the light turns: sunset, ash storm, night
+  moodOf(w) { return ['dusk', 'storm', 'night'][Math.floor(Math.max(0, w - 1) / 4) % 3]; },
   nextWave() {
-    this.wave++; this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave));
+    this.wave++; this.restock(); this.mood = this.moodOf(this.wave);
+    this.windTo = this.wave < 3 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(2, Math.min(11, 3 + this.wave)) * (this.mood === 'storm' ? 1.35 : 1);
     if (this.wave > 1) this.hp = Math.min(100, this.hp + 20);
     this.populate(this.wave); Gear.plan(this.wave); this.on('wave', this.wave);
   },
@@ -60,6 +65,7 @@ const Game = {
   // ---- controls ----
   turnBy(dx, dy) {                                // radians on the screen, already scaled by the zoom
     this.yaw = clamp(this.yaw + dx, -LIMIT.yaw, LIMIT.yaw); this.pitch = clamp(this.pitch + dy, LIMIT.down, LIMIT.up);
+    this.on('turn', Math.abs(dx) + Math.abs(dy));
   },
   // where the picture is taken from once the current move is over
   seat(yaw, pitch) { return this.gunner || this.want ? this.head() : this.behind(yaw, pitch); },
@@ -139,15 +145,35 @@ const Game = {
   // the acid of a spitter
   blast(at, r, by) { this.on('blast', at, r); this.shove(at, { r, flesh: 260, steel: 60 }, by); },
   // fire: rockets, barrels, fuel. `flesh` and `steel` are the damage in the middle, falling to a fifth at the rim.
-  explode(at, B, by) { this.on('boom', at, B.r); const n = this.shove(at, B, by); this.scare(at, 45); Gear.jolt(at, B.r); return n; },
-  shove(at, B, by) {
+  // Barrels it reaches follow; `chain` adds up what all of them do.
+  explode(at, B, by, chain) {
+    this.on('boom', at, B.r); const kills = this.kills, score = this.score, n = this.shove(at, B, by, chain); this.scare(at, 45);
+    if (chain) { chain.n += this.kills - kills; chain.pts += this.score - score; chain.at = at; }
+    const next = chain || { n: 0, pts: 0, open: 0, at };
+    for (const o of City.barrels) if (!o.gone && len(sub(o.p, at)) < B.r) this.light(o, next);
+    Gear.jolt(at, B.r, next); return n;
+  },
+  // a barrel, red or rolled, that goes off a quarter second from now
+  light(o, chain) { if (this.fuses.some((f) => f.o === o)) return; this.fuses.push({ o, t: 0.25, chain }); chain.open++; },
+  shove(at, B, by, quiet) {
     let n = 0, sum = 0; const score = this.score;
     for (const m of Horde.list) {
       if (m.dead || m === by) continue; const c = m.vehicle ? m.middle() : add(m.p, [0, 0, 1]), v = sub(c, at), d = Math.max(0, len(v) - (m.kind === 'tank' ? 2.6 : 0.5)); if (d >= B.r) continue;
       const p = norm(v); m.hp -= (m.vehicle && m.kind === 'tank' ? B.steel : B.flesh) * (1 - 0.8 * d / B.r); m.flinch = 1; m.rouse(0.2); if (m.hp > 0) continue;
       this.kill(m, at, [p[0] * 9, p[1] * 9, 6], 'blast'); this.score += m.K.score; n++; sum = Math.max(sum, len(sub(c, City.eye)));
     }
-    if (n) { this.last = { pts: this.score - score, R: sum, zone: 'blast', n, t: this.t }; this.on('swept', at, this.last); } return n;
+    if (n) { this.last = { pts: this.score - score, R: sum, zone: 'blast', n, t: this.t }; if (!quiet) this.on('swept', at, this.last); } return n;
+  },
+  // A red barrel. All that follows from one shot is one chain, whichever barrels are in it;
+  // from three dead on it pays half again.
+  boom(o, chain = { n: 0, pts: 0, open: 0, at: null }) {
+    if (!o.gone) { City.drop(o); this.on('barrel', o.p); this.explode(o.p, BARREL, null, chain); }
+    this.settle(chain);
+  },
+  settle(chain) {
+    if (chain.open || !chain.n) return;
+    if (chain.n >= 3) { const extra = Math.round(chain.pts / 2); this.score += extra; chain.pts += extra; }
+    this.on('chain', chain);
   },
   hurtBy(n, why) {
     if (this.state !== 'play') return;
@@ -161,7 +187,7 @@ const Game = {
   tick() {
     const dt = TICK; this.t += dt;
     if (this.state === 'play') {
-      if (!this.alive()) { if (this.rest <= 0) { this.rest = 5.5; if (this.wave) this.on('clear'); } this.rest -= dt; if (this.rest <= 0) this.nextWave(); }
+      if (!this.alive()) { if (this.rest <= 0) { this.rest = 5.5; if (this.wave) { this.mood = this.moodOf(this.wave + 1); this.on('clear'); } } this.rest -= dt; if (this.rest <= 0) this.nextWave(); }
     }
     this.wind += (this.windTo + Math.sin(this.t * 0.31) * Math.abs(this.windTo) * 0.14 - this.wind) * dt * 0.6;
     // rifle
@@ -189,6 +215,7 @@ const Game = {
       const [y, p] = this.aim(), e = this.eye(), far = add(e, dirOf(y, p), 1000), c = City.cast(e, far), h = Horde.hit(e, far); this.range = h && (!c || h.t < c.t) ? h.t * 1000 : c ? c.t * 1000 : 0;
     }
     this.fly(dt); this.lob(dt); Gear.step(dt);
+    for (let i = this.fuses.length - 1; i >= 0; i--) { const f = this.fuses[i]; if ((f.t -= dt) > 0) continue; this.fuses.splice(i, 1); f.chain.open--; if (f.o.boxes) this.boom(f.o, f.chain); else Gear.ignite(f.o, f.chain); }
   },
   // the machine gun: heat rises with every second of fire and falls in the pauses
   work(dt) {
@@ -199,7 +226,7 @@ const Game = {
   rangeN: 0,
   fly(dt) {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
-      const b = this.bullets[i]; b.q = b.p; b.t += dt; b.p = b.bal.at(b, b.t);
+      const b = this.bullets[i]; b.q = b.p; b.t += dt; b.p = b.bal.at(b, b.t); this.on('flight', b);
       const c = City.cast(b.q, b.p), h = Horde.hit(b.q, b.p); let s = null;
       for (const l of Horde.spits) { const d = sub(b.p, b.q), k = clamp(dot(sub(l.p, b.q), d) / dot(d, d), 0, 1); if (len(sub(add(b.q, d, k), l.p)) < 0.95 && (!c || k < c.t)) s = l; }
       if (b.arm === ROCKET) {
@@ -210,6 +237,7 @@ const Game = {
       if (s) { Horde.spits.splice(Horde.spits.indexOf(s), 1); this.hits++; this.streak++; this.score += 300; this.last = { pts: 300, R: len(sub(s.p, City.eye)), zone: 'spit', t: this.t }; this.on('shotdown', s.p, this.last); this.bullets.splice(i, 1); continue; }
       const g = Gear.hit(b.q, b.p); if (g && (!c || g.t <= c.t) && (!h || g.t <= h.t)) { if (b.arm !== MACHINE) this.hits++; this.bullets.splice(i, 1); Gear.shot(g); continue; }
       if (h && (!c || h.t <= c.t)) { this.wound(h, b); this.scare(h.p, b.arm === MACHINE ? 14 : 32); this.bullets.splice(i, 1); continue; }
+      if (c && c.barrel !== undefined) { if (b.arm !== MACHINE) { this.hits++; this.streak++; } this.boom(City.barrels[c.barrel]); this.bullets.splice(i, 1); continue; }
       if (c || b.t > b.bal.MAX_T) { if (b.arm !== MACHINE) this.streak = 0; if (c) { this.on('impact', c, b.arm); this.scare(c.p, b.arm === MACHINE ? 10 : 24); } this.bullets.splice(i, 1); }
     }
   },
