@@ -173,6 +173,11 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
       const x = s * (0.62 + row * 0.16 + i * 0.5 + (row % 2) * 0.2), y = 0.62 - Math.pow(Math.max(0, Math.abs(x) - 0.9), 2) * 0.32, z = City.ground(x, y) + 0.09 + row * 0.165, a = s * Math.max(0, Math.abs(x) - 0.9) * -0.55 + rr(-0.12, 0.12), d = [Math.cos(a) * 0.13, Math.sin(a) * 0.13, rr(-0.02, 0.02)], k = rr(0.8, 1.15);
       list.push([sub([x, y, z], d), add([x, y, z], d), 0.165, 0.105, 0.17, [0.115 * k, 0.092 * k, 0.066 * k], [-d[1], d[0], 0]]);
     }
+    // low in the gap, where the bipod stands when she kneels
+    for (let row = 0; row < 3; row++) for (const x of row % 2 ? [-0.02, 0.4] : [-0.2, 0.22]) {
+      const y = 0.72, z = City.ground(x, y) + 0.07 + row * 0.16, k = rr(0.8, 1.15), d = [0.12, rr(-0.015, 0.015), 0];
+      list.push([sub([x, y, z], d), add([x, y, z], d), 0.14, 0.095, 0.11, [0.115 * k, 0.092 * k, 0.066 * k], [-d[1], d[0], 0]]);
+    }
     this.rockList = list; return list;
   },
 
@@ -232,30 +237,71 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
 
   // ---------- the sniper and the rifle ----------
   figure(yaw, pitch, up) {
-    const A = this.selfD; let n = 0; const pl = [-1e3, 0, 0], duck = Game.duck, e = City.eye, base = [e[0] - 0.12 * Math.cos(yaw), e[1] - 0.16, e[2] - EYE_H], co = Math.cos(yaw), si = Math.sin(yaw), side = [co, -si, 0];
-    const W = (x, y, z) => [base[0] + x * co + y * si, base[1] - x * si + y * co, base[2] + z * (1 - duck * 0.42)];
+    const A = this.selfD; let n = 0; const pl = [-1e3, 0, 0], G = Game, k = smooth(0, 1, G.duck), e = City.eye, base = [e[0] - 0.12 * Math.cos(yaw), e[1] - 0.16, e[2] - EYE_H], co = Math.cos(yaw), si = Math.sin(yaw), side = [co, -si, 0];
+    const W = (x, y, z) => [base[0] + x * co + y * si, base[1] - x * si + y * co, base[2] + z];
+    // the upper body: kneeling takes it down and forward over the rifle
+    const T = (x, y, z) => W(x, y + k * 0.1 * clamp(z - 0.95, 0, 1), z - k * 0.6);
+    // a leg joint, standing or kneeling
+    const L = (a, b) => W(...mix3(a, b, k));
     const put = (a, b, rx, ry, cap, col, glow = 0, s = side) => putLump(A, n++, a, b, rx, ry, cap, s, col, glow || -1, pl, 0.37);
-    const cloak = [0.062, 0.052, 0.043], cloth = [0.05, 0.045, 0.042], skin = [0.32, 0.21, 0.15], strap = [0.07, 0.05, 0.035], f = dirOf(yaw, pitch * up - (1 - up) * 0.42), breathe = Math.sin(Game.t * 1.5) * 0.008;
-    // legs, cloak, hood
-    put(W(-0.16, 0.12, 0.95), W(-0.2, 0.22, 0.5), 0.12, 0.13, 0.05, cloth); put(W(-0.2, 0.22, 0.5), W(-0.2, 0.1, 0.08), 0.09, 0.1, 0.04, cloth); put(W(-0.2, 0.1, 0.05), W(-0.21, 0.3, 0.04), 0.07, 0.07, 0.05, strap);
-    put(W(0.12, -0.08, 0.95), W(0.2, -0.16, 0.5), 0.12, 0.13, 0.05, cloth); put(W(0.2, -0.16, 0.5), W(0.22, -0.32, 0.08), 0.09, 0.1, 0.04, cloth); put(W(0.22, -0.34, 0.05), W(0.25, -0.14, 0.04), 0.07, 0.07, 0.05, strap);
-    put(W(0, -0.03, 0.95), W(-0.02, 0.02, 1.3), 0.19, 0.14, 0.12, cloak); put(W(-0.13, 0.02, 1.41 + breathe), W(0.13, 0, 1.41 + breathe), 0.125, 0.135, 0.12, cloak, 0, [0, 0, 1]);
+    const cloak = [0.062, 0.052, 0.043], cloth = [0.05, 0.045, 0.042], skin = [0.32, 0.21, 0.15], strap = [0.07, 0.05, 0.035], boot = [0.035, 0.026, 0.02], canvas = [0.095, 0.085, 0.05], glove = [0.1, 0.065, 0.04];
+    const breathe = Math.sin(G.t * 1.5) * 0.008, shade = (c, m) => [c[0] * m, c[1] * m, c[2] * m];
+    // legs: the left foot forward, the right knee goes to the ground
+    for (const [sx, hip, hipK, knee, kneeK, ankle, ankleK, toe, toeK] of [
+      [-1, [-0.16, 0.12, 0.95], [-0.15, -0.02, 0.45], [-0.2, 0.22, 0.52], [-0.2, 0.3, 0.52], [-0.2, 0.1, 0.11], [-0.2, 0.28, 0.1], [-0.21, 0.3, 0.045], [-0.21, 0.48, 0.045]],
+      [1, [0.12, -0.08, 0.95], [0.13, -0.08, 0.44], [0.2, -0.16, 0.5], [0.2, 0.02, 0.09], [0.22, -0.32, 0.11], [0.22, -0.42, 0.11], [0.25, -0.14, 0.045], [0.23, -0.52, 0.05]]]) {
+      const H = L(hip, hipK), K = L(knee, kneeK), F = L(ankle, ankleK), t = L(toe, toeK);
+      put(H, K, 0.12, 0.13, 0.05, cloth); put(K, F, 0.085, 0.095, 0.04, cloth); put(add(K, [0, 0, -0.01]), add(K, [0, 0, 0.02]), 0.085, 0.085, 0.04, strap);   // thigh, shin, knee pad
+      put(add(F, [0, 0, 0.09]), add(F, [0, 0, -0.04]), 0.078, 0.085, 0.03, boot); put(add(F, [0, 0, -0.045]), t, 0.068, 0.055, 0.045, boot); put(add(F, [0, 0, -0.082]), add(t, [0, 0, -0.022]), 0.076, 0.022, 0.06, shade(boot, 0.5));   // shaft, foot, sole
+    }
+    // trunk and cloak
+    put(T(0, -0.03, 0.95), T(-0.02, 0.02, 1.3), 0.19, 0.14, 0.12, cloak); put(T(-0.13, 0.02, 1.41 + breathe), T(0.13, 0, 1.41 + breathe), 0.125, 0.135, 0.12, cloak, 0, [0, 0, 1]);
     // the cloak hangs in five strips from the shoulders and moves with the wind
-    for (let i = -2; i <= 2; i++) { const sw = Math.sin(Game.t * 1.9 + i * 0.9) * 0.035 + (Game.wind + 1.5) * 0.012, k = 1 + 0.18 * (i & 1); put(W(i * 0.082, -0.1 + Math.abs(i) * 0.03, 1.42), W(i * 0.125 + sw, -0.24 + Math.abs(i) * 0.05, 0.58 + Math.abs(i) * 0.05), 0.085, 0.045, 0.05, [cloak[0] * k, cloak[1] * k, cloak[2] * k]); }
-    put(W(-0.17, 0, 1.47), W(0.17, 0, 1.47), 0.075, 0.15, 0.06, [0.17, 0.052, 0.03], 0, [0, 0, 1]);                       // red scarf: you find yourself at a glance
-    const hd = W(0.05 + up * 0.03, 0.08, 1.61 + breathe); put(add(hd, f, -0.03), add(hd, [0, 0, 0.05]), 0.108, 0.12, 0.09, cloak); put(add(hd, f, 0.055), add(hd, f, 0.07), 0.08, 0.085, 0.06, skin);
-    // rifle: held low while looking around, at the shoulder when the scope is up
-    const hold = W(0.17, 0.12, lerp(1.2, 1.46, up)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), at = (a, b, c) => add(add(add(hold, f, a), r, b), u, c);
-    const gun = this.gun.d, steel = [0.075, 0.07, 0.068], wood = [0.14, 0.085, 0.05]; let g = 0;
+    for (let i = -2; i <= 2; i++) { const sw = Math.sin(G.t * 1.9 + i * 0.9) * 0.035 + (G.wind + 1.5) * 0.012, m = 1 + 0.18 * (i & 1); put(T(i * 0.082, -0.1 + Math.abs(i) * 0.03, 1.42), T(i * 0.125 + sw, -0.24 + Math.abs(i) * 0.05, 0.62 + Math.abs(i) * 0.05), 0.085, 0.045, 0.05, shade(cloak, m)); }
+    // the pack over the cloak: sack, lid, a side pocket, the rolled mat on top, two straps
+    put(T(0, -0.25, 1.06), T(0, -0.23, 1.36), 0.135, 0.085, 0.05, canvas, 0, side); put(T(-0.08, -0.27, 1.34), T(0.08, -0.27, 1.34), 0.07, 0.085, 0.05, shade(canvas, 0.75), 0, [0, 0, 1]);
+    put(T(0.14, -0.24, 1.08), T(0.14, -0.24, 1.19), 0.045, 0.05, 0.03, shade(canvas, 0.85)); put(T(-0.16, -0.22, 1.48), T(0.16, -0.22, 1.48), 0.06, 0.06, 0.04, [0.11, 0.06, 0.035], 0, [0, 0, 1]);
+    for (const x of [-0.11, 0.11]) put(T(x, -0.2, 1.52), T(x * 1.05, -0.31, 1.3), 0.018, 0.012, 0.03, boot);
+    put(T(-0.17, 0, 1.47), T(0.17, 0, 1.47), 0.075, 0.15, 0.06, [0.17, 0.052, 0.03], 0, [0, 0, 1]);                       // red scarf: you find yourself at a glance
+    // rifle: held low while looking around, at the shoulder when the scope is up; kneeling it rests on the bags
+    const look = dirOf(yaw, pitch * up - (1 - up) * 0.42), f = norm(mix3(look, dirOf(yaw, -0.02), k));
+    const hd = T(0.05 + up * 0.03, 0.08, 1.61 + breathe), hood = shade(cloak, 1.25);
+    put(add(hd, f, -0.035), add(hd, [0, 0, 0.055]), 0.115, 0.125, 0.095, hood); put(add(hd, f, 0.055), add(hd, f, 0.07), 0.072, 0.082, 0.055, skin);
+    // the hood: a brim over the face, its sides, and the point that falls down the neck
+    put(add(add(hd, side, -0.07), [0, 0, 0.085]), add(add(hd, side, 0.07), [0, 0, 0.085]), 0.04, 0.085, 0.03, hood, 0, f);
+    for (const x of [-0.092, 0.092]) put(add(add(hd, side, x), [0, 0, 0.05]), add(add(hd, side, x * 0.9), [0, 0, -0.08]), 0.03, 0.075, 0.03, hood, 0, f);
+    put(add(add(hd, f, -0.11), [0, 0, 0.02]), add(add(hd, f, -0.16), [0, 0, -0.12]), 0.07, 0.04, 0.03, hood);
+    const hold = mix3(W(0.17, 0.12, lerp(1.2, 1.46, up)), W(0.17, -0.02, 0.73), k), r = norm(cross(f, [0, 0, 1])), u = cross(r, f), at = (a, b, c) => add(add(add(hold, f, a), r, b), u, c);
+    const gun = this.gun.d, steel = [0.075, 0.07, 0.068], wood = [0.14, 0.085, 0.05], rag = [0.2, 0.075, 0.04]; let g = 0;
     const m = [r[0], r[1], r[2], f[0], f[1], f[2], u[0], u[1], u[2]], tr = m[0] + m[4] + m[8]; let q;
     if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [(m[5] - m[7]) / s, (m[6] - m[2]) / s, (m[1] - m[3]) / s, s / 4]; } else if (m[0] > m[4] && m[0] > m[8]) { const s = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2; q = [s / 4, (m[3] + m[1]) / s, (m[6] + m[2]) / s, (m[5] - m[7]) / s]; } else if (m[4] > m[8]) { const s = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2; q = [(m[3] + m[1]) / s, s / 4, (m[7] + m[5]) / s, (m[6] - m[2]) / s]; } else { const s = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2; q = [(m[6] + m[2]) / s, (m[7] + m[5]) / s, s / 4, (m[1] - m[3]) / s]; }
-    const part = (a, b, c, hx, hy, hz, col) => { const p = at(a, b, c); gun.set([p[0], p[1], p[2], p[0], hx, hy, hz, p[1], ...q, ...col, 0.3], g++ * 16); }, bk = Game.bolt > 0 ? Math.sin(clamp(Game.bolt / RIFLE.bolt, 0, 1) * Math.PI) * 0.12 : 0;
-    part(-0.05, 0, -0.03, 0.022, 0.17, 0.05, wood); part(0.32, 0, 0, 0.026, 0.22, 0.036, steel); part(0.62, 0, -0.012, 0.024, 0.2, 0.028, wood); part(1.05, 0, 0.012, 0.0125, 0.42, 0.0125, steel); part(1.5, 0, 0.012, 0.026, 0.07, 0.022, steel); part(0.27, 0, -0.09, 0.017, 0.045, 0.06, steel); part(0.3, 0, 0.085, 0.022, 0.16, 0.022, steel); part(0.48, 0, 0.085, 0.031, 0.045, 0.031, steel); part(0.12, 0, 0.085, 0.027, 0.04, 0.027, steel); part(0.2 - bk, 0.05, 0.01, 0.03, 0.01, 0.01, steel);
-    part(0.86, -0.045, -0.1, 0.007, 0.007, 0.1, steel); part(0.86, 0.045, -0.1, 0.007, 0.007, 0.1, steel);
+    const part = (a, b, c, hx, hy, hz, col) => { const p = at(a, b, c); gun.set([p[0], p[1], p[2], p[0], hx, hy, hz, p[1], ...q, ...col, 0.3], g++ * 16); };
+    // the bolt: the right hand lifts the knob, pulls it back, rams it home and returns to the grip
+    const work = G.reload > 0 ? smooth(0.7, 1, 1 - G.reload / RIFLE.reload) : G.bolt > 0 ? 1 - G.bolt / RIFLE.bolt : 0;
+    const onBolt = smooth(0, 0.18, work) * (1 - smooth(0.82, 1, work)), lift = smooth(0.18, 0.3, work) * (1 - smooth(0.7, 0.82, work)), pull = smooth(0.3, 0.47, work) * (1 - smooth(0.52, 0.68, work));
+    const knob = [0.2 - pull * 0.11, 0.05 + lift * 0.006, 0.01 + lift * 0.045];
+    // reloading: the empty magazine drops out, the left hand brings a full one from the belt
+    const load = G.reload > 0 ? 1 - G.reload / RIFLE.reload : -1, out = load < 0 ? 0 : smooth(0.12, 0.3, load) * (1 - smooth(0.42, 0.62, load)), onMag = load < 0 ? 0 : smooth(0, 0.14, load) * (1 - smooth(0.66, 0.78, load));
+    const mag = [0.27 - out * 0.12, -out * 0.07, -0.09 - out * 0.3];
+    part(-0.07, 0, -0.04, 0.022, 0.13, 0.055, wood); part(-0.21, 0, -0.045, 0.026, 0.018, 0.064, steel); part(0.02, 0, 0.022, 0.019, 0.07, 0.022, wood);   // stock, butt plate, cheek rest
+    part(0.32, 0, 0, 0.027, 0.23, 0.036, steel); part(0.66, 0, -0.014, 0.025, 0.21, 0.028, wood); part(1.07, 0, 0.012, 0.0125, 0.4, 0.0125, steel); part(1.5, 0, 0.012, 0.027, 0.07, 0.022, steel);
+    part(...mag, 0.017, 0.045, 0.062, steel);
+    part(0.3, 0, 0.085, 0.022, 0.16, 0.022, steel); part(0.48, 0, 0.085, 0.032, 0.048, 0.032, steel); part(0.12, 0, 0.085, 0.028, 0.042, 0.028, steel);        // scope
+    part(...knob, 0.032, 0.011, 0.011, steel);
+    part(1.0, 0, 0.012, 0.022, 0.085, 0.022, rag);                                                                                                               // cloth wound round the barrel
+    // bipod: folded along the barrel, down on the bags when kneeling
+    for (const x of [-0.045, 0.045]) { if (k > 0.6) part(0.86, x, -0.1, 0.008, 0.008, 0.105, steel); else part(0.76, x * 0.7, -0.045, 0.008, 0.105, 0.008, steel); }
+    if (load > 0.12 && load < 0.5) part(0.27, 0, -0.39 - (load - 0.12) * 2.6, 0.017, 0.045, 0.062, steel);                                                       // the empty one falling
     this.gun.n = g; this.muzzle = at(1.6, 0, 0.012);
-    const sR = W(0.2, 0.02, 1.4), sL = W(-0.2, 0.04, 1.4), hR = at(0.1, 0.02, -0.08), hL = at(0.6, -0.02, -0.05), eR = add(mix3(sR, hR, 0.5), [co * 0.13, -si * 0.13, -0.13]), eL = add(mix3(sL, hL, 0.5), [-co * 0.08, si * 0.08, -0.14]);
-    put(sR, eR, 0.075, 0.075, 0.05, cloak); put(eR, hR, 0.055, 0.055, 0.04, cloth); put(hR, add(hR, f, 0.04), 0.042, 0.04, 0.03, strap); put(sL, eL, 0.075, 0.075, 0.05, cloak); put(eL, hL, 0.055, 0.055, 0.04, cloth); put(hL, add(hL, f, 0.05), 0.045, 0.04, 0.03, strap);
-    for (const k of this.rockList) putLump(A, n++, k[0], k[1], k[2], k[3], k[4], k[6], k[5], -1, pl, k[2] * 3.7);
+    // arms and gloved hands
+    const belt = T(-0.2, 0.08, 0.98), grip = at(0.1, 0.02, -0.08), rest = at(0.6, -0.02, -0.05);
+    const hR = mix3(grip, at(knob[0], knob[1] + 0.045, knob[2]), onBolt), hL = mix3(rest, load > 0.3 && load < 0.5 ? mix3(at(...mag), belt, Math.sin((load - 0.3) / 0.2 * Math.PI)) : at(mag[0], mag[1], mag[2] - 0.07), onMag);
+    for (const [sx, sh, hand] of [[1, T(0.2, 0.02, 1.4), hR], [-1, T(-0.2, 0.04, 1.4), hL]]) {
+      const el = add(mix3(sh, hand, 0.5), [sx * co * (sx > 0 ? 0.13 : 0.08), -sx * si * (sx > 0 ? 0.13 : 0.08), -0.135]);
+      put(sh, el, 0.075, 0.075, 0.05, cloak); put(el, hand, 0.055, 0.055, 0.04, cloth); put(mix3(el, hand, 0.82), mix3(el, hand, 0.9), 0.052, 0.052, 0.02, strap);   // cuff
+      put(hand, add(hand, f, 0.035), 0.042, 0.036, 0.022, glove); put(add(hand, f, 0.045), add(add(hand, f, 0.075), u, -0.015), 0.036, 0.022, 0.016, glove); put(add(hand, u, 0.015), add(add(hand, f, 0.055), u, 0.03), 0.014, 0.014, 0.012, glove);   // palm, fingers, thumb
+    }
+    for (const b of this.rockList) putLump(A, n++, b[0], b[1], b[2], b[3], b[4], b[6], b[5], -1, pl, b[2] * 3.7);
     this.self.n = n;
   },
 

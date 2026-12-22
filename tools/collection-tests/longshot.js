@@ -150,6 +150,17 @@ suite(async ({ ok, open, mode }) => {
   });
   ok('looks: at most 30 lumps, heads stay open, runner hands near the ground', Object.values(body).every((b) => b[0] <= 30 && b[1] >= 4) && body.brute[2] === 4 && body.spitter[3] === 1 && body.runner[4] < 0.25 && body.husk[4] > body.runner[4], body);
 
+  // the sniper: kneels when ducking, works the bolt, changes the magazine; 16 boxes at most
+  const figure = await page.evaluate(() => {
+    const L = __longshot, G = L.Game, V = L.View, keep = [G.duck, G.bolt, G.reload]; let most = 0, lumps = 0;
+    const pose = (duck, bolt, reload) => { Object.assign(G, { duck, bolt, reload }); V.figure(0, -0.2, 0); most = Math.max(most, V.gun.n); lumps = Math.max(lumps, V.self.n); let top = -1e9; for (let i = 0; i < V.self.n; i++) top = Math.max(top, V.selfD[i * 20 + 11]); const box = (i) => [...V.gun.d.slice(i * 16, i * 16 + 3)]; return { head: top - (L.City.eye[2] - 1.62), knob: box(11), mag: box(7) }; };
+    const stand = pose(0, 0, 0), kneel = pose(1, 0, 0), bolt = pose(0, L.RIFLE.bolt * 0.55, 0), swap = pose(0, 0, L.RIFLE.reload * 0.65);
+    for (let t = 0.01; t < L.RIFLE.reload; t += 0.05) pose(0, 0, t);
+    [G.duck, G.bolt, G.reload] = keep;
+    return { boxes: most, lumps, stand: +stand.head.toFixed(2), kneel: +kneel.head.toFixed(2), bolt: +L.len(L.sub(bolt.knob, stand.knob)).toFixed(2), mag: +L.len(L.sub(swap.mag, stand.mag)).toFixed(2) };
+  });
+  ok('sniper: kneels, moves bolt and magazine, within 16 boxes and 120 lumps', figure.boxes <= 16 && figure.lumps <= 120 && figure.kneel < figure.stand - 0.45 && figure.bolt > 0.08 && figure.mag > 0.15, figure);
+
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
   ok('scope opens on the spot under the dot and gives it back', swap.every((s) => s[0] < 1 && s[1] < 0.004), swap.map((s) => s.map((v) => +v.toFixed(4))));

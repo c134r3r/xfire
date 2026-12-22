@@ -72,9 +72,9 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 5. Scharfschütze und Gewehr
 
-- [ ] Figur: Hände, Kapuze, Rucksack und Stiefel ausarbeiten; geduckt kniet sie, statt nur
+- [x] Figur: Hände, Kapuze, Rucksack und Stiefel ausarbeiten; geduckt kniet sie, statt nur
   gestaucht zu werden. Der Kammergriff folgt `Game.bolt`, die Hand geht mit; Nachladen mit sichtbarem Magazin.
-- [ ] Gewehr: Schaft, Zweibein auf den Sandsäcken, Stoffband am Lauf. Höchstens 16 Kästen (Puffer `gun`).
+- [x] Gewehr: Schaft, Zweibein auf den Sandsäcken, Stoffband am Lauf. Höchstens 16 Kästen (Puffer `gun`).
 
 ## 6. Einschläge und Spuren
 
