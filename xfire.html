@@ -19,14 +19,14 @@
         // that (bump XFIRE_VERSION and the ?v= values on each release); if
         // startup still fails, reload once (revalidates the cache), then
         // show the error instead of hanging on the loading screen.
-        window.XFIRE_VERSION = '20261222i';
+        window.XFIRE_VERSION = '20261222o';
         window.addEventListener('error', function (e) {
             if (window.__xfireBooted) return;
             var key = 'xfire_boot_retry';
             var tried = false;
-            try { tried = sessionStorage.getItem(key) === window.XFIRE_VERSION; } catch (err) { tried = true; }
+            try { tried = sessionStorage.getItem(key) === window.XFIRE_VERSION; } catch { tried = true; }
             if (!tried) {
-                try { sessionStorage.setItem(key, window.XFIRE_VERSION); } catch (err) { /* private mode */ }
+                try { sessionStorage.setItem(key, window.XFIRE_VERSION); } catch { /* private mode */ }
                 location.reload();
                 return;
             }
@@ -37,12 +37,12 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
         });
     </script>
-    <link rel="stylesheet" href="shared/ui.css?v=20261222i">
-    <link rel="stylesheet" href="styles.css?v=20261222i">
-    <script src="constants.js?v=20261222i"></script>
-    <script src="audio.js?v=20261222i"></script>
-    <script src="sfx.js?v=20261222i"></script>
-    <script src="spriteGenerator.js?v=20261222i"></script>
+    <link rel="stylesheet" href="shared/ui.css?v=20261222o">
+    <link rel="stylesheet" href="styles.css?v=20261222o">
+    <script src="constants.js?v=20261222o"></script>
+    <script src="audio.js?v=20261222o"></script>
+    <script src="sfx.js?v=20261222o"></script>
+    <script src="spriteGenerator.js?v=20261222o"></script>
     <!-- pre-rendered 3D asset pack (tools/asset-baker); optional - the game
          falls back to procedural sprites if these are missing -->
     <script src="assets/sprites/survivors.bundle.js?v=20261221d" defer></script>
@@ -317,11 +317,12 @@
     </div>
 
     <script src="assets/sprites-hq/desert-props.bundle.js?v=20261221e" defer></script>
-    <script defer src="shared/forge.js?v=20261222i"></script>
-    <script defer src="battle-fx.js?v=20261222i"></script>
-    <script defer src="terrain.js?v=20261222i"></script>
-    <script defer src="render.js?v=20261222i"></script>
-    <script defer src="game-engine.js?v=20261222i"></script>
+    <script defer src="shared/forge.js?v=20261222o"></script>
+    <script defer src="shared/painter.js?v=20261222o"></script>
+    <script defer src="battle-fx.js?v=20261222o"></script>
+    <script defer src="terrain.js?v=20261222o"></script>
+    <script defer src="render.js?v=20261222o"></script>
+    <script defer src="game-engine.js?v=20261222o"></script>
     <script>
         // Menu background FX: spots in image pixels of keyart.webp
         // (1536x1024); styles.css maps them onto the cover background.

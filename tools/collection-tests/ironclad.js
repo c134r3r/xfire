@@ -50,6 +50,14 @@ suite(async ({ ok, open, mode }) => {
   const again = await page.evaluate(() => ({ hp: game.player.hp, score: game.score, wave: game.wave, dead: game.player.dead, over: !document.getElementById('overScreen').classList.contains('hidden') }));
   ok('redeploy starts a new run', again.hp === 100 && again.wave === 1 && !again.dead && !again.over, again);
   await steps(page, 30);
+  ok('faster displays: tank and camera are drawn between two steps', await page.evaluate(() => {
+    const p = game.player, c = game.cam, from = [p.x, c.x, p.hull];
+    remember(); p.x += 4; c.x += 2; p.hull += 0.1;
+    const undo = between(0.25), mid = [p.x, c.x, p.hull]; undo();
+    const end = [p.x, c.x, p.hull], near = (a, b) => a.every((v, i) => Math.abs(v - from[i] - b[i]) < 1e-6);
+    [p.x, c.x, p.hull] = from;
+    return near(mid, [1, 0.5, 0.025]) && near(end, [4, 2, 0.1]);
+  }));
 
   await page.keyboard.press('p');
   await page.click('#quitBtn');

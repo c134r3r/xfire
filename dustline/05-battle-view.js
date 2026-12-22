@@ -317,7 +317,7 @@ const BattleView = {
     if (BattleGL.on) { BattleGL.frame(this, w, h, time, clamp(time - (this.lastT || time), 0, 0.1), shx, shy); this.lastT = time; if (BattleGL.on) return; }
     if (!this.ground || !this.grain) this.prepare(B.info);
     if (!this.scene || this.scene.width !== w || this.scene.height !== h) {
-      this.scene = mkCanvas(w, h); this.bloom = mkCanvas(Math.ceil(w / 4), Math.ceil(h / 4)); this.light = mkCanvas(Math.ceil(w / 2), Math.ceil(h / 2));
+      this.scene = mkCanvas(w, h); this.bloom = [4, 8, 16].map((n) => mkCanvas(w / n, h / n)); this.light = mkCanvas(Math.ceil(w / 2), Math.ceil(h / 2));
     }
     const g = this.scene.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -416,14 +416,19 @@ const BattleView = {
     g.restore();
 
     ctx.drawImage(this.scene, 0, 0);
-    // bloom: bright parts, blurred, added back
-    const bc = this.bloom, bg = bc.getContext('2d');
+    // bloom: bright parts, blurred, added back. Without ctx.filter (Safari has
+    // none): burn and dodge do brightness(0.9) contrast(2.2), smaller copies blur
+    const [bc, half, small] = this.bloom, bg = bc.getContext('2d'), hg = half.getContext('2d'), sg = small.getContext('2d');
     bg.globalCompositeOperation = 'copy';
-    bg.filter = 'brightness(0.9) contrast(2.2) blur(3px)';
     bg.drawImage(this.scene, 0, 0, bc.width, bc.height);
-    bg.filter = 'none';
+    bg.fillStyle = '#b2b2b2'; bg.globalCompositeOperation = 'color-burn'; bg.fillRect(0, 0, bc.width, bc.height);
+    bg.fillStyle = '#464646'; bg.globalCompositeOperation = 'color-dodge'; bg.fillRect(0, 0, bc.width, bc.height);
+    hg.globalCompositeOperation = sg.globalCompositeOperation = 'copy';
+    hg.drawImage(bc, 0, 0, half.width, half.height);
+    sg.drawImage(half, 0, 0, small.width, small.height);
+    hg.drawImage(small, 0, 0, half.width, half.height);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.32; ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(bc, 0, 0, w, h); ctx.restore();
+    ctx.drawImage(half, 0, 0, w, h); ctx.restore();
     // vignette and grain
     const vg = ctx.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.4, w / 2, h * 0.55, Math.max(w, h) * 0.78);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
@@ -629,8 +634,8 @@ const BattleView = {
       this.cardRects[t] = [x, y, cardW, cardH];
       plate(x, y, cardW, cardH, on ? fL.ui : null);
       // portrait, standing on the card's lower edge
-      ctx.save(); if (!live) { ctx.globalAlpha = 0.3; ctx.filter = 'grayscale(1)'; }
-      const pw = t === 'inf' ? 46 : 84; Sprites.portrait(ctx, t, info.left.fac, x + cardW - pw - 10, y + 24, pw, 46, t === 'inf' ? 0 : 15); ctx.restore();
+      ctx.save(); if (!live) ctx.globalAlpha = 0.3;
+      const pw = t === 'inf' ? 46 : 84; Sprites.portrait(ctx, t, info.left.fac, x + cardW - pw - 10, y + 24, pw, 46, t === 'inf' ? 0 : 15, live ? null : 'grey'); ctx.restore();
       // number key
       ctx.fillStyle = on ? fL.ui : 'rgba(255,240,220,0.14)'; ctx.fillRect(x + 11, y + 11, 18, 18);
       label(String(i + 1), x + 20, y + 25, 15, on ? '#1a0e06' : INK, 'center', 700, 0);

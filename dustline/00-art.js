@@ -159,12 +159,12 @@ Sprites.bounds = function (c) {
   return c.box = [x0 * k, y0 * k, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k];
 };
 // a unit fitted into the box (x, y, w, h), standing on its lower edge
-Sprites.portrait = function (g, type, fac, x, y, w, h, dir = 0) {
+Sprites.portrait = function (g, type, fac, x, y, w, h, dir = 0, tint) {
   const c = this.cell('unit', UNIT[type].sprite, fac, dir, 0);
   if (!c) return;
   const [bx, by, bw, bh] = this.bounds(c), s = Math.min(w / bw, h / bh);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  g.drawImage(c, bx, by, bw, bh, x + (w - bw * s) / 2, y + h - bh * s, bw * s, bh * s);
+  g.drawImage(tint ? this.tinted(tint, 'unit', UNIT[type].sprite, fac, dir, 0) : c, bx, by, bw, bh, x + (w - bw * s) / 2, y + h - bh * s, bw * s, bh * s);
 };
 Sprites.portraitURL = function (type, fac, w, h, dir) {
   const key = `${type}|${fac}|${w}|${h}|${dir}`, m = this.urls || (this.urls = {});

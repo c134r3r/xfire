@@ -49,7 +49,7 @@ const Art = {
         g.globalCompositeOperation = 'multiply'; g.drawImage(m, 0, 0);
         g.globalCompositeOperation = 'destination-in';
         g.drawImage(p.color, dir * c, 0, c, c, 0, 0, c, c);
-      } catch (e) { /* tainted canvas: keep the untinted sprite */ }
+      } catch { /* tainted canvas: keep the untinted sprite */ }
     }
     this.sheets.set(key, out);
     return out;

@@ -26,13 +26,13 @@ function buildEnv(rect) {
   g.fillStyle = '#20160f'; g.fillRect(0, 0, w, h);
   g.drawImage(SCENE.floor, 0, 0, w, h);
   g.drawImage(SCENE.stat, 0, 0, w, h);
-  try { PHOTO.env = g.getImageData(0, 0, w, h).data; PHOTO.ok = true; } catch (e) { PHOTO.env = null; }
+  try { PHOTO.env = g.getImageData(0, 0, w, h).data; PHOTO.ok = true; } catch { PHOTO.env = null; }
   PHOTO.ew = w; PHOTO.eh = h; PHOTO.ek = k;
   PHOTO.bg = null;
   if (backglass.complete && backglass.naturalWidth) {
     const bw = 96, bh = 64, b = mkCanvas(bw, bh), bgc = b.getContext('2d', { willReadFrequently: true });
     bgc.drawImage(backglass, 0, 0, bw, bh);
-    try { PHOTO.bg = bgc.getImageData(0, 0, bw, bh).data; PHOTO.bgw = bw; PHOTO.bgh = bh; } catch (e) { PHOTO.bg = null; }
+    try { PHOTO.bg = bgc.getImageData(0, 0, bw, bh).data; PHOTO.bgw = bw; PHOTO.bgh = bh; } catch { PHOTO.bg = null; }
   }
   PHOTO.cache = new WeakMap();
   buildGlass(rect);

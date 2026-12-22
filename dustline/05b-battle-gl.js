@@ -171,5 +171,5 @@ const BattleGL = (() => {
     hudAge += dt || 0.02; if (hudAge > 0.048 || (B.drag && B.drag.moved) || B.banners.length) { hudAge = 0; hudG.setTransform(1, 0, 0, 1, 0, 0); hudG.clearRect(0, 0, w, h); V.hud(hudG, w, h, time); }
   }
   let haze = null;
-  return { init, show, build, mini, decal, explode, shadow, frame, warm() { if (on()) F.warm(true); }, get on() { return on(); }, get forge() { return F; } };
+  return { init, show, build, mini, decal, explode, shadow, frame, warm() { if (on()) F.warm(true); }, skip: () => on() && F.skip(), get on() { return on(); }, get forge() { return F; } };
 })();

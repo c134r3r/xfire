@@ -74,6 +74,20 @@ suite(async ({ ok, open, mode }) => {
   await page.keyboard.press('p');
   await page.click('#quitBtn');
   ok('end game: back in the menu', await page.evaluate(() => __warhead.game.state === 'attract' && !document.getElementById('menuScreen').classList.contains('hidden')));
+
+  // initials by touch: right half = next letter, launch button = take it
+  const phone = await open('warhead.html', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await until(phone, () => !!window.__warhead);
+  await phone.tap('#startBtn');
+  await until(phone, () => __warhead.game.state === 'play');
+  await phone.evaluate(() => { const { game, balls, Rules } = __warhead; Object.assign(game, { ball: 3, extraBalls: 0, ballSave: 0, score: 99999999 }); for (const b of [...balls]) Rules.event('drain', 0, b, 0); });
+  await advance(phone, 600);
+  await until(phone, () => !!__warhead.game.entry);
+  await phone.touchscreen.tap(330, 380);
+  await until(phone, () => __warhead.game.entry.letters[0] === 1);
+  const spot = await phone.evaluate(() => { const p = view.pads && view.pads.launch; return p ? [p.x + p.w / 2, p.y + p.h / 2] : [view.launch.x, view.launch.y]; });
+  for (let i = 1; i <= 3; i++) { await phone.touchscreen.tap(...spot); await until(phone, (n) => (__warhead.game.entry ? __warhead.game.entry.pos : 3) === n, i); }
+  ok('initials can be entered by touch', await phone.evaluate(() => __warhead.game.hiscores[0][0] === 'BAA'), await phone.evaluate(() => __warhead.game.hiscores[0]));
   await frames(page, 4);
   if (mode.gl) ok('GPU table still on', await page.evaluate(() => __warhead.GLT.on));
 });

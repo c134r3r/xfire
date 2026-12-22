@@ -41,11 +41,18 @@ NEON REGENT stands on its own; the other six games and the launcher share:
   particles, bloom, shock waves, heat, day and night. A game keeps drawing its
   figures on a 2D canvas; Forge lights that layer and puts the world around it.
   `Forge.kit` is the small toolkit below it (programs, textures, targets) for
-  games with geometry of their own, `Forge.ticker` turns any refresh rate into
-  whole 60 Hz steps, `Forge.ladder` lowers the quality when frames get slow.
+  games with geometry of their own.
+- **Smooth motion** (also in `shared/forge.js`) - `Forge.ticker` turns any refresh rate
+  into whole 60 Hz steps; displays faster than that show everything between its last two
+  steps. `Forge.ladder` counts the pictures that miss their refresh and acts from one in
+  ten: first half the pace on a fast display, then less quality.
+- **`shared/painter.js`** - a stand-in for the 2D canvas that draws the same calls on the
+  GPU (XFIRE): nothing is copied per frame, pictures are uploaded while the map loads.
 - **`shared/ui.css`** - fonts (Barlow), colours, buttons, plates, keys. Menus opt in
   with `class="ui"`, readouts over a running game with `class="hud-ui"`; `--accent`
   sets a game's colour.
+- **`shared/util.js`** - `clamp`, `lerp`, `rand`, `randi`, `mkCanvas`, `rgba`, `shade` for
+  IRONCLAD, UNDERWORKS, WARHEAD and DUSTLINE; load it before the game's scripts.
 - **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE),
   **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
@@ -61,13 +68,18 @@ and applies at the next start; the line beside it says why the effects are off.
 All menus and dialogs work from the keyboard: Tab, Enter and Space; what lies
 behind an open screen is out of reach (`inert`).
 
+Does it stutter? `?perf=1` on any game page shows refresh rate, late pictures, script
+and GPU time, quality level and graphics card (`shared/perf.js`).
+
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
 XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
-`node tools/collection-tests/frame-cost.js <game>.html`.
+`node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
+`node tools/collection-tests/lint.js` (how to get ESLint is in its header). Pacing on
+made-up displays from 50 to 240 Hz: `node tools/collection-tests/pace.js`.
 
 ## DUSTLINE (`dustline.html`)
 
@@ -768,7 +780,7 @@ screen.
 ## Files
 
 - `index.html` + `assets/collection/` — THE XFIRE COLLECTION launcher
-- `shared/` — renderer, launcher picture and interface styles for all games
+- `shared/` — renderer, launcher picture, interface styles and helpers for the games
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
 - `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),

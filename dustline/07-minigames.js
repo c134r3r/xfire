@@ -494,9 +494,8 @@ const Mini = {
     const dir = e.face > 0 ? 14 : 6, y = e.y + this.carBob(e.car);
     if (e.alive || e.dead <= 3) {
       g.save(); g.translate(e.x, y);
-      if (!e.alive) { g.globalAlpha = clamp(1 - e.dead / 3, 0, 1); g.filter = 'brightness(0.4)'; g.scale(1, 0.4); }
-      else if (e.hit > 0) g.filter = 'brightness(2.4)';
-      if (!Sprites.draw(g, 'unit', 'trooper', this.opt.foe, dir, 0, 0, 0, 1.85)) { g.fillStyle = '#c44'; g.fillRect(-8, -54, 16, 54); }
+      if (!e.alive) { g.globalAlpha = clamp(1 - e.dead / 3, 0, 1); g.scale(1, 0.4); }
+      if (!Sprites.draw(g, 'unit', 'trooper', this.opt.foe, dir, 0, 0, 0, 1.85, !e.alive ? 'dead' : e.hit > 0 ? 'hit' : null)) { g.fillStyle = '#c44'; g.fillRect(-8, -54, 16, 54); }
       g.restore();
     }
     if (e.kind !== 'mg') return;

@@ -34,7 +34,7 @@ const BattleFX = (() => {
     function init(canvasEl, context) {
         main = context;
         if (typeof Forge === 'undefined') return;
-        F = Forge.create({ source: canvasEl, layer: true, absolute: true, maxPixels: touch ? 1.3e6 : 2.6e6, name: 'xfire' });
+        F = Forge.create({ source: canvasEl, layer: true, painter: true, absolute: true, maxPixels: touch ? 1.3e6 : 2.6e6, name: 'xfire' });
         if (!F) return;
         ui = document.createElement('canvas');
         ui.style.cssText = 'position:absolute;pointer-events:none;margin:0';
@@ -54,11 +54,11 @@ const BattleFX = (() => {
     }
     const isOn = () => !!F && !F.dead;
 
-    // How sharp the 2D layer is drawn; follows the quality level
+    // How sharp the overlay (bars, texts, markers) is drawn; follows the quality level
     function layerScale(dpr) { return Math.min(dpr, [2, 1.5, 1.25, 1][F.level]); }
     function resize(w, h, dpr) {
         if (!isOn()) return;
-        uiScale = Math.min(dpr, 2);
+        uiScale = Math.min(layerScale(dpr), Math.sqrt(4.2e6 / (w * h)));
         ui.width = Math.round(w * uiScale); ui.height = Math.round(h * uiScale);
         F.resize(w, h);
         Object.assign(ui.style, { left: F.canvas.style.left, top: F.canvas.style.top, width: w + 'px', height: h + 'px' });
@@ -75,7 +75,7 @@ const BattleFX = (() => {
 
     function build(seed) {
         const ms = getMapSize(), N = ms + 2 * MT, R = 8, mw = N * R, W = N * U, cell = U / R;
-        F.reset(); F.freeGround();
+        F.reset(); F.freeGround(); F.paint.reset();
         ready = false; walls = []; props = []; decalQueue = []; hour = null; clock = 0;
         const rock = new Uint8Array(N * N), water = new Uint8Array(N * N);
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -181,7 +181,7 @@ void main(){
             if (rock[y * N + x]) list.push([x, y]);
         }
         const S = list.length > 850 || touch ? 1.25 : list.length < 420 && window.devicePixelRatio > 1.2 ? 2 : 1.5;
-        const cw = Math.round(2 * PADX * S), ch = Math.round((TOP + BOT) * S), page = 1024, nx = Math.floor(page / cw), per = nx * Math.floor(page / ch);
+        const cw = Math.round(2 * PADX * S), ch = Math.round((TOP + BOT) * S), page = 1000, nx = Math.floor(page / cw), per = nx * Math.floor(page / ch);
         jobs = [];
         let own_t, target, fb, prog, spec;
         jobs.push(() => {
@@ -191,8 +191,7 @@ void main(){
             prog = F.prog('xfire-wall', h.QUAD_VS, WALL_FS());
         });
         for (let k = 0; k < list.length; k += per) {
-            const part = list.slice(k, k + per), cv = document.createElement('canvas');
-            cv.width = page; cv.height = Math.ceil(part.length / nx) * ch;
+            const part = list.slice(k, k + per), sheet = { width: page, height: Math.ceil(part.length / nx) * ch };
             for (let i = 0; i < part.length; i += 10) jobs.push(() => {
                 const h = F.helpers, gl = F.gl, G = F.ground, H = Forge.hours.afternoon;
                 h.bind(fb, page, page); gl.disable(gl.BLEND);
@@ -209,12 +208,14 @@ void main(){
             });
             jobs.push(() => {
                 const gl = F.gl; F.helpers.bind(fb, page, page);
+                const cv = document.createElement('canvas'); cv.width = page; cv.height = sheet.height;
                 const img = new ImageData(page, cv.height); gl.readPixels(0, 0, page, cv.height, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(img.data.buffer));
                 cv.getContext('2d').putImageData(img, 0, 0);
+                F.paint.adopt(sheet, cv);   // now, or it would go to the GPU, and cost a frame, when it first scrolls into view
             });
             part.forEach(([tx, ty], j) => walls.push({
                 tx: clamp(tx - MT, 0, ms - 1), ty: clamp(ty - MT, 0, ms - 1), x: tx - MT + 0.5, y: ty - MT + 0.5, depth: tx + ty - 2 * MT + 1,
-                img: cv, sx: j % nx * cw, sy: Math.floor(j / nx) * ch, sw: cw, sh: ch
+                img: sheet, sx: j % nx * cw, sy: Math.floor(j / nx) * ch, sw: cw, sh: ch
             }));
         }
         jobs.push(() => {
@@ -305,8 +306,11 @@ void main(){
         if (!isOn()) return true;
         if (jobs.length) return false;
         // every picture of both armies: unpacking a sheet takes 10 to 20 ms, a dropped frame if it happens in battle
-        const left = IsoSprites.prewarmStep(14); armies = Math.max(armies, left);
+        const left = IsoSprites.prewarmStep(14, F.paint.preload); armies = Math.max(armies, left);
         if (left) { armyLeft = left; return false; }
+        for (const r of art.rocks) F.paint.preload(r.img);
+        for (const set of Object.values(propSets())) for (const p of set) F.paint.preload(p.c);
+        F.paint.settle();
         jobs = null; ready = true; reveal = 0;
         return true;
     }
@@ -328,8 +332,8 @@ void main(){
     }
     function begin(frameDt) {
         dt = frameDt;
-        ctx = main;
-        ctx.clearRect(0, 0, viewW, viewH);
+        ctx = F.paint;   // units, buildings, ridges and fog go straight to the GPU
+        ctx.begin(viewW, viewH);
     }
     function overlay() {
         uctx.setTransform(uiScale, 0, 0, uiScale, 0, 0);
@@ -529,6 +533,6 @@ void main(){
         MT, init, resize, layerScale, build, step, drawLoading, begin, camera, overlay, finish, drawProps, drawWall, oilSpent, projectile, artilleryMark,
         explosion, collapse, impact, blood, muzzle, tracks, decal, sink, loadProps,
         reset() { if (isOn()) { ready = false; jobs = null; walls = []; props = []; F.reset(); game.particles = sink(); } },
-        get on() { return isOn(); }, get loading() { return isOn() && !!jobs; }, get ready() { return isOn() && ready; }, get walls() { return walls; }, get forge() { return F; }, get hour() { return hour; }
+        skip: () => isOn() && F.skip(), get on() { return isOn(); }, get loading() { return isOn() && !!jobs; }, get ready() { return isOn() && ready; }, get walls() { return walls; }, get forge() { return F; }, get hour() { return hour; }
     };
 })();

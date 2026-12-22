@@ -105,14 +105,14 @@ nächsten Laden. Es fehlt nur die Bedienung.
 `clamp`, `lerp`, `rand`, `mkCanvas`, `rgba`, `shade` und `mulberry` stehen in
 `ironclad.html`, `underworks.html`, `warhead/00-core.js` und `dustline/00-core.js`.
 
-- [ ] Nur wortgleiche oder nachweislich gleich rechnende Fassungen nach `shared/util.js`
+- [x] Nur wortgleiche oder nachweislich gleich rechnende Fassungen nach `shared/util.js`
   verschieben, vor den Spielskripten laden, die alten löschen. Abweichende bleiben, wo sie
   sind, mit einem Satz dazu im Commit.
 - Fertig, wenn Punkt 2 und die DUSTLINE-Tests grün sind.
 
 ## 9. `ctx.filter` ersetzen, wo Safari es nicht kennt
 
-- [ ] `dustline/07-minigames.js` (Gegner tot / getroffen), `dustline/03-map.js` (neutrale
+- [x] `dustline/07-minigames.js` (Gegner tot / getroffen), `dustline/03-map.js` (neutrale
   Gebäude) und `dustline/05-battle-view.js` (graue Symbole): getönte Kopien im Voraus zeichnen
   und zwischenspeichern, wie `Sprites` in `dustline/00-core.js` es für Wracks tut. Weichzeichner
   beim einmaligen Vorbereiten von Bildern dürfen bleiben.
@@ -121,15 +121,30 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 10. Listen im laufenden Spiel ohne `splice`
 
-- [ ] `ironclad.html` und `game-engine.js`: wo in jedem Schritt aus Listen mit mehr als etwa
+- [x] `ironclad.html` und `game-engine.js`: wo in jedem Schritt aus Listen mit mehr als etwa
   50 Einträgen einzeln entfernt wird, stattdessen in einem Durchgang verdichten (Reihenfolge
   erhalten). Kleine Listen so lassen.
-- [ ] Vorher und nachher mit `tools/collection-tests/frame-cost.js` messen, Werte in den Commit.
+- [x] Vorher und nachher mit `tools/collection-tests/frame-cost.js` messen, Werte in den Commit.
   Wird nichts messbar besser, die Änderung verwerfen und das hier notieren.
+
+Ergebnis: ausprobiert (`game.bullets`, `game.ebullets`, `game.decals`, `game.projectiles` in einem
+Durchgang verdichtet) und verworfen, weil nichts messbar besser wird. `frame-cost.js`, ohne
+WebGL, je 4 Läufe zu 12 s, Median / p95 in ms:
+
+| Spiel | vorher | nachher |
+| --- | --- | --- |
+| IRONCLAD | 8,7/29,7 · 5,5/10,3 · 7,9/14,9 · 9,0/18,6 | 7,4/19,2 · 6,4/11,4 · 8,7/18,0 · 7,3/19,2 |
+| XFIRE | 4,2/8,6 · 4,5/9,2 · 4,5/9,1 · 4,4/9,4 | 4,2/7,8 · 5,6/13,0 · 4,6/9,4 · 4,7/9,6 |
+
+In 20 s Spiel: höchstens 110 Spuren am Boden (XFIRE, 0,1 fallen je Schritt weg), 28 eigene
+Geschosse (IRONCLAD), 11 Projektile (XFIRE). Das Entfernen allein kostet so 0,6 us je Schritt,
+selbst bei 500 Einträgen und 25 Abgängen nur 7 us. `parts` und `treads` in IRONCLAD werden
+schon in einem Durchgang verdichtet. Die Partikel in `render.js` (XFIRE, rund 130, 4 je Schritt)
+standen nicht im Punkt.
 
 ## 11. Lint
 
-- [ ] ESLint-Regeln aus `tools/dustline-tests/eslint.config.js` auf die Skripte von XFIRE,
+- [x] ESLint-Regeln aus `tools/dustline-tests/eslint.config.js` auf die Skripte von XFIRE,
   WARHEAD, `shared/`, `battle-fx.js`, `underworks-fx.js` und die Inline-Skripte von
   `ironclad.html` und `underworks.html` anwenden (je Spiel in Ladereihenfolge verkettet, weil
   sich die Dateien einen Scope teilen). Ungenutzte Variablen, leere Blöcke und tote Funktionen
@@ -138,7 +153,7 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 12. Bildgrößen
 
-- [ ] `assets/collection/xfire-logo.png` (432 KB) als WebP mit Transparenz (Python PIL ist da),
+- [x] `assets/collection/xfire-logo.png` (432 KB) als WebP mit Transparenz (Python PIL ist da),
   `dustline.html` von `assets/collection/dustline.jpg` (312 KB) auf eine WebP-Fassung gleicher
   Größe umstellen. Alte Dateien liegen lassen und unter "Funde" aufführen, gelöscht wird erst
   nach Freigabe.
@@ -147,11 +162,14 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 | Fund | Stand |
 | --- | --- |
-| Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | wartet auf Freigabe zum Löschen |
+| Nicht mehr verwendet: `assets/mainmenu-bg.png` (2,9 MB), `assets/collection/{bg,xfire,ironclad,underworks,warhead,neonregent}.jpg` (0,6 MB), `assets/archiv.png` und `archiv2.png` (je 2 Byte) | gelöscht |
 | UNDERWORKS: Ebenen im Koop-Modus und "Co-op keys" brachen mit `TypeError` ab (`#coopScreen .pre` gibt es seit dem neuen Menü nicht mehr), Koop war damit nicht startbar | in Punkt 2 behoben (die eine Zeile entfernt), sonst wäre der Rauchtest nicht grün |
 | Bildkontrolle, mit CSS behoben: UNDERWORKS-Titel bei 1920 und 2560 abgeschnitten; XFIRE-Fraktionszeile abgeschnitten, Menü quer auf dem Handy über dem Logo; Endbilder von XFIRE, IRONCLAD und UNDERWORKS quer auf dem Handy mit Knöpfen unterhalb des Rands; "Turn-based strategy" im Launcher bei 390 px gekürzt; Auswahlfelder, Reiter und Pause-/Vollbildknöpfe unter 40 px; Boss-Balken unter den Pause-Knöpfen | in Punkt 6 behoben |
-| WARHEAD auf Berührung: nach einem Highscore lassen sich die Initialen nicht bestätigen (links/rechts ändert nur den Buchstaben, die Launch-Fläche wirkt nur im laufenden Spiel). Die Eingabe endet erst durch Neuladen. Nachgestellt mit Tipps bei 390 x 844 | offen (kein CSS) |
-| WARHEAD auf Berührung, quer (844 x 390): der runde Pause-Knopf liegt über den letzten Ziffern der Punkteanzeige | offen (Canvas-Aufbau, kein CSS) |
-| XFIRE auf Berührung: Meldungen nennen Tasten ("Space: jump there") | offen (Text, kein CSS) |
+| WARHEAD auf Berührung: nach einem Highscore lassen sich die Initialen nicht bestätigen (links/rechts ändert nur den Buchstaben, die Launch-Fläche wirkt nur im laufenden Spiel). Die Eingabe endet erst durch Neuladen. Nachgestellt mit Tipps bei 390 x 844 | behoben (Commit "WARHEAD and XFIRE on touch screens") |
+| WARHEAD auf Berührung, quer (844 x 390): der runde Pause-Knopf liegt über den letzten Ziffern der Punkteanzeige | behoben (Commit "WARHEAD and XFIRE on touch screens") |
+| XFIRE auf Berührung: Meldungen nennen Tasten ("Space: jump there") | behoben (Commit "WARHEAD and XFIRE on touch screens") |
 | XFIRE, IRONCLAD und UNDERWORKS zeigen im Hochformat nur den Dreh-Hinweis, auch auf Tablets (820 x 1180) | so gebaut, nichts geändert |
 | Bei 2560 x 1440 wachsen Menüs, Launcher und die HUDs von XFIRE und IRONCLAD nicht mit; nichts ist abgeschnitten, die Schrift wirkt aber klein | offen (Gestaltung) |
+| DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
+| WARHEAD: zwei Töne hießen `lock`; der Piepton des Geschützturms überschrieb den Jingle für "BALL LOCKED", der so nie zu hören war | in Punkt 11 behoben (Turm heißt jetzt `lockOn`); wer den Piepton beim Sperren lieber behält, streicht den Jingle |
+| Nach Punkt 12 nicht mehr verwendet: `assets/collection/xfire-logo.png` (432 KB; ersetzt durch `xfire-logo.webp`, 40 KB) und `assets/collection/dustline.jpg` (312 KB; ersetzt durch `dustline-menu.webp`, 192 KB, gleiche Größe 1600 x 1000) | gelöscht |
