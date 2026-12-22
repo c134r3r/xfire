@@ -103,6 +103,7 @@ Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). 
 
 - [x] Leise Fläche, die mit der Zahl der Kletterer dichter wird, Schalter "Music" im Pausemenü. Muster:
   `Music` in `warhead/02-audio.js`.
+- [x] Statt der Fläche drei Chiptune-Stücke (`05b-music.js`), je Welle eines oder fest gewählt ("Song").
 - [x] Eigene Laute je Art (Weckruf, Tod), Schritte und Geröll der Kletterer von der richtigen Seite.
 - [x] Bei angehaltenem Atem wird alles außer dem Herzschlag dumpf (Tiefpass auf `Snd.out`).
 

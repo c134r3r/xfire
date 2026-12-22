@@ -209,20 +209,25 @@ const Camp = {
   },
   recruit(side, type) {
     const s = this.s, cap = this.capital(side), cost = UNIT[type].cost;
-    if (!this.canRecruit(side) || s.oil[side] < cost) return false;
-    let a = this.armyAt(cap);
-    if (a && a[type] >= ARMY_MAX[type]) {
-      // the garrison is full: new troops muster next door
-      const near = MapGeo.adj[cap].map((r) => ({ r, b: this.armyAt(r) }))
-        .filter((o) => s.regions[o.r].owner === side && (!o.b || (o.b.side === side && o.b[type] < ARMY_MAX[type])));
-      if (!near.length) return false;
-      a = near[0].b || this.addArmy(side, near[0].r, 0, 0, 0);
-      if (!near[0].b) a.moved = true;
-    }
-    if (!a) { a = this.addArmy(side, cap, 0, 0, 0); a.moved = true; }
+    const r = this.recruitRegion(side, type);
+    if (r < 0 || s.oil[side] < cost) return false;
+    let a = this.armyAt(r);
+    if (!a) { a = this.addArmy(side, r, 0, 0, 0); a.moved = true; }
     a[type]++; s.oil[side] -= cost;
     return true;
   },
+  // where the next recruit of this kind would stand: the capital, next door if
+  // the garrison is full, -1 if there is no room at all
+  recruitRegion(side, type) {
+    if (!this.canRecruit(side)) return -1;
+    const free = (r) => { const b = this.armyAt(r); return !b || (b.side === side && b[type] < ARMY_MAX[type]); };
+    const cap = this.capital(side);
+    if (free(cap)) return cap;
+    const r = MapGeo.adj[cap].find((q) => this.s.regions[q].owner === side && free(q));
+    return r === undefined ? -1 : r;
+  },
+  // can a march of `a` into its own army `b` move anybody over?
+  canJoin(a, b) { return TYPES.some((t) => a[t] > 0 && b[t] < ARMY_MAX[t]); },
 
   // what entering region `to` with army `a` means
   intent(a, to) {

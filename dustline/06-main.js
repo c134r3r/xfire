@@ -35,6 +35,9 @@ function modality() {
 modality();
 function setPhase(txt) { show('phase', !!txt); if (txt) $('phase').textContent = txt; }
 
+// an army that can do nothing more this turn
+const spent = (a) => a.moved || Camp.s.regions[a.r].storm > 0;
+
 // a unit rendered into an <img>, and names in normal case for running text
 const unitImg = (t, fac, w, h, dir = t === 'inf' ? 0 : 15) => Sprites.loaded ? `<img src="${Sprites.portraitURL(t, fac, w, h, dir)}" width="${w}" height="${h}" alt="">` : '';
 const title = (n) => n.toLowerCase().replace(/(^|[\s-])\w/g, (c) => c.toUpperCase());
@@ -48,12 +51,17 @@ function refreshSide() {
   const { inc, cut } = Camp.income(me);
   $('income').innerHTML = `<span style="color:var(--good)">+${inc} a turn</span>` + (cut ? `<br><span style="color:var(--bad)">−${cut} cut off</span>` : '');
   const can = Camp.canRecruit(me) && game.mode === 'map';
+  const cap = Camp.capital(me), home = Camp.armyAt(cap);
   document.querySelectorAll('.rbtn').forEach((b) => {
-    const t = b.dataset.type;
-    b.innerHTML = `${F.units[t]}${unitImg(t, me, 78, t === 'inf' ? 40 : 38)}<small>${UNIT[t].cost} oil</small>`;
-    b.disabled = !can || s.oil[me] < UNIT[t].cost;
+    const t = b.dataset.type, to = Camp.recruitRegion(me, t), there = to >= 0 ? Camp.armyAt(to) : home;
+    // how full the army is that takes the next recruit, and where it stands
+    const room = to < 0 ? 'No room' : `${there ? there[t] : 0}/${ARMY_MAX[t]}`;
+    const where = to >= 0 && to !== cap ? `<em>to ${title(RDEF[to].name)}</em>` : '';
+    b.innerHTML = `${F.units[t]}${unitImg(t, me, 78, t === 'inf' ? 40 : 38)}<small>${UNIT[t].cost} oil<i>${room}</i></small>${where}`;
+    b.disabled = !can || to < 0 || s.oil[me] < UNIT[t].cost;
   });
   $('recruitLbl').textContent = `Recruit at ${title(F.capital)}`;
+  $('recruitNote').textContent = `Limit per army: ${TYPES.map((t) => ARMY_MAX[t]).join(' / ')}. A full garrison musters recruits next door.`;
   $('endTurn').disabled = game.mode !== 'map';
   const rt = game.mode === 'map' ? Camp.raidTarget(game.selArmy) : -1;
   show('raidBtn', rt >= 0);
@@ -72,8 +80,8 @@ function refreshSide() {
     if (reg.cache) html += '<div style="color:var(--warn)">Supply drop: +150 oil to whoever gets there</div>';
     const ar = a || Camp.armyAt(r);
     if (ar) {
-      html += `<div style="margin-top:7px"><span class="fac-n" style="color:${FACTIONS[ar.side].ui}">${ar.side === me ? 'Your army' : `${title(FACTIONS[ar.side].name)} army`}</span>${ar.moved && ar.side === me ? ', has moved' : ''}</div>`;
-      html += `<div class="army">${TYPES.map((t) => `<div class="${ar[t] ? '' : 'none'}" title="${FACTIONS[ar.side].units[t]}"><b>${ar[t]}</b>${unitImg(t, ar.side, t === 'inf' ? 36 : 62, 42)}</div>`).join('')}</div>`;
+      html += `<div style="margin-top:7px"><span class="fac-n" style="color:${FACTIONS[ar.side].ui}">${ar.side === me ? 'Your army' : `${title(FACTIONS[ar.side].name)} army`}</span>${ar.side === me && spent(ar) ? `, <span style="color:var(--warn)">${ar.moved ? 'done for this turn' : 'held by the storm'}</span>` : ''}</div>`;
+      html += `<div class="army">${TYPES.map((t) => `<div class="${ar[t] ? '' : 'none'}" title="${FACTIONS[ar.side].units[t]}"><b>${ar[t]}${ar.side === me ? `<small>/${ARMY_MAX[t]}</small>` : ''}</b>${unitImg(t, ar.side, t === 'inf' ? 36 : 62, 42)}</div>`).join('')}</div>`;
     }
   } else html = 'Pick an army, or point at a region to see what it is worth.';
   $('info').innerHTML = html;
@@ -109,12 +117,12 @@ function mapTip(mx, my, r) {
       const q = armyPower(a) / Math.max(0.1, armyPower(it.other) * 1.1);
       act = `Attack, odds ${q > 1.5 ? 'good' : q > 1.05 ? 'slightly ours' : q > 0.8 ? 'even' : 'poor'}`; cls = 'bad';
     } else if (it.kind === 'capture') act = `Capture${RVALUE[d.type] ? `, +${RVALUE[d.type]} oil a turn` : ''}${reg.cache ? ', supply drop' : ''}`, cls = 'good';
-    else if (it.kind === 'merge') act = 'Join the army there';
+    else if (it.kind === 'merge') act = Camp.canJoin(a, it.other) ? 'Join the army there<small>The joined army cannot move again this turn</small>' : 'No room: that army is full', cls = Camp.canJoin(a, it.other) ? '' : 'bad';
     else act = 'March';
-    act += it ? '<small>Click to go, Shift+click sends half</small>' : '';
+    act += it && (it.kind !== 'merge' || Camp.canJoin(a, it.other)) ? '<small>Click to go, Shift+click sends half</small>' : '';
   } else {
     const b = Camp.armyAt(r);
-    if (b && b.side === s.player) act = b.moved ? 'Has moved this turn' : 'Click to select';
+    if (b && b.side === s.player) act = b.moved ? 'Done for this turn<small>It marched, joined or was just raised. It moves again next turn.</small>' : spent(b) ? 'Held by the storm' : 'Click to select';
     else act = reg.owner ? title(FACTIONS[reg.owner].name) : 'Unclaimed';
   }
   el.innerHTML = `<b>${title(d.name)}</b><span class="${cls}">${act}</span>`;
@@ -157,6 +165,7 @@ function clickRegion(r, shift) {
   if (a && r !== a.r) {
     const it = Camp.intent(a, r);
     if (it) {
+      if (it.kind === 'merge' && !Camp.canJoin(a, it.other)) { Snd.deny(); return; }
       let mover = a;
       if (shift) { mover = Camp.splitOff(a); if (!mover) { Snd.deny(); return; } }
       if (it.kind === 'battle') { promptBattle(mover, it.other, mover !== a ? a : null); return; }
@@ -181,7 +190,8 @@ function clickRegion(r, shift) {
 }
 document.querySelectorAll('.rbtn').forEach((b) => b.addEventListener('click', () => {
   if (game.mode !== 'map') return;
-  if (Camp.recruit(Camp.s.player, b.dataset.type)) { Snd.coins(); MapView.ping(Camp.capital(Camp.s.player), FACTIONS[Camp.s.player].ui); Camp.save(); }
+  const to = Camp.recruitRegion(Camp.s.player, b.dataset.type);
+  if (Camp.recruit(Camp.s.player, b.dataset.type)) { Snd.coins(); MapView.ping(to, FACTIONS[Camp.s.player].ui); Camp.save(); }
   else Snd.deny();
   refreshSide();
 }));
@@ -579,7 +589,7 @@ function frame(now) {
   else if (game.mode === 'battle' && Battle.groups) BattleView.draw(ctx, W, H, game.time);
   else if (Camp.s && game.mode !== 'menu') {
     MapView.layout(W, H, PANEL * DPR);
-    MapView.draw(ctx, W, H, game.time, { selArmy: game.selArmy });
+    MapView.draw(ctx, W, H, game.time, { selArmy: game.selArmy, mode: game.mode });
   } else {
     ctx.fillStyle = '#120c0a'; ctx.fillRect(0, 0, W, H);
   }
