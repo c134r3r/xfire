@@ -84,6 +84,32 @@ suite(async ({ ok, open }) => {
   });
   ok('repair: only own, finished, damaged buildings; the HQ has a price too', !r.enemy && !r.site && !r.whole && r.hq && r.quote === 375, r);
 
+  // the computer player: sometimes, not always, and for its own money
+  r = await page.evaluate(() => {
+    const ai = game.players[1], b = game.buildings.find((x) => x.playerId === 1), full = BUILDING_TYPES[b.type].hp, was = gameSettings.difficulty;
+    const share = (level) => {
+      gameSettings.difficulty = level;
+      let yes = 0;
+      for (let i = 0; i < 600; i++) { b.hp = full / 2; b.repairing = false; b._hurtTick = -9999 - i; delete b._repairMind; aiRepairs(ai, [b]); if (b._repairMind.start < Infinity) yes++; }
+      return yes / 600;
+    };
+    const res = { easy: share('easy'), normal: share('normal'), hard: share('hard') };
+    gameSettings.difficulty = was;
+    // one decision per attack, however often it thinks about it
+    b._repairMind = { hurt: b._hurtTick = -9999, start: Infinity };
+    for (let i = 0; i < 500; i++) aiRepairs(ai, [b]);
+    res.letItBe = !b.repairing;
+    b._repairMind.start = game.tick + 100; aiRepairs(ai, [b]); res.waits = !b.repairing;
+    b._repairMind.start = 0; ai.oil = 100; aiRepairs(ai, [b]); res.needsOil = !b.repairing;
+    ai.oil = 5000; game.players[0].oil = 5000; aiRepairs(ai, [b]);
+    const ticks = T.run(5000, () => b.repairing);
+    res.done = b.hp === full && near(ticks, b.buildTime / 4) && ai.oil < 5000 && game.players[0].oil === 5000;
+    return res;
+    function near(x, y) { return Math.abs(x - y) <= y * 0.02; }
+  });
+  ok('the computer player repairs by chance, more often on hard', Math.abs(r.easy - 0.25) < 0.1 && Math.abs(r.normal - 0.45) < 0.1 && Math.abs(r.hard - 0.7) < 0.1, r);
+  ok('it decides once per attack, waits, needs oil and pays itself', r.letItBe && r.waits && r.needsOil && r.done, r);
+
   // by hand: click the building, press the button in the panel, then the key
   let at = await page.evaluate(() => { T.b.hp = 300; T.b._hurtTick = -9999; game.selection = []; return T.draw(); });
   await page.mouse.click(at.x, at.y);
