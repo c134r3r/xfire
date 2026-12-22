@@ -22,7 +22,8 @@ vec3 lit(vec3 alb, vec3 N, vec3 P, float ao, float sh){
 `;
 const VSB = `uniform mat4 uVP;`;
 // a row of the bone texture holds one figure: 3 texels per bone, then tint + seed, ground plane, state, glow
-const BONES = 20, ROW = 64, ROWS_MAX = 256, ASH = 520;
+// Bodies use 15 bones; behind them: 45-47 wounds, 48 heat + dye of the cloth, 49 shirt and where it ends.
+const BONES = 20, ROW = 64, ROWS_MAX = 256, ASH = 520, MARKS = 160;
 const VSF = VSB + `uniform highp sampler2D uB; uniform int uRow; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c; layout(location=3) in vec4 k;
 mat3x4 bone(int b,int r){ return mat3x4(texelFetch(uB,ivec2(b*3,r),0),texelFetch(uB,ivec2(b*3+1,r),0),texelFetch(uB,ivec2(b*3+2,r),0)); }
 mat3x4 pose(int r){ return k.z<.004?bone(int(k.x),r):bone(int(k.x),r)*(1.-k.z)+bone(int(k.y),r)*k.z; }
@@ -101,26 +102,37 @@ void main(){ vec3 N=normalize(Nn), w=abs(normalize(L)); vec2 u=(w.x>w.y?L.yz:L.x
   vec3 c=col.rgb*(.55+.8*f.g); c=mix(c,vec3(.16,.03,.018),smoothstep(.56,.74,texture(uN,u*.6+.4).g)*.75*step(-.01,col.a)*step(col.a,.01));
   vec3 v=normalize(uEye-P); float rim=pow(1.-max(dot(N,v),0.),3.);
   c=lit(c,N,P,.9,sunlit(P,N))+c*rim*uSunC*vec3(.5,.59,.76)*step(-.01,col.a); c=mix(c,col.rgb*(3.+2.*col.a),clamp(col.a,0.,1.)); o=vec4(fogged(c,P),1.); }`],
-      fig: [H + VSF + `out vec3 P,Nn,Q,Qn; out vec4 C; flat out float mat; flat out vec4 T,X; flat out vec3 G;
+      fig: [H + VSF + `out vec3 P,Nn,Q,Qn; out vec4 C; flat out float mat; flat out vec4 T,X,W0,W1,W2,U,S; flat out vec3 G;
 void main(){ int r=uRow+gl_InstanceID; mat3x4 m=pose(r); P=vec4(p,1.)*m; Nn=n*mat3(m); Q=p; Qn=n; T=texelFetch(uB,ivec2(60,r),0); X=texelFetch(uB,ivec2(62,r),0); G=texelFetch(uB,ivec2(63,r),0).rgb; C=vec4(c.rgb,k.w); mat=c.w;
+  W0=texelFetch(uB,ivec2(45,r),0); W1=texelFetch(uB,ivec2(46,r),0); W2=texelFetch(uB,ivec2(47,r),0); U=texelFetch(uB,ivec2(48,r),0); S=texelFetch(uB,ivec2(49,r),0);
   if(X.z>0.){ float h=k.x==2.?1.-k.z:k.y==2.?k.z:0.; C.rgb=mix(C.rgb,vec3(.09,.008,.006),smoothstep(0.,.35,h)); } gl_Position=uVP*vec4(P,1.); }`,
-        H + G + `in vec3 P,Nn,Q,Qn; in vec4 C; flat in float mat; flat in vec4 T,X; flat in vec3 G; out vec4 o;
+        H + G + `in vec3 P,Nn,Q,Qn; in vec4 C; flat in float mat; flat in vec4 T,X,W0,W1,W2,U,S; flat in vec3 G; out vec4 o;
 vec4 tri(vec3 q){ vec3 w=abs(normalize(Qn)); w=max(w-.25,0.); w/=w.x+w.y+w.z; return texture(uN,q.yz)*w.x+texture(uN,q.xz+.37)*w.y+texture(uN,q.xy+.71)*w.z; }
-void main(){ int m=int(mat+.5); vec3 N=normalize(Nn), V=normalize(uEye-P); if(dot(N,V)<-.2&&m==1) N=-N; vec3 q=Q+T.w*3.1; vec4 f=tri(q*1.9), g=tri(q*7.3); vec3 c=C.rgb; float ao=C.a, gl=.0, sh=16., env=0., wrap=0., bump=.35; vec3 glow=vec3(0.);
-  if(m==0){ c*=T.rgb*3.3*(.50+.55*f.g+.30*g.g); float ve=abs(f.b-.5); c=mix(c,c*vec3(.62,.34,.36),smoothstep(.05,.012,ve)*.65); c=mix(c,vec3(.17,.028,.018),smoothstep(.64,.74,f.r*.65+g.g*.35)*.8); c*=.45+.55*ao; gl=.30*(.4+g.r); sh=26.; wrap=1.; bump=.55; }
-  else if(m==1){ float th=texture(uN,q.xz*vec2(31.,5.)).g+texture(uN,q.xy*vec2(5.,29.)).g; c*=(.55+.55*f.g+.3*(th-1.)); c=mix(c,vec3(.20,.155,.115),smoothstep(.52,.75,g.g*.5+f.r*.5)*.35); bump=.5; sh=8.; gl=.03; }
-  else if(m==2){ float ru=smoothstep(.46,.66,f.g*.6+g.g*.4)*T.r; c*=.65+.6*g.r; c=mix(c,vec3(.125,.056,.030)*(.5+.9*g.g),ru*.7); float sc=smoothstep(.485,.5,texture(uN,q.xy*vec2(2.3,.21)+q.z).b)*smoothstep(.515,.5,texture(uN,q.xy*vec2(2.3,.21)+q.z).b); c+=sc*(1.-ru)*.05*T.r; gl=(1.-ru*.8)*1.25; sh=44.; env=.22*(1.-ru*.85); bump=.10+.22*ru; }
-  else if(m==4){ c*=.6+.7*g.g; c*=.5+.5*ao; gl=.22; sh=30.; }
-  else if(m==5){ float gr=texture(uN,vec2(q.y*.35,(q.x+q.z)*4.7)).g; c*=.35+.95*gr; gl=.16; sh=22.; env=.03; bump=.15; }
-  else if(m==6){ c*=.7+.6*g.g; gl=.12; sh=12.; }
-  else if(m==7){ float r=max(dot(N,V),0.), pu=.55+X.x*2.2; c*=.7+.7*f.g; glow=c*(1.4*pow(1.-r,1.4)+.65*r)*pu*(.6+.8*f.r)*(1.-smoothstep(.02,.0,abs(f.b-.5))*.6); gl=.9; sh=60.; env=.06; }
-  else if(m==8){ gl=3.; sh=160.; env=.9; bump=.02; }
-  else if(m==9){ float l=fract((abs(Qn.z)>.4?Q.y*sign(Qn.z):Q.z*sign(Qn.y))*3.6+X.w*3.6*(abs(Qn.x)>.6?0.:1.)); c=mix(vec3(.028,.025,.022),vec3(.13,.10,.075)*(.6+.8*g.g),smoothstep(.12,.2,l)*smoothstep(.95,.85,l)); gl=.35; }
-  if(X.y>0.){ c=mix(c,vec3(.018,.015,.014),X.y*(.75+.25*g.g)); gl*=1.-.8*X.y; env*=1.-X.y; glow+=vec3(2.4,.5,.07)*X.y*X.x*smoothstep(.60,.78,f.g*.5+g.r*.5); }
+// a wound sits on the skin as it was built, so it moves with the body; what runs out of it runs down
+vec2 gash(vec4 w, float n){ if(w.w<=0.) return vec2(0.); vec3 d=Q-w.xyz; float l=length(d); if(d.z<0.) d.z*=.42; float r=length(d)+n; return vec2(smoothstep(w.w,w.w*.62,r),smoothstep(.034,.018,l+n*.25)); }
+void main(){ int m=int(mat+.5); float edge=step(.1,mat-float(m)); vec3 N=normalize(Nn), V=normalize(uEye-P); if(dot(N,V)<-.2&&m==1) N=-N; vec3 q=Q+T.w*3.1; vec4 f=tri(q*1.9), g=tri(q*7.3); vec3 c=C.rgb; float ao=C.a, ro=.6, me=0., wrap=0., h=0., env=.5; vec3 glow=vec3(0.);
+  if(m==0&&S.a>0.){ float t=(f.g-.5)*.34+(g.r-.5)*.1, i=min(min(Q.z-S.a,1.475-Q.z+t*.3),.36-abs(Q.x))+t; if(i>0.){ m=1; c=S.rgb*(.55+C.r*1.5)*mix(.45,1.,smoothstep(0.,.02,i)); } else ao*=mix(.45,1.,smoothstep(0.,-.045,i)); }
+  else if(m==1) c*=U.yzw;
+  if(m==0){ c*=T.rgb*3.3; float ve=abs(f.b-.5), liv=smoothstep(.42,.66,f.g), sore=smoothstep(.62,.72,f.r*.65+g.g*.35); c=mix(c*vec3(1.0,1.02,.98),c*vec3(.60,.46,.54),liv*.8); c*=.74+.5*g.g; c=mix(c,c*vec3(.66,.44,.50),smoothstep(.03,.0,ve)*.45);
+    c=mix(c,vec3(.075,.012,.009),sore*.75); c*=.4+.6*ao; c*=mix(.5,1.,smoothstep(.05,.42,Q.z)); ro=mix(.74,.42,max(sore,g.r*g.r)); wrap=1.; h=g.g*.004+f.g*.006+smoothstep(.05,.0,ve)*.0006; }
+  else if(m==1){ float th=texture(uN,q.xz*vec2(31.,5.)).g+texture(uN,q.xy*vec2(5.,29.)).g-1., fo=texture(uN,vec2((q.x+q.y)*1.5,q.z*.55+q.x*.4)).g; c*=.82+.42*(fo-.5)*2.+.22*th+.25*(f.g-.5); c*=.55+.45*ao; float du=smoothstep(.1,.95,N.z)*.24+smoothstep(.55,.72,f.r*.6+g.g*.4)*.16; c=mix(c,vec3(.17,.125,.088),du); ro=.88; h=fo*.02+th*.0011+g.g*.0018; env=.25; }
+  else if(m==2){ float ru=smoothstep(.50,.68,f.g*.6+g.g*.4)*T.r, sc=texture(uN,q.xy*vec2(2.3,.21)+q.z).b; sc=smoothstep(.485,.5,sc)*smoothstep(.515,.5,sc); float wo=edge*smoothstep(.40,.56,g.g*.6+f.r*.4)+sc*.35; c*=.86+.28*g.r; c=mix(c,vec3(.30,.275,.25),clamp(wo,0.,1.)*.62*(1.-ru)); c=mix(c,vec3(.125,.056,.030)*(.5+.9*g.g),ru*.8); me=mix(.3,.95,clamp(wo,0.,1.))*(1.-ru); ro=mix(.52+.2*(f.r-.5)-.1*wo,.85,ru); h=ru*g.g*.003+g.r*.0002; env=.8; }
+  else if(m==4){ c*=.6+.7*g.g; c*=.45+.55*ao; ro=.6; h=g.g*.003; }
+  else if(m==5){ float gr=texture(uN,vec2(q.y*.35,(q.x+q.z)*4.7)).g, fi=texture(uN,vec2(q.y*1.1,(q.x+q.z)*17.)).g; c*=.45+.62*gr+.35*fi; c=mix(c,c*1.7+.015,edge*smoothstep(.38,.6,g.g)*.7); ro=.46+.25*fi; h=gr*.0012+fi*.0006; env=.7; }
+  else if(m==6){ c*=.75+.5*g.g; c=mix(c,c*1.8+.01,edge*.35); ro=.7; h=g.g*.0012; }
+  else if(m==7){ float r=max(dot(N,V),0.), pu=.55+X.x*2.2; c*=.7+.7*f.g; glow=c*(1.4*pow(1.-r,1.4)+.65*r)*pu*(.6+.8*f.r)*(1.-smoothstep(.02,.0,abs(f.b-.5))*.6); ro=.16; h=f.g*.006; env=1.; }
+  else if(m==8){ ro=.07; me=.0; env=4.; c*=.35; glow=haze(reflect(-V,N)).bgr*vec3(.10,.05,.16); }
+  else if(m==9){ float l=fract((abs(Qn.z)>.4?Q.y*sign(Qn.z):Q.z*sign(Qn.y))*3.6+X.w*3.6*(abs(Qn.x)>.6?0.:1.)); c=mix(vec3(.028,.025,.022),vec3(.13,.10,.075)*(.6+.8*g.g),smoothstep(.12,.2,l)*smoothstep(.95,.85,l)); ro=.6; }
+  if(X.y>0.){ c=mix(c,vec3(.018,.015,.014),X.y*(.75+.25*g.g)); ro=mix(ro,.95,X.y); me*=1.-X.y; glow+=vec3(2.4,.5,.07)*X.y*X.x*smoothstep(.60,.78,f.g*.5+g.r*.5); }
   if(m==3){ vec3 e=c*G; o=vec4(fogged(mix(c*.12,e*(3.2+2.*X.x),step(.001,X.x)),P),1.); return; }
-  N=normalize(N+(g.rgb-.5)*bump+(f.rgb-.5)*bump*.6); float s=sunlit(P,normalize(Nn)), nl=dot(N,uSun); vec3 H=normalize(uSun+V);
-  vec3 k=lit(c,N,P,ao,s*(.35+.65*smoothstep(.05,.5,ao))); if(wrap>0.) k+=c*uSunC*vec3(.367,.132,.125)*smoothstep(-.45,.1,nl)*smoothstep(.55,.05,nl)*s*.8;
-  float fr=pow(1.-max(dot(N,V),0.),4.); k+=uSunC*pow(max(dot(N,H),0.),sh)*gl*s*step(0.,nl)*(.35+.65*ao)*.55; k+=haze(reflect(-V,N))*(env+fr*env*2.)*ao+c*fr*uSunC*vec3(.567,.658,.833)*ao*(.25+.75*s);
+  if(m==2&&U.x>0.) glow+=mix(vec3(1.6,.10,.01),vec3(3.6,1.1,.16),U.x*U.x)*U.x*U.x*smoothstep(.55,1.05,Q.y);
+  if(W0.w>0.){ float n=(f.g-.5)*.075+(g.g-.5)*.06; vec2 w=max(max(gash(W0,n),gash(W1,n)),gash(W2,n)); vec3 bl=G.y>.9?vec3(.10,.16,.012):vec3(.058,.0032,.002); c=mix(c,bl*(.55+.7*g.g),w.x*.94); c=mix(c,vec3(.012,.001,.001),w.y); ro=mix(ro,.34,w.x); me*=1.-w.x; h-=w.y*.012; }
+  // the relief from its own slope on the screen: no texture is read again for it
+  vec3 dx=dFdx(P), dy=dFdy(P), a1=cross(dy,N), a2=cross(N,dx); float de=dot(dx,a1), ad=abs(de); vec3 sl=sign(de)*(dFdx(h)*a1+dFdy(h)*a2); sl*=min(1.,.8*ad/max(length(sl),1e-12)); N=normalize(ad*N-sl+N*1e-12);
+  float s=sunlit(P,normalize(Nn))*(.35+.65*smoothstep(.05,.5,ao)), nl=dot(N,uSun), nv=max(dot(N,V),0.); vec3 F0=mix(vec3(.036),c*1.7+.06,me), H=normalize(uSun+V), R=reflect(-V,N);
+  vec3 k=lit(c*(1.-.6*me),N,P,ao,s); if(wrap>0.) k+=c*uSunC*vec3(.367,.132,.125)*smoothstep(-.45,.1,nl)*smoothstep(.55,.05,nl)*s*.8;
+  float al=ro*ro, a22=al*al, nh=max(dot(N,H),0.), lh=max(dot(uSun,H),0.), d=nh*nh*(a22-1.)+1.0001; k+=uSunC*F0*min(a22/(d*d*max(.1,lh*lh)*(ro*4.+2.)),mix(3.,7.,me))*max(nl,0.)*s;
+  float fr=pow(1.-nv,5.)*(1.-ro*.8); k+=mix(uAmbLo,haze(R),smoothstep(-.35,.2,R.z))*(F0+fr*.6)*env*(1.-ro*.55)*ao*1.5; k+=c*pow(1.-nv,4.)*uSunC*vec3(.567,.658,.833)*ao*(.12+.5*s);
   o=vec4(fogged(k+glow,P),1.); }`],
       cast: [H + VSF + `uniform vec3 uSun; out vec3 P; flat out float edge; void main(){ int r=uRow+gl_InstanceID; vec4 g=texelFetch(uB,ivec2(61,r),0); P=vec4(p,1.)*pose(r); vec3 n=vec3(-g.y,-g.z,1.); float t=dot(P-vec3(0.,0.,g.x),n)/dot(uSun,n); P-=uSun*max(t,0.); P.z+=.05; edge=g.w; gl_Position=uVP*vec4(P,1.); }`,
         H + G + `in vec3 P; flat in float edge; out vec4 o; void main(){ if(edge>0.&&P.y>edge) discard; float s=sunlit(P,vec3(0.,0.,1.)); o=vec4(fogged(vec3(.035,.024,.02)*uShade,P)*.78*s,.78*s); }`],
@@ -133,38 +145,43 @@ void main(){ int m=int(mat+.5); vec3 N=normalize(Nn), V=normalize(uEye-P); if(do
   float m=texture(uN,vec2(atan(d.x,d.y)*.42+.2,.31)).g*.085-.012; c=mix(c,uFogC*.74,smoothstep(m+.004,m-.004,d.z)*.55);
   if(uShade<.5){ vec2 st=vec2(atan(d.x,d.y),d.z)*160.; float h=fract(sin(dot(floor(st),vec2(12.9898,78.233)))*43758.5453); c+=vec3(.16,.19,.26)*step(.988,h)*smoothstep(.45,.1,length(fract(st)-.5))*smoothstep(.07,.2,d.z)*(1.-smoothstep(.45,.6,n))*(1.-uShade*2.); }
   float s=max(dot(d,uSun),0.); c+=uGlare*pow(s,24.)*.6+uDisc*smoothstep(.9991,.9995,s); o=vec4(c,1.); }`],
-      // kinds: 0 smoke, 1 flame, 2 spark, 3 dust, 4 drops, 5 glowing smoke, 6 fireball that turns to soot, 7 signal smoke
+      // kinds: 0 smoke, 1 flame, 2 spark, 3 dust, 4 drops, 5 glowing smoke, 6 fireball that turns to soot, 7 signal smoke, 9 blood mist, 10 blood in strands
       part: [H + VSB + `uniform vec3 uR,uU,uEye; uniform float uT,uWind,uAsh; layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; layout(location=3) in vec4 d; out vec2 v; out vec3 P; out vec4 col; flat out float kind; out float age; flat out float sd;
 void main(){ float lf=abs(b.w), t=uT-a.w; if(b.w<0.) t=mod(t,lf); age=t/lf; kind=c.z; sd=c.w; col=d; v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
   if(age<0.||age>=1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
   int k=int(kind);
   if(k==8){ if(uAsh<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
     vec3 box=vec3(28.,28.,14.), q=a.xyz+vec3(uWind*2.2,0.,-.7)*uT+vec3(sin(uT*1.3+sd*30.),cos(uT*.9+sd*50.),0.)*.5; P=uEye+mod(q-uEye,box)-box*.5; col.a*=uAsh*smoothstep(1.5,4.,length(P-uEye))*smoothstep(14.,9.,length(P-uEye));
-    float g=sd*6.28+uT*(2.+sd*3.); vec3 r8=uR*cos(g)+uU*sin(g), u8=(uU*cos(g)-uR*sin(g))*(.35+.3*sd); P+=(r8*v.x+u8*v.y)*c.x; gl_Position=uVP*vec4(P,1.); return; } float dr=k==0?.12:k==3?2.4:k==5?1.8:k==6?3.2:k==7?.45:0.; vec3 m=dr>0.?b.xyz*(1.-exp(-dr*t))/dr:b.xyz*t; if(k==2||k==4) m.z-=4.9*t*t;
+    float g=sd*6.28+uT*(2.+sd*3.); vec3 r8=uR*cos(g)+uU*sin(g), u8=(uU*cos(g)-uR*sin(g))*(.35+.3*sd); P+=(r8*v.x+u8*v.y)*c.x; gl_Position=uVP*vec4(P,1.); return; } float dr=k==0?.12:k==3?2.4:k==5?1.8:k==6?3.2:k==7?.45:k==9?3.4:0.; vec3 m=dr>0.?b.xyz*(1.-exp(-dr*t))/dr:b.xyz*t; if(k==2||k==4||k==10) m.z-=4.9*t*t; if(k==9) m.z-=1.1*t*t;
   if(k==6) m.z+=t*t*1.1; if(k==0||k==3||k==5||k==7) m.x+=uWind*t*(k==0?.32:.22)+(k==0?sin(sd*40.+t*.3)*t*.12:0.);
   P=a.xyz+m; float s=mix(c.x,c.y,k==0?age:sqrt(age)); vec3 r=uR,u=uU;
   float far=length(uEye-P); s=min(s,far*(k==2||k==4?.0035:.24));
-  if(k==2){ vec3 w=normalize(b.xyz-vec3(0.,0.,9.8*t)); vec3 e=normalize(uEye-P); u=w*7.; r=normalize(cross(w,e)); } else { float g=sd*6.28+t*(sd-.5)*(k==0?.25:.9); if(k==1) g=(sd-.5)*.7; r=uR*cos(g)+uU*sin(g); u=uU*cos(g)-uR*sin(g); }
+  if(k==2||k==10){ vec3 w=b.xyz-vec3(0.,0.,9.8*t); float sp=length(w); w/=max(sp,.01); vec3 e=normalize(uEye-P); u=w*(k==2?7.:1.2+sp*.42); r=normalize(cross(w,e)); } else { float g=sd*6.28+t*(sd-.5)*(k==0?.25:.9); if(k==1) g=(sd-.5)*.7; r=uR*cos(g)+uU*sin(g); u=uU*cos(g)-uR*sin(g); }
   P+=(r*v.x+u*v.y*(k==1?1.5:1.))*s; gl_Position=uVP*vec4(P,1.); }`,
         H + G + `in vec2 v; in vec3 P; in vec4 col; flat in float kind,sd; in float age; out vec4 o;
 void main(){ int k=int(kind); float r=length(v); if(r>1.) discard; vec2 u=v*.21+sd*vec2(3.7,9.1);
   if(k==8){ float f=smoothstep(1.,.4,r)*col.a; o=vec4(fogged(col.rgb*(.3+.7*uShade),P)*f,f); return; }
   if(k==1){ float n=texture(uN,vec2(u.x*1.6,u.y-uT*.55)).g; float f=smoothstep(.0,.5,(1.-r)*1.35-n*.75-age*.42+.12); vec3 c=mix(vec3(2.6,.42,.05),vec3(4.2,2.,.6),f*(1.-age)); o=vec4(c*f*col.a*smoothstep(0.,.12,age),f*.2*col.a); return; }
   if(k==2){ o=vec4(col.rgb*4.*(1.-r)*(1.-age),0.); return; }
+  if(k==9){ float n=texture(uN,u*1.9+sd).g*.55+texture(uN,u*5.1).g*.45, f=smoothstep(.28+age*.5,.62+age*.5,(1.-r)*.85+(n-.5)*1.5+.12)*col.a*(1.-age); vec3 c=col.rgb*(uAmbHi*1.5+uSunC*(.22+.35*clamp(v.y*.4-v.x*.5+(n-.4),0.,1.))); o=vec4(fogged(c,P)*f,f); return; }
+  if(k==10){ float n=texture(uN,vec2(v.x*.09,v.y*.21)+sd*vec2(3.7,9.1)).g, w=(.62-.34*v.y)*(.55+.9*n), f=smoothstep(w,w*.6,abs(v.x+(n-.5)*.7))*smoothstep(1.,.8,abs(v.y))*(1.-age*age*age)*col.a; vec3 c=col.rgb*(uAmbHi*1.6+uSunC*.42)+uSunC*.05*smoothstep(.3,.0,length(v-vec2(-.18,.3))); o=vec4(fogged(c,P)*f,f); return; }
   if(k==4){ float f=smoothstep(1.,.6,r+texture(uN,u).g*.5-.2)*(1.-age*age)*col.a; o=vec4(fogged(col.rgb*(.3+.7*uShade),P)*f,f); return; }
   if(k==6){ float n=texture(uN,u*1.3+uT*.01).g*.6+texture(uN,u*3.1-uT*.02).g*.4, d=(1.-r)*1.3+(n-.5)*1.9, f=smoothstep(.1,.5,d)*(1.-smoothstep(.55,1.,age))*smoothstep(1.,.7,r); float h=clamp((1.-age*1.7)*1.15+(d-.8)*.35-(1.-n)*.5,0.,1.); vec3 c=mix(vec3(.035,.026,.022),vec3(1.5,.23,.025),smoothstep(.0,.3,h)); c=mix(c,vec3(3.6,1.25,.2),smoothstep(.25,.62,h)); c=mix(c,vec3(6.,3.8,1.5),smoothstep(.62,.95,h)); o=vec4(fogged(c,P)*f*col.a,f*col.a); return; }
   float n=texture(uN,u+uT*.003).g*.65+texture(uN,u*2.3-uT*.006).g*.35, f=smoothstep(.15,.75,(1.-r)*1.25+(n-.5)*1.5)*col.a*smoothstep(1.,.7,r); f*=k==0?smoothstep(0.,.08,age)*pow(1.-age,.8):(1.-age)*(1.-age*.4);
   vec3 N=normalize(vec3(v.x,-.4,v.y)); vec3 c=col.rgb*(uAmbHi*vec3(1.28,1.24,1.1)+uSunC*.34*clamp(-v.x*.6+v.y*.35+(n-.4)*1.2,0.,1.)); if(k==0) c+=vec3(1.5,.4,.08)*exp(-age*22.); if(k==5) c=col.rgb*1.7; if(k==7){ f*=smoothstep(0.,.06,age); c=col.rgb*(.45+.8*clamp(v.y*.4-v.x*.5+(n-.4)*1.8+.3,0.,1.))*(.35+.65*uShade); }
   o=vec4(fogged(c,P)*f,f); }`],
-      // flat on the surface: kind 0 a bullet hole with its chipped rim, 1 blood, 2 what a spitter leaves, 3 a scuff in the earth
-      decal: [H + VSB + `layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec2 v; out vec3 P; flat out float kind, sd;
-void main(){ v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 n=b.xyz, t=normalize(cross(n,abs(n.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))), s=cross(n,t); P=a.xyz+(t*v.x+s*v.y)*a.w; kind=b.w; sd=fract(dot(a.xyz,vec3(.37,.73,.19))); gl_Position=uVP*vec4(P,1.); }`,
-        H + G + `in vec2 v; in vec3 P; flat in float kind, sd; out vec4 o;
-void main(){ float r=length(v), n=texture(uN,v*.23+sd*vec2(5.1,8.7)).g; vec3 c; float f;
-  if(kind>3.5){ float q=r+(n-.5)*1.1; f=smoothstep(1.,.15,q)*.85; c=mix(vec3(.006,.005,.004),vec3(.05,.035,.025),smoothstep(.2,.8,q)); }
-  else if(kind>2.5){ float q=r+(n-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
-  else if(kind<.5){ float q=r+(n-.5)*.7; f=smoothstep(1.,.75,q); c=mix(vec3(.012,.009,.008),vec3(.36,.29,.23),smoothstep(.34,.55,q)); f*=mix(1.,.75,smoothstep(.34,.55,q)); }
-  else { float q=r+(n-.5)*1.7; f=smoothstep(.85,.6,q)*.92; c=kind<1.5?vec3(.085,.004,.002):vec3(.09,.15,.012); }
+      // flat on the surface: kind 0 a bullet hole with its chipped rim, 1 blood, 2 what a spitter leaves, 3 a scuff in the earth,
+      // 4 soot, 5 a pool that spreads. c: when it came, how long it spreads, how far it is drawn out, turn
+      decal: [H + VSB + `uniform float uT; layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c; out vec2 v; out vec3 P; flat out vec3 n; flat out float kind, sd, dry;
+void main(){ v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; n=b.xyz; vec3 t=normalize(cross(n,abs(n.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))), s=cross(n,t), t2=t*cos(c.w)+s*sin(c.w); s=cross(n,t2); float age=uT-c.x, w=a.w*(c.y>0.?.25+.75*(1.-pow(1.-clamp(age/c.y,0.,1.),2.)):1.); P=a.xyz+(t2*v.x*c.z+s*v.y)*w; kind=b.w; dry=clamp(age/45.,0.,1.); sd=fract(dot(a.xyz,vec3(.37,.73,.19))); gl_Position=uVP*vec4(P,1.); }`,
+        H + G + `in vec2 v; in vec3 P; flat in vec3 n; flat in float kind, sd, dry; out vec4 o;
+void main(){ float r=length(v), z=texture(uN,v*.23+sd*vec2(5.1,8.7)).g; vec3 c; float f;
+  if(kind>4.5||(kind>.5&&kind<2.5)){ bool pool=kind>4.5; float z2=texture(uN,v*.71+sd*vec2(8.3,2.9)).g, q=r*(pool?1.:1.25)+(z-.5)*(pool?.9:1.5)+(z2-.5)*(pool?.2:.7), body=smoothstep(pool?.86:.62,pool?.78:.5,q), dots=pool?0.:smoothstep(.63,.68,z2+.12*texture(uN,v*1.9+sd).g)*smoothstep(1.,.75,r); f=max(body,dots)*.95; if(f<.01) discard;
+    bool green=kind>1.5&&kind<2.5; vec3 al=green?vec3(.10,.16,.014):mix(vec3(.052,.0028,.0018),vec3(.022,.006,.0045),dry); al*=mix(1.5,.75,smoothstep(.0,.5,(pool?.86:.62)-q));
+    vec3 V=normalize(uEye-P), N=normalize(n+vec3(z-.5,z2-.5,0.)*.22), R=reflect(-V,N); float s=sunlit(P,n), wet=(1.-dry*.8)*body; c=lit(al,N,P,1.,s)+(haze(R)*(.05+.5*pow(1.-max(dot(N,V),0.),4.))+uSunC*s*pow(max(dot(R,uSun),0.),90.)*.5)*wet; o=vec4(fogged(c,P)*f,f); return; }
+  if(kind>3.5){ float q=r+(z-.5)*1.1; f=smoothstep(1.,.15,q)*.85; c=mix(vec3(.006,.005,.004),vec3(.05,.035,.025),smoothstep(.2,.8,q)); }
+  else if(kind>2.5){ float q=r+(z-.5)*1.3; f=smoothstep(.9,.35,q)*.8; c=vec3(.035,.024,.018); }
+  else { float q=r+(z-.5)*.7; f=smoothstep(1.,.75,q); c=mix(vec3(.012,.009,.008),vec3(.36,.29,.23),smoothstep(.34,.55,q)); f*=mix(1.,.75,smoothstep(.34,.55,q)); }
   if(f<.01) discard; o=vec4(fogged(c*uShade,P)*f,f); }`],
       glint: [H + VSB + `uniform float uPx,uMin; layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec4 c; void main(){ gl_Position=uVP*vec4(a.xyz,1.); float s=a.w*uPx/gl_Position.w; gl_PointSize=max(s,uMin); c=vec4(b.rgb,b.a); }`,
         H + `in vec4 c; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float f=max(0.,1.-r); o=vec4(c.rgb*(f*f*c.a*3.+smoothstep(.55,.2,r)*c.a),0.); }`],
@@ -213,7 +230,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     this.figures();
     // particles: loops (fires, columns of smoke) stand in the first part, bursts go round in the rest
     this.MAXP = 2200 + ASH; const pd = this.loops(); this.ring = this.loopN; this.pv = vao(); this.pb = this.buf(new Float32Array(this.MAXP * 16), gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pd); this.attr(this.pb, [[0, 4, 0], [1, 4, 4], [2, 4, 8], [3, 4, 12]], 16, true); this.pend = [];
-    this.dv = vao(); this.dd = new Float32Array(96 * 8); this.db = this.buf(this.dd, gl.DYNAMIC_DRAW); this.attr(this.db, [[0, 4, 0], [1, 4, 4]], 8, true); this.dn = 0; this.di = 0;
+    this.dv = vao(); this.dd = new Float32Array(MARKS * 12); this.db = this.buf(this.dd, gl.DYNAMIC_DRAW); this.attr(this.db, [[0, 4, 0], [1, 4, 4], [2, 4, 8]], 12, true); this.dn = 0; this.di = 0;
     this.gv = vao(); this.gd = new Float32Array(200 * 8); this.gb = this.buf(this.gd, gl.DYNAMIC_DRAW); this.attr(this.gb, [[0, 4, 0], [1, 4, 4]], 8);
     gl.bindVertexArray(null);
     this.fires = new Float32Array(32); City.fires.slice().sort((a, b) => a.p[1] - b.p[1]).slice(0, 8).forEach((f, i) => this.fires.set([f.p[0], f.p[1], f.p[2] + 2, 13 + f.r * 5], i * 4)); this.fire7 = this.fires.slice(28); this.boomL = null;
@@ -267,12 +284,15 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
         }
         if (o.noHead) { const q = at + HEAD * 12, i = CHEST * 12; for (let y = 0; y < 3; y++) { D[q + y * 4] = D[q + y * 4 + 1] = D[q + y * 4 + 2] = 0; D[q + y * 4 + 3] = lerp(F[HEAD * 12 + 9 + y], F[i + 9 + y], 0.42); } }
         const t = o.tint || W, p = o.plane || [-1e3, 0, 0], g = o.glow || W; D.set([t[0], t[1], t[2], o.seed || 0, p[0], p[1], p[2], p[3] || 0, o.lit === undefined ? 0.3 : o.lit, o.burn || 0, o.noHead ? 1 : 0, o.travel || 0, g[0], g[1], g[2], 0], at + 240);
+        const w = o.wounds, dye = o.dye || W, sh = o.shirt; for (let k = 0; k < 3; k++) { const q = at + 180 + k * 4, v = w && w[k]; if (v) { D[q] = v.p[0]; D[q + 1] = v.p[1]; D[q + 2] = v.p[2]; D[q + 3] = v.r * (0.35 + 0.65 * smooth(0, 2.5, Game.t - v.t)); } else D[q + 3] = 0; }
+        D[at + 192] = o.heat || 0; D[at + 193] = dye[0]; D[at + 194] = dye[1]; D[at + 195] = dye[2]; if (sh) { D[at + 196] = sh[0]; D[at + 197] = sh[1]; D[at + 198] = sh[2]; D[at + 199] = sh[3]; } else D[at + 199] = 0;
       }
       this.calls.push([mesh, first, r - first]);
     }
     if (r) { const gl = this.gl; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.bt); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, r, gl.RGBA, gl.FLOAT, D, 0); }
   },
-  drawFigures(skip) { const gl = this.gl, K = this.K; K.tex(2, 'uB', this.bt); for (const [m, first, n] of this.calls) { if (skip && skip.includes(m)) continue; K.i1('uRow', first); gl.bindVertexArray(m.v); gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, n); } },
+  // skip or only: lists of meshes
+  drawFigures(skip, only) { const gl = this.gl, K = this.K; K.tex(2, 'uB', this.bt); for (const [m, first, n] of this.calls) { if ((skip && skip.includes(m)) || (only && !only.includes(m))) continue; K.i1('uRow', first); gl.bindVertexArray(m.v); gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, n); } },
   // fine skin for what is large in the picture, coarse for the rest, a handful of triangles for specks
   skinOf(kind, px) { const h = this.hi[kind]; return h && px > (this.level === 2 ? 260 : 150) ? h : px < 48 && this.far[kind] || this.lo[kind]; },
   // everybody the camera can see: a cone around the picture
@@ -282,12 +302,19 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     for (const m of Horde.list) {
       const c = m.middle(), r = m.wide + 9; if (!seen(c, r)) continue; const d = len(sub(c, eye)), sl = m.roof ? [0, 0] : m.lie(), z = m.floor(m.p[0], m.p[1]), plane = [z - sl[0] * m.p[0] - sl[1] * m.p[1], sl[0], sl[1]], burnt = m.dead && m.kind === 'tank' ? 1 : 0;
       if (m.rig) this.add(this.rigs[m.kind === 'tank' ? 'tank' : 'bike'], m.R, m.rig.n, null, { seed: m.seed, plane, burn: burnt, lit: m.dead ? (burnt ? Math.max(0, 1 - m.dead / 25) : 0) : 0.4 + m.charge * 3, travel: m.travel });
-      if (m.body) this.add(this.skinOf(m.kind, m.size * 1.7 * px / d), m.bones(), NJ, m.body.B, { tint: m.skin, seed: m.seed, plane, noHead: m.noHead, lit: m.dead ? 0 : 0.35 + m.charge * 1.4, glow: m.K.glow });
+      if (m.body) this.add(this.skinOf(m.kind, m.size * 1.7 * px / d), m.bones(), NJ, m.body.B, { tint: m.skin, seed: m.seed, plane, wounds: m.wounds, dye: this.dress(m).dye, shirt: m.dress.shirt, noHead: m.noHead, lit: m.dead ? 0 : 0.35 + m.charge * 1.4, glow: m.K.glow });
     }
     const flat = (x, y) => { const s = City.slope(x, y); return [City.ground(x, y) - s[0] * x - s[1] * y, s[0], s[1]]; };
     for (const c of Gear.crates) { if (!seen(c.p, 12)) continue; const plane = flat(c.x, c.y); this.add(this.rigs.crate, c.F, 1, null, { plane, seed: 0.3, lit: 0.4 + 0.4 * Math.sin(this.time * 5) }); if (!c.down) this.add(this.rigs.chute, c.F, 1, null, { plane, seed: 0.6 }); }
     for (const b of Gear.rolling) if (seen(b.p, 4)) this.add(this.rigs.barrel, b.F, 1, null, { plane: flat(b.p[0], b.p[1]), seed: 0.2 });
     for (const b of Game.bullets) if (b.arm === ROCKET) { const F = new Float32Array(12), v = [b.v[0], b.v[1], b.v[2] - b.bal.G * b.t]; this.pointed(F, 0, b.p, norm(v)); this.add(this.rigs.rocket, F, 1, null, { seed: 0.1 }); }
+  },
+  // no two alike: the colour of the trousers, and what is left of a shirt
+  dress(m) {
+    if (m.dress) return m.dress; const r = mulberry(m.seed * 1e9 | 0), any = (l) => l[(r() * l.length) | 0], k = 0.75 + r() * 0.5;
+    const dye = m.kind === 'biker' ? [1, 1, 1] : any([[1, 1, 1], [0.62, 0.86, 1.3], [0.95, 1.12, 0.8], [0.6, 0.62, 0.68], [1.35, 1.3, 1.25]]).map((v) => v * k);
+    const shirt = m.kind === 'husk' && r() < 0.72 ? [...any([[0.2, 0.185, 0.165], [0.05, 0.075, 0.11], [0.12, 0.075, 0.05], [0.075, 0.085, 0.05], [0.16, 0.115, 0.06], [0.06, 0.055, 0.055]]).map((v) => v * k), 0.92 + r() * 0.24] : null;
+    return m.dress = { dye, shirt };
   },
   pointed(F, k, o, f) { const r = norm(cross(f, [0, 0, 1])); setFrame(F, k, o, cross(r, f), r); },
 
@@ -331,11 +358,36 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
   },
 
   // ---------- particles ----------
-  // a mark that stays: 96 of them, the oldest goes first
-  decal(p, n, r, kind) {
-    const gl = this.gl, o = this.di * 8; this.dd.set([p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05, r, n[0], n[1], n[2], kind], o);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, this.dd, o, 8);
-    this.di = (this.di + 1) % 96; this.dn = Math.min(96, this.dn + 1);
+  // a mark that stays: MARKS of them, the oldest goes first. o: grow (seconds), long (drawn out), way (its direction)
+  decal(p, n, r, kind, o = {}) {
+    const gl = this.gl, at = this.di * 12; let a = rand(0, TAU);
+    if (o.way) { const t = norm(cross(n, Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); a = Math.atan2(dot(o.way, cross(n, t)), dot(o.way, t)); }
+    this.dd.set([p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05, r, n[0], n[1], n[2], kind, Game.t, o.grow || 0, o.long || 1, a], at);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferSubData(gl.ARRAY_BUFFER, at * 4, this.dd, at, 12);
+    this.di = (this.di + 1) % MARKS; this.dn = Math.min(MARKS, this.dn + 1);
+  },
+  // blood: a short mist, strands that fly on with the bullet, a little back towards the shooter, and marks where it lands
+  bleed(h, dir) {
+    const m = h.m, p = h.p, acid = m.kind === 'spitter', red = acid ? [0.16, 0.25, 0.025] : [0.105, 0.005, 0.003], dark = acid ? [0.1, 0.16, 0.02] : [0.055, 0.003, 0.002], head = h.zone === 'head', mg = Game.gunner, k = (head ? 1.7 : h.zone === 'limb' ? 0.7 : 1) * (mg ? 0.45 : 1);
+    this.burst(Math.ceil(5 * k), p, dir, 0.3, 4.5, 0.5, 0.07, 0.42 * (head ? 1.4 : 1), 9, red, 0.62); this.burst(Math.ceil(15 * k), p, [dir[0], dir[1], dir[2] + 0.22], 0.3, 8, 0.8, 0.03, 0.022, 10, dark, 1); this.burst(Math.ceil(5 * k), p, [-dir[0], -dir[1], 0.5], 0.45, 3, 0.7, 0.024, 0.02, 10, dark, 1);
+    if (head) { this.burst(7, p, [dir[0], dir[1], 0.5], 0.6, 6.5, 1.1, 0.05, 0.05, 4, [0.13, 0.03, 0.022], 1); this.burst(5, p, [dir[0], dir[1], 0.6], 0.7, 7, 1.1, 0.032, 0.03, 4, [0.4, 0.33, 0.25], 1); }
+    if (m.body && h.bone !== undefined) {             // the spot on the body as it was built
+      const F = m.bones(), o = h.bone * 12, l = intoFrame(F, h.bone, p), q = (i) => F[o + i] ** 2 + F[o + i + 1] ** 2 + F[o + i + 2] ** 2, w = m.wounds || (m.wounds = []);
+      w.unshift({ p: frameAt(m.body.B, h.bone, l[0] / q(0), l[1] / q(3), l[2] / q(6)), t: Game.t, r: (h.zone === 'limb' ? 0.1 : 0.17) * (mg ? 0.7 : 1) }); if (w.length > 3) w.length = 3;
+    }
+    if (mg && Math.random() < 0.6) return;
+    const kind = acid ? 2 : 1, back = City.cast(p, add(p, dir, 7));
+    if (back && back.barrel === undefined) this.decal(back.p, back.n, rand(0.45, 0.7) * (head ? 1.3 : 1), kind, back.n[2] > 0.7 ? { way: dir, long: 1.7 } : {});
+    else for (const [d, r, long] of [[1.3, 0.5, 1.9], [2.6, 0.32, 2.2]]) this.splat(m, p[0] + dir[0] * d + rand(-0.3, 0.3), p[1] + dir[1] * d, r * rand(0.8, 1.3), kind, { way: dir, long });
+  },
+  // a mark on the ground or on the roof the mutant stands on
+  splat(m, x, y, r, kind, o) { const z = m.floor(x, y), roof = Math.abs(z - City.ground(x, y)) > 0.01, s = roof ? [0, 0] : City.slope(x, y); this.decal([x, y, z], norm([-s[0], -s[1], 1]), r, kind, o); },
+  // the wounded drip while they walk, the dead lie in what they lose
+  gore(m, dt) {
+    if (!m.body || !m.wounds) return; const acid = m.kind === 'spitter', kind = acid ? 2 : 1, neck = m.dead && m.noHead && m.dead < 1.6 && !m.vehicle;
+    if (!m.dead) { if (m.vehicle) return; const l = m.drip || (m.drip = m.p.slice()); if (Math.hypot(m.p[0] - l[0], m.p[1] - l[1]) > 1.7) { m.drip = m.p.slice(); this.splat(m, m.p[0] + rand(-0.15, 0.15), m.p[1] + rand(-0.15, 0.15), rand(0.09, 0.2), kind); } return; }
+    if (neck) for (let i = this.rate(46 * (1 - m.dead / 1.6) * (0.4 + 0.6 * Math.abs(Math.sin(m.dead * 9))), dt); i > 0; i--) { const u = norm(sub(m.J[HEAD], m.J[CHEST])); this.spawn(mix3(m.J[CHEST], m.J[HEAD], 0.65), [u[0] * 2.4 + rand(-0.5, 0.5), u[1] * 2.4 + rand(-0.5, 0.5), u[2] * 2.4 + rand(-0.3, 0.7)], 0.7, 0.028, 0.02, 10, acid ? [0.1, 0.16, 0.02] : [0.06, 0.003, 0.002], 1); }
+    if (m.dead > 1.3 && !m.pool) { m.pool = true; const c = m.noHead ? mix3(m.J[CHEST], m.J[HEAD], 0.8) : m.J[CHEST]; if (c[2] - m.floor(c[0], c[1]) < 0.9) this.splat(m, c[0], c[1], 0.72 * m.size * rand(0.85, 1.15), acid ? 2 : 5, { grow: 9, long: 1.25 }); }
   },
   spawn(p, v, life, s0, s1, kind, col, a, delay = 0) { this.pend.push([p[0], p[1], p[2], Game.t + delay, v[0], v[1], v[2], life, s0, s1, kind, Math.random(), col[0], col[1], col[2], a]); },
   burst(n, p, dir, spread, sp, life, s0, s1, kind, col, a) { for (let i = 0; i < n; i++) { const k = rand(0.3, 1) * sp; this.spawn(p, [(dir[0] + rand(-spread, spread)) * k, (dir[1] + rand(-spread, spread)) * k, (dir[2] + rand(-spread, spread)) * k], life * rand(0.6, 1.2), s0 * rand(0.7, 1.3), s1 * rand(0.7, 1.3), kind, col, a); } },
@@ -362,10 +414,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     }
     // the air the bullet tore up, seen through the scope: it shows where a miss went
     if (name === 'flight' && a.arm === RIFLE && Game.aimed()) { const d = sub(a.p, a.q); for (let i = 0; i < 3; i++) { const p = add(a.q, d, i / 3); if (len(sub(p, City.eye)) > 30) this.spawn(p, [rand(-0.7, 0.7), rand(-0.7, 0.7), rand(-0.4, 0.8)], 0.4, 0.04, 0.2, 3, [0.85, 0.8, 0.75], 0.085, -0.0055 * i); } }
-    // blood on whatever stands behind, or on the ground below
-    if (name === 'hit' && !/plate|armor|metal|vent|fuel/.test(a.zone) && !(Game.gunner && Math.random() < 0.6)) { const back = City.cast(a.p, add(a.p, b, 7)), x = a.p[0] + b[0] * 1.2, y = a.p[1] + b[1] * 1.2, sl = City.slope(x, y), kind = a.m.kind === 'spitter' ? 2 : 1;
-      if (back && back.barrel === undefined) this.decal(back.p, back.n, rand(0.5, 0.8), kind); else this.decal([x, y, City.ground(x, y)], norm([-sl[0], -sl[1], 1]), rand(0.55, 0.85), kind); }
-    if (name === 'hit') { if (Game.gunner && Math.random() < 0.4) return; const p = a.p, red = a.m.kind === 'spitter' ? [0.2, 0.3, 0.04] : [0.16, 0.012, 0.008], k = a.zone === 'head' ? 1.6 : 1; if (/plate|armor|metal|vent|fuel/.test(a.zone)) this.burst(16, p, [-b[0], -b[1], 0.3], 0.8, 16, 0.4, 0.03, 0.02, 2, [1, 0.7, 0.3], 1); else { this.burst(10 * k, p, b, 0.35, 5, 0.8, 0.12, 0.7 * k, 3, red, 0.75); this.burst(14 * k, p, [b[0], b[1], 0.4], 0.45, 7, 1.1, 0.055, 0.04, 4, red, 1); } }
+    if (name === 'hit') { if (/plate|armor|metal|vent|fuel/.test(a.zone)) { if (!Game.gunner || Math.random() < 0.6) this.burst(16, a.p, [-b[0], -b[1], 0.3], 0.8, 16, 0.4, 0.03, 0.02, 2, [1, 0.7, 0.3], 1); } else this.bleed(a, b); }
     if (name === 'blast' || name === 'shotdown') { const g = [0.45, 0.7, 0.12], r = name === 'blast' ? b : 2.5; this.burst(16, a, [0, 0, 0.5], 1, r * 1.6, 1.4, 0.6, r * 0.45, 5, g, 0.55); this.burst(24, a, [0, 0, 0.8], 1, r * 2, 1.2, 0.07, 0.05, 2, [0.6, 1, 0.2], 1); this.burst(8, a, [0, 0, 0.7], 0.7, 4, 3, 0.8, r * 0.6, 3, [0.24, 0.23, 0.14], 0.5); }
     if (name === 'barrel') { this.burst(14, a, [0, 0, 0.6], 1, 9, 0.8, 1.4, 4.5, 1, [1, 0.5, 0.2], 0.9); this.burst(30, a, [0, 0, 0.7], 1, 22, 1.1, 0.08, 0.05, 2, [1, 0.6, 0.2], 1); this.burst(12, a, [0, 0, 0.9], 0.7, 7, 3.5, 1, 6, 3, [0.09, 0.075, 0.07], 0.75); }
     if (name === 'splash') { const p = [0, 1.6, City.eye[2] - 0.9]; this.shake = 1; this.burst(12, p, [0, -0.2, 0.7], 1, 6, 0.8, 0.2, 0.8, 5, [0.22, 0.36, 0.06], 0.3); this.burst(30, p, [0, 0, 0.8], 1, 8, 1, 0.05, 0.04, 2, [0.6, 1, 0.2], 1); }
@@ -384,6 +433,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     for (const b of Game.bullets) if (b.arm === ROCKET) { const n = Math.min(12, Math.ceil(len(sub(b.p, b.last || b.o)) / 0.9)), a = b.last || b.o, d = norm(b.v); for (let i = 0; i < n; i++) { const p = mix3(a, b.p, i / n); this.spawn(p, [rand(-0.5, 0.5) - d[0] * 3, rand(-0.5, 0.5) - d[1] * 3, rand(-0.2, 0.7)], rand(1.2, 2.4), 0.16, rand(0.8, 1.5), 3, [0.5, 0.46, 0.43], 0.42); } for (let i = 0; i < 2; i++) this.spawn(add(b.p, d, -0.45), [-d[0] * 12, -d[1] * 12, -d[2] * 12], 0.12, 0.22, 0.05, 5, [2.6, 1.2, 0.35], 0.9); b.last = b.p.slice(); }
     for (const b of Gear.rolling) { for (let i = this.rate(26, dt); i > 0; i--) this.spawn(add(b.p, [rand(-0.35, 0.35), rand(-0.2, 0.2), rand(0, 0.3)]), [rand(-0.3, 0.3), rand(-0.3, 0.3), rand(1.2, 2.4)], rand(0.35, 0.7), 0.42, 0.14, 1, [1, 0.5, 0.2], 0.95); for (let i = this.rate(6, dt); i > 0; i--) this.spawn(add(b.p, [0, 0, 0.6]), [rand(-0.3, 0.3), 0, rand(1.4, 2.4)], rand(1.6, 2.6), 0.25, 1.3, 3, [0.06, 0.05, 0.045], 0.5); }
     for (const c of Gear.crates) if (c.down) for (let i = this.rate(7, dt); i > 0; i--) this.spawn(add(c.p, [0, 0, 0.7]), [rand(-0.3, 0.3), rand(-0.3, 0.3), rand(3, 5)], rand(4, 6.5), 0.35, rand(2, 3.4), 7, [0.07, 0.42, 0.38], 0.6);
+    for (const m of Horde.list) this.gore(m, dt);
     for (const m of Horde.list) if (m.kind === 'tank') {
       if (m.dead) { const k = Math.max(0, 1 - m.dead / 40), o = add(m.p, [0, 0, 1.6]); for (let i = this.rate(9 * k, dt); i > 0; i--) this.spawn(add(o, [rand(-0.8, 0.8), rand(-0.8, 0.8), 0]), [rand(-0.3, 0.3), 0, rand(3, 5)], rand(3, 5), 0.8, rand(2.6, 4.4), 3, [0.05, 0.042, 0.04], 0.6); for (let i = this.rate(16 * k, dt); i > 0; i--) this.spawn(add(o, [rand(-0.7, 0.7), rand(-0.7, 0.7), 0]), [0, 0, rand(1.6, 3.2)], rand(0.5, 0.9), 0.9, 0.3, 1, [1, 0.5, 0.2], 0.9); } else {
         for (let i = this.rate(5, dt); i > 0; i--) this.spawn(frameAt(m.R, 0, pick([-0.8, 0.8]), -3.05, 1.45), [rand(-0.2, 0.2), 0, rand(1, 1.8)], rand(1.2, 2), 0.16, 0.9, 3, [0.08, 0.07, 0.065], 0.5); if (m.speed > 0.8) for (let i = this.rate(8, dt); i > 0; i--) this.spawn(frameAt(m.R, 0, pick([-1.4, 1.4]), -2.6, 0.2), [rand(-0.6, 0.6), rand(-0.6, 0.6), rand(0.3, 1)], rand(1, 2), 0.3, 1.6, 3, [0.45, 0.36, 0.28], 0.35); if (m.charge > 0) this.spawn(m.muzzle(), [rand(-1, 1), rand(-1, 1), rand(-1, 1)], 0.3, 0.1 + m.charge * 0.2, 0.05, 5, [2, 0.7, 0.2], 0.6);
@@ -460,22 +510,26 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     for (const l of Horde.spits) { if (l.kind === 'shell') { tr(l.p, add(l.p, [0, 0, 0.1]), 0.24, [1, 0.45, 0.14], 1); if (Math.random() < 0.8) this.spawn(l.p, [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.2, 0.4)], 1.3, 0.2, 0.9, 3, [0.16, 0.14, 0.13], 0.5); continue; } tr(l.p, add(l.p, [0, 0, 0.1]), 0.42, KINDS.spitter.glow, 1); if (Math.random() < 0.7) this.spawn(l.p, [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4)], 1.1, 0.3, 0.9, 5, [0.35, 0.55, 0.1], 0.4); }
     this.trails(dt); this.flush();
     if (extra.length > this.shots.cap) extra.length = this.shots.cap; gl.bindBuffer(gl.ARRAY_BUFFER, this.shots.b); extra.forEach((e, i) => gl.bufferSubData(gl.ARRAY_BUFFER, i * LF * 4, e));
-    const [ay, ap] = G.state === 'menu' ? [Math.sin(this.time * 0.05) * 0.25, -0.1] : G.aim(), self = !inside && (G.gunner ? 0 : G.scope) < 0.75 && G.mount < 0.3; this.batch.clear(); this.crowd(eye, f, th, asp); let mine = [];
+    const [ay, ap] = G.state === 'menu' ? [Math.sin(this.time * 0.05) * 0.25, -0.1] : G.aim(), self = !inside && (G.gunner ? 0 : G.scope) < 0.75 && G.mount < 0.3; this.batch.clear(); this.crowd(eye, f, th, asp); let mine = [], close = [];
     if (!inside) {
-      const plane = [City.ground(0, 0), 0, 0, 1.15], put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, { seed: 0.4, plane, tint: [0.22, 1, 1], glow: [0.28, 0.28, 0.28] }); this.mounted(G.eye(), ay, ap); put('mg', 3); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
+      const plane = [City.ground(0, 0), 0, 0, 1.15], put = (k, n) => this.add(this.rigs[k], this.F1[k], n, null, { heat: k === 'mg' ? smooth(0.3, 1, G.heat) : 0, seed: 0.4, plane, tint: [0.22, 1, 1], glow: [0.28, 0.28, 0.28] }); this.mounted(G.eye(), ay, ap); put('mg', 3); if (G.mount < 0.7) this.add(this.rigs.perch, this.perchF, 1, null, { seed: 0.7, plane }); this.add(this.bagsMesh, this.one, 1, null, { seed: 0.5, plane });
       const hand = G.arm === ROCKET ? 'launcher' : 'rifle'; if (self) { this.figure(ay, ap, smooth(0, 0.7, G.gunner ? 0 : G.scope)); this.add(this.hi.sniper || this.lo.sniper, this.selfF, NJ, BODY.sniper.B, { seed: 0.37, plane }); } if (G.gunner && !self) { this.leaning('rifle', -2.95); this.leaning('launcher', -2.6); } else this.leaning(hand === 'rifle' ? 'launcher' : 'rifle', -2.6);
-      put('rifle', RIGS.rifle.n); put('launcher', 2); mine = [this.bagsMesh, this.rigs.perch];
+      put('rifle', RIGS.rifle.n); put('launcher', 2); mine = [this.bagsMesh, this.rigs.perch]; close = [...mine, this.rigs.mg, this.rigs.rifle, this.rigs.launcher, this.hi.sniper, this.lo.sniper];
     }
     this.rows(); const boom = this.boomL; if (boom) { boom.t -= dt; const k = Math.max(0, boom.t / 0.45); this.fires.set([boom.p[0], boom.p[1], boom.p[2] + 1.5, k > 0 ? boom.r * 3.2 * Math.sqrt(k) : 0.01], 28); if (k <= 0) { this.fires.set(this.fire7, 28); this.boomL = null; } }
 
     K.bind(this.rt.f, this.W, this.H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.clearStencil(0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    // behind the scope only the lens is seen: the rest of the window, more than half of it, is not drawn at all
+    if (inside) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const q = Math.ceil(this.rad * 1.03); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, Math.floor(this.W / 2) - q), Math.max(0, Math.floor(this.H / 2) - q), q * 2, q * 2); }
     const sky = () => { const c = K.cur; for (const k in air) if (k[0] === 'u') { if (air[k].length) K.f3(k, air[k]); else K.f1(k, air[k]); } K.f3('uMuz', (G.gunner && this.gunMuzzle) || this.muzzle || [0, 0, 0]); K.f1('uMuzK', this.flash * air.muz); };
     const use = (k) => { K.use(this.P(k)); sky(); const c = K.cur; if (c.uVP) gl.uniformMatrix4fv(c.uVP, false, VP); if (c.uSM) gl.uniformMatrix4fv(c.uSM, false, this.sm.m); if (c.uFire) gl.uniform4fv(c.uFire, this.fires); K.f3('uEye', eye); K.f3('uSun', SUN); K.f1('uFogK', inside ? air.scopeK : 1); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.tex(1, 'uS', this.sm.t); K.f3('uR', r); K.f3('uU', u); };
     const lumps = (o, c) => { gl.bindVertexArray(o.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.ballN, c); };
+    // what stands right before the eye comes first: the city behind it need not be shaded
+    if (close.length) { use('fig'); this.drawFigures(null, close); }
     gl.enable(gl.CULL_FACE);
     use('box'); gl.bindVertexArray(this.city.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, this.city.n); 
     use('ground'); gl.bindVertexArray(this.ground.v); gl.drawElements(gl.TRIANGLES, this.ground.n, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
-    use('fig'); this.drawFigures(); if (extra.length) { use('lump'); lumps(this.shots, extra.length); }
+    use('fig'); this.drawFigures(close); if (extra.length) { use('lump'); lumps(this.shots, extra.length); }
     K.use(this.P('sky')); sky(); K.f3('uSun', SUN); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.f3('uF', f); K.f3('uR', [r[0] * th * asp, r[1] * th * asp, r[2] * th * asp]); K.f3('uU', [u[0] * th, u[1] * th, u[2] * th]); K.tri();
     // shadows of the living and the dead: each spot is darkened once
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -491,6 +545,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     if (g) { gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.gd, 0, g * 8); use('glint'); K.f1('uPx', px); K.f1('uMin', (inside ? air.eyeMin : 8.5) * this.H / 1000); gl.bindVertexArray(this.gv); gl.drawArrays(gl.POINTS, 0, g); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
+    gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.rt.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hf); gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     const bl = this.LV[this.level].bloom, B = this.blooms;
     if (bl) {

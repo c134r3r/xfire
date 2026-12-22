@@ -118,11 +118,11 @@ class Mutant {
   }
   // the bone frames of this step
   bones() { if (!this.fresh) { jointFrames(this.J, this.F, this.size, this.body.L); this.fresh = true; } return this.F; }
-  // {t, zone} of the segment p + d*t, or null
+  // {t, zone, bone} of the segment p + d*t, or null
   struck(p, d) {
-    const n = bodyLumps(this.body, this.bones(), this.size, LUMPS); let best = 2, zone = '';
-    for (let i = 0; i < n; i++) { const z = this.body.solid[i].zone; if (z === 'sac' && this.dead) continue; const t = (this.body.solid[i].bag ? slabT : lumpT)(LUMPS, i, p, d); if (t < best) { best = t; zone = z; } }
-    return best <= 1 ? { t: best, zone } : null;
+    const n = bodyLumps(this.body, this.bones(), this.size, LUMPS); let best = 2, zone = '', bone = 0;
+    for (let i = 0; i < n; i++) { const z = this.body.solid[i].zone; if (z === 'sac' && this.dead) continue; const t = (this.body.solid[i].bag ? slabT : lumpT)(LUMPS, i, p, d); if (t < best) { best = t; zone = z; bone = this.body.solid[i].bone; } }
+    return best <= 1 ? { t: best, zone, bone } : null;
   }
   middle() { return add(this.p, [0, 0, 1], this.size * 0.9); }
   get wide() { return this.size * 1.9; }
@@ -160,7 +160,7 @@ Horde.hit = function (a, b) {
   for (const m of this.list) {
     if (m.dead) continue;
     const c = m.middle(), k = clamp(dot(sub(c, a), d) / L, 0, 1), q = add(a, d, k), r = m.wide; if ((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2 > r * r) continue;
-    const h = m.struck(a, d); if (h && (!best || h.t < best.t)) best = { t: h.t, m, zone: h.zone, n: h.n };
+    const h = m.struck(a, d); if (h && (!best || h.t < best.t)) best = { t: h.t, m, zone: h.zone, n: h.n, bone: h.bone };
   }
   if (best) best.p = add(a, d, best.t); return best;
 };

@@ -6,7 +6,7 @@
 // nets). Rigs: boxes with chamfered edges and turned cylinders. Both end up in
 // the same vertex layout, so one shader draws everything that moves.
 // ============================================================
-const VF = 14;             // floats per vertex: position 3, normal 3, colour 3 + material, bone, bone, weight of the second, open sky (1 = free)
+const VF = 14;             // floats per vertex: position 3, normal 3, colour 3 + material (+ 0.25 on a chamfer), bone, bone, weight of the second, open sky (1 = free)
 const Mesh = {
   // distance to a lump, close enough near its surface
   lump(p) {
@@ -51,7 +51,7 @@ const Mesh = {
   },
   rig(R) {
     const V = [], I = [], put = (q, T) => {            // T: triangles as points with normals, in the part's own space
-      const F = q.F; for (const [p, n] of T) { const a = frameAt(F, 0, ...p), m = frameDir(F, 0, ...n); I.push(V.length / VF); V.push(...a, ...m, ...q.col, q.mat, q.g, q.g, 0, this.sky(R, q, a, m)); }
+      const F = q.F; for (const [p, n] of T) { const a = frameAt(F, 0, ...p), m = frameDir(F, 0, ...n), worn = q.bevel > 0 && (q.h ? Math.max(Math.abs(n[0]), Math.abs(n[1]), Math.abs(n[2])) < 0.9 : Math.abs(n[1]) > 0.3 && Math.abs(n[1]) < 0.95) ? 0.25 : 0; I.push(V.length / VF); V.push(...a, ...m, ...q.col, q.mat + worn, q.g, q.g, 0, this.sky(R, q, a, m)); }
     };
     for (const q of R.parts) put(q, q.h ? this.box(q.h, q.bevel) : this.turned(q)); return this.weld({ v: new Float32Array(V), i: new Uint32Array(I), n: V.length / VF });
   },
