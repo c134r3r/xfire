@@ -156,7 +156,7 @@ suite(async ({ ok, open, mode }) => {
   ok('moods: sunset, ash storm, night, four waves each; three seconds from one to the next', moods.seq === 'ddssnnd' && moods.after === 'storm' && moods.before === 'night' && ['storm', 'night'].every((k) => moods.eyes[k].mood === k && moods.eyes[k].half > 0.4 && moods.eyes[k].half < 0.6 && moods.eyes[k].blend === 1), moods);
   ok('moods: the storm blows harder, in storm and night every living mutant shows eyes', moods.wind.storm > 11.5 && moods.wind.storm <= 15 && moods.wind.dusk <= 7 && ['storm', 'night'].every((k) => moods.eyes[k].lit >= moods.eyes[k].alive), moods);
 
-  // sound: a pad that fills as they climb, a voice per kind, all but the heart muffled on a held breath
+  // sound: music that fills as they climb, a voice per kind, all but the heart muffled on a held breath
   const sound = await page.evaluate(() => {
     const L = __longshot, G = L.Game, S = L.Snd, M = L.Music, out = { pad: [], calls: {}, deaths: {} }; S.init(); T.clear();
     const count = (fn) => { let n = 0; const t = S.tone, h = S.hiss; S.tone = function (...a) { n++; return t.apply(this, a); }; S.hiss = function (...a) { n++; return h.apply(this, a); }; fn(); S.tone = t; S.hiss = h; return n; };
@@ -170,8 +170,27 @@ suite(async ({ ok, open, mode }) => {
     const b = document.getElementById('musicBtn'); b.click(); out.off = [M.on, b.textContent, M.g.gain.value]; b.click(); out.on = [M.on, b.textContent];
     return out;
   });
-  ok('sound: the pad fills with the climbers, every kind calls and dies in its own voice', sound.pad.join() === '1,2,3,5' && ['husk', 'runner', 'brute', 'spitter', 'biker', 'tank'].every((k) => sound.calls[k] > 0 && sound.deaths[k] > 0) && sound.steps > 0 && sound.climb === 2, sound);
+  ok('sound: the music fills with the climbers, every kind calls and dies in its own voice', sound.pad.join() === '1,2,3,5' && ['husk', 'runner', 'brute', 'spitter', 'biker', 'tank'].every((k) => sound.calls[k] > 0 && sound.deaths[k] > 0) && sound.steps > 0 && sound.climb === 2, sound);
   ok('sound: a held breath muffles everything but the heart; Music can be switched off', sound.held === true && sound.free === false && sound.beat.length === 2 && sound.beat.every(Boolean) && sound.off[0] === false && sound.off[1] === 'Music: off' && sound.on[0] === true, sound);
+
+  // the three songs: bars and phrases add up, one per wave, the button pins one; notes are really started
+  const songs = await page.evaluate(async () => {
+    const L = __longshot, G = L.Game, M = L.Music, out = { bad: [], turns: [], titles: [] }, wave = G.wave; T.clear();
+    for (const s of L.SONGS) {
+      const bars = s.chords.split(' ').length, list = L.score(s); if (!list.length || list.some((e) => e.t >= bars * 16 || [].concat(e.n).some((n) => !Number.isFinite(n)))) out.bad.push(s.name + ': notes');
+      for (const v of s.voices) {
+        if (v.seq && (v.seq.length !== bars || Object.values(v.pats).some((p) => p.length !== 16))) out.bad.push(s.name + ': ' + v.patch);
+        if (v.tune && (v.tune.length * 4 !== bars || v.tune.some((p) => p && p.split(' ').reduce((n, w) => n + Number(w.split(':')[1]), 0) !== 64))) out.bad.push(s.name + ': tune');
+      }
+    }
+    for (const w of [1, 2, 3, 4]) { G.wave = w; out.turns.push(M.song()); }
+    G.wave = 1; for (let i = 0; i < 4; i++) { document.getElementById('songBtn').click(); out.titles.push(document.getElementById('songBtn').textContent); }
+    M.stop(); for (const end = performance.now() + 20000; performance.now() < end && !(M.cur && M.cur.next);) { M.step(0); await new Promise((r) => setTimeout(r, 100)); } out.started = !!M.cur && M.cur.i === 0 && M.cur.next > 0; const slow = []; for (let i = 0; i < 60; i++) { const t = performance.now(); M.step(3); slow.push(performance.now() - t); } out.ms = Math.round(slow.sort((a, b) => a - b)[30]);
+    const b = await M.record(0, () => 1, 2, 0), x = b.getChannelData(0); let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); out.top = top;
+    G.state = 'menu'; M.step(0); out.silent = M.cur === null; G.state = 'play'; G.wave = wave; return out;
+  });
+  ok('music: three songs in good order, taking turns by wave, or the one you pick', !songs.bad.length && songs.turns.join() === '0,1,2,0' && songs.titles.join() === 'Song: Ash Static,Song: Night Circuit,Song: Dead Channel,Song: taking turns', songs);
+  ok('music: it plays in the game, stays quiet and stops in the menu', songs.started && songs.silent && songs.top > 0.02 && songs.top < 0.3, songs);
 
   // both views on the same spot, and back again without drift
   const swap = await page.evaluate(() => { const L = __longshot, G = L.Game, out = []; T.clear(); G.setScope(false); T.run(90); for (const [y, p] of [[0.05, -0.2], [-0.4, -0.25], [0.5, -0.17], [0, -0.45]]) { T.still(); G.slipYaw = G.slipPitch = 0; G.yaw = y; G.pitch = p; const c = G.behind(y, p), far = (e, a, b) => { const h = L.City.cast(e, L.add(e, L.dirOf(a, b), 1100)); return h ? h.p : L.add(e, L.dirOf(a, b), 800); }, P = far(c, y, p); G.setScope(true); const Q = far(G.eye(), G.yaw, G.pitch); T.run(90); G.setScope(false); out.push([L.len(L.sub(P, Q)), Math.hypot(G.yaw - y, G.pitch - p)]); T.run(90); } return out; });
