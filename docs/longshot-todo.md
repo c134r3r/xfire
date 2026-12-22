@@ -36,12 +36,12 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 
 ## 1. In die gemeinsamen Prüfungen aufnehmen
 
-- [ ] `tools/collection-tests/keyboard.js`: Menü, Pause und Endbild von LONGSHOT wie bei WARHEAD
+- [x] `tools/collection-tests/keyboard.js`: Menü, Pause und Endbild von LONGSHOT wie bei WARHEAD
   (Tab-Folge, sichtbarer Fokus, Enter genau einmal, dahinter `inert`).
-- [ ] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
-- [ ] `screenshots.js`: Menü, Übersicht, Zielfernrohr, Pause, Endbild in allen Größen; jedes Bild
+- [x] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
+- [x] `screenshots.js`: Menü, Übersicht, Zielfernrohr, Pause, Endbild in allen Größen; jedes Bild
   ansehen. Prüfen: nichts abgeschnitten, kein Text über Text, Knöpfe auf Touch frei.
-- [ ] `frame-cost.js`: Eintrag für `longshot.html`, Welle 8 mit `Game.populate(8)`.
+- [x] `frame-cost.js`: Eintrag für `longshot.html`, Welle 8 mit `Game.populate(8)`.
 - Fertig, wenn `node tools/collection-tests/run.mjs` dreimal nacheinander grün ist.
 
 ## 2. Einführung in Welle 1
@@ -135,3 +135,5 @@ Diese Entscheidungen tragen das Spiel. Wer sie anfasst, muss danach alles neu ab
 | Fund | Stand |
 | --- | --- |
 | Auf einer echten Grafikkarte wurde noch nicht gemessen (hier nur Software-Renderer) | offen |
+| `longshot.js`, 600-m-Marke, schlug unter Last in etwa jedem fünften Lauf fehl: der Testplatz war nur entlang der Sichtlinie frei, der Kugelbogen streifte je nach Mutantengröße eine Deckenkante. Test behoben (Spielverhalten ist richtig) | behoben |
+| `warhead.js` "the table keeps running" schlug in einem von fünf Gesamtläufen fehl (290 statt über 300 Ticks, Software-Renderer unter Last) | offen |

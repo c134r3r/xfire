@@ -1,9 +1,11 @@
 'use strict';
-// Keyboard use of XFIRE, IRONCLAD, UNDERWORKS and WARHEAD: in every menu and dialog
+// Keyboard use of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT: in every menu and dialog
 // Tab reaches each control in reading order and nothing behind it, the focus shows,
-// and Enter (Space too) does its thing exactly once. One way of drawing is enough.
+// and Enter (Space too) does its thing exactly once. One way of drawing is enough
+// (LONGSHOT has no picture without WebGL, so it always gets the software renderer).
 process.env.MODE = process.env.MODE || 'canvas';
-const { suite, frames, until } = require('./lib');
+const { suite, frames, until, GL_ARGS } = require('./lib');
+const { chromium } = require('playwright');
 
 // helpers inside the page
 const PAGE = () => {
@@ -187,6 +189,39 @@ async function warhead({ ok, open }) {
   ok('WARHEAD: Space starts one game', await page.evaluate(() => window.__starts === 2));
 }
 
+async function longshot({ ok }) {
+  const browser = await chromium.launch({ args: GL_ARGS });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on('pageerror', (e) => ok('LONGSHOT: page error', false, e.message.split('\n')[0]));
+    await page.addInitScript(PAGE);
+    await page.goto('file://' + require('./lib').ROOT + '/longshot.html?forge=1&flevel=2&fpx=0.06');
+    await until(page, () => !!window.__longshot && __longshot.View.time > 0.1);
+    // count the games started; a headless page gets no pointer lock
+    await page.evaluate(() => { const { Game, UI } = __longshot; UI.lock = () => {}; window.__starts = 0; Game.listeners.push((n) => { if (n === 'start') window.__starts++; }); });
+    const inert = (on) => page.evaluate((on) => ['menuScreen', 'pauseScreen', 'overScreen'].every((s) => document.getElementById(s).inert === (s !== on)), on);
+    await walk(page, ok, 'LONGSHOT menu', 'menuScreen');
+    ok('LONGSHOT: only the menu is in reach', await inert('menuScreen'));
+    ok('LONGSHOT: Enter on the link follows it and starts no game', (await press(page, '#menuScreen a.btn')) === 1 && (await page.evaluate(() => window.__starts === 0)));
+    ok('LONGSHOT: Enter starts one game', (await press(page, '#startBtn')) === 1 && (await page.evaluate(() => window.__starts === 1 && __longshot.Game.state === 'play')));
+    await page.keyboard.press('p');
+    await walk(page, ok, 'LONGSHOT pause', 'pauseScreen');
+    ok('LONGSHOT: only the pause is in reach', await inert('pauseScreen'));
+    for (const id of ['soundBtn', 'sensBtn']) {
+      const before = await text(page, id);
+      ok(`LONGSHOT: Enter on ${id} switches once, Space once more`, (await press(page, '#' + id)) === 1 && (await text(page, id)) !== before && (await press(page, '#' + id, 'Space')) === 1 && (await shown(page, 'pauseScreen')));
+    }
+    ok('LONGSHOT: Enter resumes once, and fires no shot', (await press(page, '#resumeBtn')) === 1 && (await page.evaluate(() => !__longshot.UI.paused && __longshot.Game.shots === 0 && !__longshot.Game.want)));
+    await page.evaluate(() => __longshot.Game.hurtBy(500, 'husk'));
+    await until(page, () => !document.getElementById('overScreen').classList.contains('hidden'));
+    await walk(page, ok, 'LONGSHOT end', 'overScreen');
+    ok('LONGSHOT: only the end screen is in reach', await inert('overScreen'));
+    ok('LONGSHOT: Enter plays again once', (await press(page, '#againBtn')) === 1 && (await page.evaluate(() => window.__starts === 2)));
+    await page.keyboard.press('p');
+    ok('LONGSHOT: Enter ends the game, the menu is back', (await press(page, '#quitBtn')) === 1 && (await shown(page, 'menuScreen')) && (await inert('menuScreen')));
+  } finally { await browser.close(); }
+}
+
 // a touch device with a keyboard: the on-screen buttons are out of reach behind the pause menu
 async function touch({ ok, open }) {
   const games = [
@@ -213,7 +248,7 @@ async function touch({ ok, open }) {
 suite(async ({ ok, open, mode }) => {
   // a blank page first, so that the helpers are in before the game's own scripts
   open.url = (file) => 'file://' + require('./lib').ROOT + '/' + file + mode.query;
-  for (const game of [xfire, ironclad, underworks, warhead, touch]) {
+  for (const game of [xfire, ironclad, underworks, warhead, longshot, touch]) {
     try { await game({ ok, open }); }
     catch (e) { ok(game.name + ': no exception', false, e.message.split('\n')[0]); }
   }

@@ -59,4 +59,4 @@ async function suite(fn) {
   console.log(bad ? 'FAILED ' + bad : 'ALL OK');
   process.exitCode = bad ? 1 : 0;
 }
-module.exports = { suite, serve, frames, until, ROOT, OUT };
+module.exports = { suite, serve, frames, until, ROOT, OUT, GL_ARGS };

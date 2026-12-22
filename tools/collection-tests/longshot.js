@@ -34,7 +34,9 @@ suite(async ({ ok, open, mode }) => {
   const marks = await page.evaluate(() => {
     const L = __longshot, G = L.Game, out = []; T.clear(); T.scope();
     for (const R of [200, 300, 400, 500, 600]) {
-      T.clear(); const spot = L.City.spots.filter((s) => Math.abs(s.d - Math.sqrt(R * R - 8100)) < 12 && L.City.sees(G.eye(), L.add([...s.p, L.City.ground(...s.p)], [0, 0, 1.1])) && L.City.sees(G.eye(), L.add([...s.p, L.City.ground(...s.p)], [0, 0, 1.7])))[0]; if (!spot) { out.push([R, 'no place']); continue; }
+      T.clear(); // the bullet flies an arc above the line of sight, so the arc has to be free, for a small and a large mutant
+      const clear = (p) => { const a = L.Bal.solve(G.eye(), p, [0, 0, 0], 0), b = L.Bal.fire(G.eye(), a[0], a[1], 0), end = a[2] / L.Bal.V - 0.004; for (let t = 0; t < end; t += 0.02) if (L.City.cast(L.Bal.at(b, t), L.Bal.at(b, Math.min(end, t + 0.02)))) return false; return true; };
+      const spot = L.City.spots.filter((s) => Math.abs(s.d - Math.sqrt(R * R - 8100)) < 12 && [1.1, 1.45, 1.7].every((z) => clear(L.add([...s.p, L.City.ground(...s.p)], [0, 0, z]))))[0]; if (!spot) { out.push([R, 'no place']); continue; }
       const m = T.put('husk', spot.p[0], spot.p[1]), c = m.J[1], d = L.sub(c, G.eye()), a = L.anglesOf(d), r = L.len(d); T.still();
       G.yaw = a[0]; G.pitch = a[1] + L.Bal.hold(r, a[1]); G.trigger(); T.run(110); out.push([Math.round(r), m.dead > 0]);
     }
