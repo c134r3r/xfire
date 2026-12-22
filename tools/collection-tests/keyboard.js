@@ -207,7 +207,7 @@ async function longshot({ ok }) {
     await page.keyboard.press('p');
     await walk(page, ok, 'LONGSHOT pause', 'pauseScreen');
     ok('LONGSHOT: only the pause is in reach', await inert('pauseScreen'));
-    for (const id of ['soundBtn', 'sensBtn']) {
+    for (const id of ['soundBtn', 'songBtn', 'sensBtn']) {
       const before = await text(page, id);
       ok(`LONGSHOT: Enter on ${id} switches once, Space once more`, (await press(page, '#' + id)) === 1 && (await text(page, id)) !== before && (await press(page, '#' + id, 'Space')) === 1 && (await shown(page, 'pauseScreen')));
     }

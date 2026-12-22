@@ -113,25 +113,4 @@ const Snd = {
     }
   }
 };
-// Music: a quiet pad under the wind. The more of them are on the climb, the more voices join
-const Music = {
-  on: store.get('music', true), g: null, voices: [], level: 0,
-  init() {
-    const ac = Snd.ac;
-    this.g = ac.createGain(); this.g.gain.value = this.on ? 1 : 0; this.f = ac.createBiquadFilter(); this.f.type = 'lowpass'; this.f.frequency.value = 420; this.f.connect(this.g).connect(Snd.out);
-    // D, A, F, the D above and the E flat that rubs against it; each voice two oscillators apart
-    this.voices = [[73.4, 0.04], [110, 0.028], [174.6, 0.022], [293.7, 0.016], [311.1, 0.014]].map(([hz, vol], i) => {
-      const g = ac.createGain(); g.gain.value = 0; g.connect(this.f);
-      for (const side of [-1, 1]) { const o = ac.createOscillator(); o.type = i < 3 ? 'sawtooth' : 'triangle'; o.frequency.value = hz; o.detune.value = side * (4 + i * 2); o.connect(g); o.start(); }
-      return { g, vol };
-    });
-  },
-  // how many voices: one while you wait, one more for every two climbers
-  step(climbers) {
-    this.level = Game.state === 'play' ? 1 + Math.min(4, Math.ceil(climbers / 2)) : 0;
-    if (!this.g) return; const t = Snd.ac.currentTime;
-    this.voices.forEach((v, i) => v.g.gain.setTargetAtTime(i < this.level ? v.vol : 0, t, 1.2)); this.f.frequency.setTargetAtTime(420 + 110 * Math.min(10, climbers), t, 1.5);
-  },
-  toggle() { this.on = !this.on; store.set('music', this.on); if (this.g) this.g.gain.value = this.on ? 1 : 0; return this.on; }
-};
 Game.listeners.push((n, a, b) => Snd.handle(n, a, b));
