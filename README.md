@@ -57,11 +57,14 @@ behind the menu or the loading bar, so their first use does not cost a frame.
 The player's own choice is "Effects: auto / on / off" (`Forge.setting`): a button
 in the pause menu, in XFIRE a field in "Skirmish setup". It counts for all games
 and applies at the next start; the line beside it says why the effects are off.
+All menus and dialogs work from the keyboard: Tab, Enter and Space; what lies
+behind an open screen is out of reach (`inert`).
 
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
-XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL:
+XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL (keyboard use
+without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`.
 

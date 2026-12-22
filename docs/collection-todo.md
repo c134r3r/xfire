@@ -94,11 +94,11 @@ nächsten Laden. Es fehlt nur die Bedienung.
 
 ## 7. Bedienung per Tastatur
 
-- [ ] In allen Menüs und Dialogen von XFIRE, IRONCLAD, UNDERWORKS und WARHEAD: Tab erreicht
+- [x] In allen Menüs und Dialogen von XFIRE, IRONCLAD, UNDERWORKS und WARHEAD: Tab erreicht
   jede Schaltfläche in sinnvoller Folge, der Fokus ist sichtbar, Enter löst genau einmal aus,
   hinter einem offenen Dialog ist nichts erreichbar (`inert`). DUSTLINE zeigt, wie
   (`tools/dustline-tests/keyboard.js`, `dustline/06-main.js`).
-- [ ] Ein Tastaturtest in `tools/collection-tests/` hält das fest.
+- [x] Ein Tastaturtest in `tools/collection-tests/` hält das fest.
 
 ## 8. Doppelte Hilfsfunktionen zusammenlegen
 

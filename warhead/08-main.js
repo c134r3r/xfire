@@ -17,6 +17,7 @@ const UI = {
     if (game.state !== 'play' && game.state !== 'bonus') p = false;
     this.paused = p;
     if (p) showFx();
+    else if (this.pause.contains(document.activeElement)) document.activeElement.blur();
     this.pause.classList.toggle('hidden', !p);
     if (Snd.ac) { if (p) Snd.ac.suspend(); else Snd.ac.resume(); }
   }
@@ -65,12 +66,14 @@ const RIGHT_KEYS = ['ShiftRight', 'Slash', 'ArrowRight', 'KeyL'];
 const ACTION_KEYS = ['Space', 'Enter', 'ArrowDown', 'NumpadEnter'];
 window.addEventListener('keydown', (e) => {
   const k = e.code;
-  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Slash'].includes(k)) e.preventDefault();
+  // on a focused button or link of a menu the browser does the work: one press, one action
+  const control = (UI.paused || !UI.menu.classList.contains('hidden')) && e.target.closest?.('button, a');
+  if (!control && ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Slash'].includes(k)) e.preventDefault();
   if (k === 'KeyM' && !e.repeat) { Snd.init(); Snd.toggleMute(); return; }
   if ((k === 'KeyP' || k === 'Escape') && !e.repeat) { UI.setPaused(!UI.paused); return; }
   if (UI.paused) return;
   if (!UI.menu.classList.contains('hidden')) {
-    if ((k === 'Space' || k === 'Enter') && !e.repeat) beginGame();
+    if ((k === 'Space' || k === 'Enter') && !e.repeat && !control) beginGame();
     return;
   }
   if (e.repeat) return;
