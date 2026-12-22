@@ -187,10 +187,33 @@ async function warhead({ ok, open }) {
   ok('WARHEAD: Space starts one game', await page.evaluate(() => window.__starts === 2));
 }
 
+// a touch device with a keyboard: the on-screen buttons are out of reach behind the pause menu
+async function touch({ ok, open }) {
+  const games = [
+    ['IRONCLAD', 'ironclad.html', 'hud', async (page) => { await page.tap('#startBtn'); await until(page, () => game.state === 'playing'); }],
+    ['UNDERWORKS', 'underworks.html', 'touch', async (page) => {
+      await press(page, '#levelSelect .lvl[data-level="0"]');
+      await until(page, () => state === 'play' || (state === 'intro' && S.intro.t > 20));
+      if ((await page.evaluate(() => state)) === 'intro') { await page.keyboard.press('j'); await until(page, () => state === 'play'); }
+    }],
+  ];
+  for (const [name, file, hud, start] of games) {
+    const page = await open(null, { hasTouch: true, viewport: { width: 1180, height: 820 } });
+    await page.addInitScript(PAGE);
+    await page.goto(open.url(file));
+    await page.waitForTimeout(1500);
+    await start(page);
+    await page.keyboard.press('p');
+    await walk(page, ok, name + ' pause on touch', 'pauseScreen');
+    await press(page, '#resumeBtn');
+    ok(name + ': the on-screen buttons are back after the pause', await page.evaluate((id) => !document.getElementById(id).inert, hud));
+  }
+}
+
 suite(async ({ ok, open, mode }) => {
   // a blank page first, so that the helpers are in before the game's own scripts
   open.url = (file) => 'file://' + require('./lib').ROOT + '/' + file + mode.query;
-  for (const game of [xfire, ironclad, underworks, warhead]) {
+  for (const game of [xfire, ironclad, underworks, warhead, touch]) {
     try { await game({ ok, open }); }
     catch (e) { ok(game.name + ': no exception', false, e.message.split('\n')[0]); }
   }

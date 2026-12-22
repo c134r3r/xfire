@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222l">
+<link rel="stylesheet" href="shared/ui.css?v=20261222m">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -374,9 +374,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222l"></script>
-<script src="shared/util.js?v=20261222l"></script>
-<script src="underworks-fx.js?v=20261222l"></script>
+<script src="shared/forge.js?v=20261222m"></script>
+<script src="shared/util.js?v=20261222m"></script>
+<script src="underworks-fx.js?v=20261222m"></script>
 <script>
 'use strict';
 // ============================================================
@@ -6456,7 +6456,8 @@ function startGame(level = 0, keepRun = false, coop = false) {
   }
   Snd.init();
   if (!keepRun || !G) newRun(level, coop);
-  for (const id of ['menuScreen', 'winScreen', 'pauseScreen', 'coopScreen', 'overScreen']) document.getElementById(id).classList.add('hidden');
+  for (const id of ['menuScreen', 'winScreen', 'coopScreen', 'overScreen']) document.getElementById(id).classList.add('hidden');
+  showPause(false);
   document.body.classList.add('ingame');
   state = 'play';
   beginLevel(level);
@@ -6478,15 +6479,20 @@ function renderLevelSelect() {
   for (const b of el.querySelectorAll('.lvl')) b.addEventListener('click', () => { if (menuMode === 2) openCoopScreen(+b.dataset.level); else startGame(+b.dataset.level); });
 }
 renderLevelSelect();
+// the pause menu; the on-screen button behind it is out of reach meanwhile
+function showPause(on) {
+  document.getElementById('pauseScreen').classList.toggle('hidden', !on);
+  document.getElementById('touch').inert = on;
+}
 function togglePause() {
   if (state === 'play') {
     state = 'paused'; Chip.stop(); Snd.ambience(null);
     fxShow();
-    document.getElementById('pauseScreen').classList.remove('hidden');
+    showPause(true);
   } else if (state === 'paused') {
     state = 'play'; lastT = 0;
     Chip.play(S.def.song); Snd.ambience(S.def.back);
-    document.getElementById('pauseScreen').classList.add('hidden');
+    showPause(false);
   }
 }
 document.getElementById('nextBtn').addEventListener('click', () => startGame(G.level + 1, true));
@@ -6515,14 +6521,14 @@ document.getElementById('overMenuBtn').addEventListener('click', () => {
   document.getElementById('menuScreen').classList.remove('hidden');
 });
 document.getElementById('restartBtn').addEventListener('click', () => {
-  document.getElementById('pauseScreen').classList.add('hidden');
+  showPause(false);
   G.php = [G.maxHp, G.maxHp];
   startSection(G.section);
   state = 'play';
 });
 document.getElementById('quitBtn').addEventListener('click', () => {
   state = 'menu'; Chip.stop(); Snd.ambience(null);
-  document.getElementById('pauseScreen').classList.add('hidden');
+  showPause(false);
   document.getElementById('menuScreen').classList.remove('hidden');
   document.body.classList.remove('ingame');
 });

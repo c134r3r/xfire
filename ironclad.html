@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222l">
+<link rel="stylesheet" href="shared/ui.css?v=20261222m">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -509,8 +509,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
 </div>
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261222l"></script>
-<script src="shared/util.js?v=20261222l"></script>
+<script src="shared/forge.js?v=20261222m"></script>
+<script src="shared/util.js?v=20261222m"></script>
 <script>
 'use strict';
 // ============================================================
@@ -4373,7 +4373,7 @@ function startGame() {
   updateCamera(true);
   $('menuScreen').classList.add('hidden');
   $('overScreen').classList.add('hidden');
-  $('pauseScreen').classList.add('hidden');
+  showPause(false);
   $('bossBar').style.display = 'none';
   puKey = '';
   $('powerupHud').innerHTML = '';
@@ -4406,17 +4406,23 @@ function gameOver() {
   setTimeout(() => { if (game.state === 'over' && !game.fresh) { newGame(); game.state = 'over'; buildDesert(); } }, 600);
 }
 
+// the pause menu; the on-screen buttons behind it are out of reach meanwhile
+function showPause(on) {
+  $('pauseScreen').classList.toggle('hidden', !on);
+  $('hud').inert = on;
+}
+
 function togglePause(forcePause) {
   if (game.state === 'playing') {
     game.state = 'paused';
     Music.stop();
     fxShow();
-    $('pauseScreen').classList.remove('hidden');
+    showPause(true);
   } else if (game.state === 'paused' && !forcePause) {
     game.state = 'playing';
     lastT = 0;
     Music.start();
-    $('pauseScreen').classList.add('hidden');
+    showPause(false);
   }
 }
 
@@ -4438,7 +4444,7 @@ $('quitBtn').addEventListener('click', () => {
   Music.stop();
   newGame();
   buildDesert();
-  $('pauseScreen').classList.add('hidden');
+  showPause(false);
   $('bossBar').style.display = 'none';
   $('powerupHud').innerHTML = '';
   $('menuScreen').classList.remove('hidden');
