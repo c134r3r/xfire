@@ -191,8 +191,7 @@ void main(){
             prog = F.prog('xfire-wall', h.QUAD_VS, WALL_FS());
         });
         for (let k = 0; k < list.length; k += per) {
-            const part = list.slice(k, k + per), cv = document.createElement('canvas');
-            cv.width = page; cv.height = Math.ceil(part.length / nx) * ch;
+            const part = list.slice(k, k + per), sheet = { width: page, height: Math.ceil(part.length / nx) * ch };
             for (let i = 0; i < part.length; i += 10) jobs.push(() => {
                 const h = F.helpers, gl = F.gl, G = F.ground, H = Forge.hours.afternoon;
                 h.bind(fb, page, page); gl.disable(gl.BLEND);
@@ -209,13 +208,14 @@ void main(){
             });
             jobs.push(() => {
                 const gl = F.gl; F.helpers.bind(fb, page, page);
+                const cv = document.createElement('canvas'); cv.width = page; cv.height = sheet.height;
                 const img = new ImageData(page, cv.height); gl.readPixels(0, 0, page, cv.height, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(img.data.buffer));
                 cv.getContext('2d').putImageData(img, 0, 0);
-                F.paint.preload(cv);   // or it would go to the GPU, and cost a frame, when it first scrolls into view
+                F.paint.adopt(sheet, cv);   // now, or it would go to the GPU, and cost a frame, when it first scrolls into view
             });
             part.forEach(([tx, ty], j) => walls.push({
                 tx: clamp(tx - MT, 0, ms - 1), ty: clamp(ty - MT, 0, ms - 1), x: tx - MT + 0.5, y: ty - MT + 0.5, depth: tx + ty - 2 * MT + 1,
-                img: cv, sx: j % nx * cw, sy: Math.floor(j / nx) * ch, sw: cw, sh: ch
+                img: sheet, sx: j % nx * cw, sy: Math.floor(j / nx) * ch, sw: cw, sh: ch
             }));
         }
         jobs.push(() => {

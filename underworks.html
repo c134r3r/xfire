@@ -6412,6 +6412,7 @@ function renderMenuFX() {
 let acc = 0, lastT = 0, hudT = 0, renderEma = 0, slowFrames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (FX.on && state === 'play' && FX.F.skip()) return;   // half pace on a fast display, see Forge.ladder
   if (!lastT) lastT = now;
   let dt = (now - lastT) / 1000;
   lastT = now;

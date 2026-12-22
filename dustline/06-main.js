@@ -560,6 +560,7 @@ let last = performance.now(), still = null;
 const clock = Forge.ticker(60, 6);
 function frame(now) {
   requestAnimationFrame(frame);
+  if (game.mode === 'battle' && !game.paused && BattleGL.skip()) return;   // half pace on a fast display, see Forge.ladder
   const ms = Math.max(0, now - last), dt = Math.min(0.1, ms / 1000); last = now;
   if (!game.paused) {
     game.time += dt;

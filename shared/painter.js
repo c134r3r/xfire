@@ -234,6 +234,8 @@ void main(){
 
       // Puts a picture on the GPU ahead of time
       preload(img) { if (img) find(img); },
+      // The same under another name: from now on draw `name` ({ width, height }), img can go
+      adopt(name, img) { const e = find(img); if (e) where.set(name, e); },
       // Mipmaps of everything that is new; also part of every frame
       settle() { for (const p of pages) if (p.stale) { gl.bindTexture(gl.TEXTURE_2D, p.t); gl.generateMipmap(gl.TEXTURE_2D); p.stale = false; } },
       // Forget all pictures (a new battle brings other armies)

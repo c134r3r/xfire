@@ -483,5 +483,5 @@ function draw(alpha) {
   K.f2('uView', rect.w, rect.h); K.f1('uT', time); if (K.cur.uSh) gl.uniform4fv(K.cur.uSh, S.sh); if (K.cur.uSw) gl.uniform4fv(K.cur.uSw, S.sw); K.i1('uNs', S.nSh); K.i1('uNh', 0);
   K.f4('uG', 0.34, GLT.look.exposure, GLT.look.saturation, GLT.look.contrast); K.f3('uTint', [1, 1, 1]); K.f3('uLift', [0.004, 0.003, 0.006]); K.f4('uVg', 0.34, 0.03, 0.06, 0); K.f4('uFl', 0, 0, 0, 0); emptyDraw(3);
 }
-return { init, layout: layoutGL, aim, paint, display, render, snap, stop, bulbs: BULBS, look: { exposure: 1.25, saturation: 1.08, contrast: 0.16 }, tune: (ms) => { if (on) ladder(ms); }, S, get on() { return on; }, get canvas() { return cv; }, get level() { return level; }, set level(n) { level = n; dirty = true; }, get gl() { return gl; }, onstop: null };
+return { init, layout: layoutGL, aim, paint, display, render, snap, stop, bulbs: BULBS, look: { exposure: 1.25, saturation: 1.08, contrast: 0.16 }, tune: (ms) => { if (on) ladder(ms); }, skip: () => on && ladder.skip(), S, get on() { return on; }, get canvas() { return cv; }, get level() { return level; }, set level(n) { level = n; dirty = true; }, get gl() { return gl; }, onstop: null };
 })();

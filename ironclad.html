@@ -4306,8 +4306,38 @@ function adaptQuality(ms) {
   if (q0 >= 0.6 && quality < 0.6 && RS > 1) fitCanvas();   // give up the sharp canvas before the effects
 }
 const clock = Forge.ticker(60, 4);   // whole steps per picture on 60, 120, 144 Hz: no judder
+
+// Displays faster than 60 Hz show whatever moves between its last two steps.
+// remember() runs before a step, between(k) before a picture and returns how to undo it.
+const TURNS = ['hull', 'turret', 'ang', 'tur'];
+function* movers() {
+  yield game.cam; yield game.player; yield* game.player.drones;
+  for (const list of [game.enemies, game.bullets, game.ebullets, game.pickups, game.planes, game.parts, game.shells]) yield* list;
+}
+function remember() {
+  for (const o of movers()) {
+    o.wasX = o.x; o.wasY = o.y; o.wasT = o.t;
+    for (const a of TURNS) if (o[a] !== undefined) (o.was || (o.was = {}))[a] = o[a];
+  }
+}
+function between(k) {
+  const undo = [], put = (o, f, v) => { undo.push(o, f, o[f]); o[f] = v; };
+  for (const o of movers()) {
+    if (o.wasX === undefined) continue;                       // new since the last step
+    if (o.T !== undefined) { if (o.wasT !== undefined) put(o, 't', lerp(o.wasT, o.t, k)); continue; }   // a shell: only its time runs
+    const dx = o.x - o.wasX, dy = o.y - o.wasY;
+    if ((dx || dy) && Math.abs(dx) + Math.abs(dy) < 120) { put(o, 'x', o.wasX + dx * k); put(o, 'y', o.wasY + dy * k); }
+    for (const a in o.was) {
+      const d = Math.atan2(Math.sin(o[a] - o.was[a]), Math.cos(o[a] - o.was[a]));
+      if (d && Math.abs(d) < 1) put(o, a, o.was[a] + d * k);
+    }
+  }
+  return () => { for (let i = undo.length - 3; i >= 0; i -= 3) undo[i][undo[i + 1]] = undo[i + 2]; };
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  if (fxOn() && game.state === 'playing' && FX.skip()) return;   // half pace on a fast display, see Forge.ladder
   if (!lastT) lastT = now;
   let dt = (now - lastT) / 1000;
   lastT = now;
@@ -4321,9 +4351,10 @@ function frame(now) {
   if (dt > 0.25) dt = 0.25;
   document.body.classList.toggle('ingame', game.state !== 'menu' && game.state !== 'over');
   if (game.state === 'playing' || game.state === 'dying') {
-    for (let n = clock.advance(dt * 1000); n > 0; n--) step();
-    const r0 = performance.now();
+    for (let n = clock.advance(dt * 1000); n > 0; n--) { if (n === 1 && clock.alpha < 0.999) remember(); step(); }
+    const r0 = performance.now(), undo = clock.alpha < 0.999 && game.state !== 'over' ? between(clock.alpha) : null;
     render();
+    if (undo) undo();
     adaptQuality(performance.now() - r0);
     if (++hudT % 3 === 0) updateHud();
   } else if (game.state === 'menu') {

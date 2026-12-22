@@ -222,6 +222,7 @@ function startDrawing() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (GLT.on && GLT.skip()) return;   // half pace on a fast display, see Forge.ladder
   const ms = lastT ? now - lastT : 1000 / 60;
   lastT = now;
   if (GLT.on) GLT.tune(ms);
