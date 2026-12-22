@@ -753,6 +753,11 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
   They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.
 - **Hits** are tested against the shapes that are drawn: bodies, machines, walls, holes in walls.
+- **Blood:** a hit leaves a wound on the body where the bullet struck and it spreads there; strands fly on with the bullet
+  and mark the wall or the ground behind. The wounded leave a trail, the dead a pool. 160 marks at most, the oldest go first.
+  Spitters bleed green, armour throws sparks.
+- **Clothes:** every husk has its own torn shirt (or none) and trousers, dyed in the shader: no extra shapes to draw.
+- **Machine gun barrel** glows as it heats up.
 - **Figures** are lumps melted into one skin while loading and bent by their bones on the
   graphics card, in three grades of detail by size in the picture.
 
