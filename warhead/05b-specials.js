@@ -116,7 +116,7 @@ function sentryStep() {
   s.target = tgt;
   if (s.state === 'track') {
     // laser lock for a moment before every burst: the player sees it coming
-    if (tgt && s.aimErr < 0.4) { s.lock = (s.lock || 0) + 1; if (s.lock % 12 === 1) Snd.play('lock'); }
+    if (tgt && s.aimErr < 0.4) { s.lock = (s.lock || 0) + 1; if (s.lock % 12 === 1) Snd.play('lockOn'); }
     else s.lock = Math.max(0, (s.lock || 0) - 2);
     if (s.lock > 50) { s.state = 'burst'; s.t = 0; s.shots = 0; s.lock = 0; }
   } else if (s.state === 'burst') {

@@ -309,17 +309,6 @@ function veterancyRank(kills) {
     return rank;
 }
 
-// ============================================
-// TECH BUNKERS (KKnD signature): neutral bunkers
-// scattered across the wasteland. First side to
-// reach one claims a random reward.
-// ============================================
-const BUNKER_REWARDS = [
-    { kind: 'oil', weight: 0.40 },          // salvaged oil cache
-    { kind: 'units', weight: 0.35 },        // stranded reinforcements
-    { kind: 'veterancy', weight: 0.25 }     // combat data: nearby units rank up
-];
-
 // Weapon class per role: drives projectile visuals and firing sounds.
 // mg = ballistic tracer, flame = fire stream, rocket = missile,
 // cannon = shell, arty = arcing siege shell.

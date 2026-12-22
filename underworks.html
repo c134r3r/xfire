@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261222g">
+<link rel="stylesheet" href="shared/ui.css?v=20261222n">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -374,8 +374,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20261222g"></script>
-<script src="underworks-fx.js?v=20261222g"></script>
+<script src="shared/forge.js?v=20261222n"></script>
+<script src="shared/util.js?v=20261222n"></script>
+<script src="underworks-fx.js?v=20261222n"></script>
 <script>
 'use strict';
 // ============================================================
@@ -462,12 +463,7 @@ window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 150));
 
 // ----- helpers -----
 const TAU = Math.PI * 2;
-function rand(a, b) { return a + Math.random() * (b - a); }
-function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function pick(a) { return a[(Math.random() * a.length) | 0]; }
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-function lerp(a, b, t) { return a + (b - a) * t; }
-function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function sign(v) { return v < 0 ? -1 : v > 0 ? 1 : 0; }
 function weighted(table) {
   let sum = 0;
@@ -486,7 +482,7 @@ const Snd = {
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return this.ac; }
     try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); }
-    catch (e) { return null; }
+    catch { return null; }
     const ac = this.ac;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5;
@@ -541,7 +537,7 @@ const Snd = {
     const ac = this.ac;
     if (!ac) return;
     const t = ac.currentTime;
-    for (const n of this.ambNodes) { try { n.g.gain.setTargetAtTime(0, t, 0.3); n.stop(t + 1.5); } catch (e) { /* already stopped */ } }
+    for (const n of this.ambNodes) { try { n.g.gain.setTargetAtTime(0, t, 0.3); n.stop(t + 1.5); } catch { /* already stopped */ } }
     this.ambNodes = [];
     const cfg = AMBIENCE[kind];
     if (this.revOut) this.revOut.gain.setTargetAtTime(cfg ? cfg.room : 0.2, t, 0.5);
@@ -1164,7 +1160,7 @@ SONGS.lift = Object.assign({}, SONGS.ice, {
 });
 
 let musicStyle = 'riff';   // 'riff' (guitar) or 'classic' for the first level's theme
-try { if (localStorage.getItem('underworks_music') === 'classic') musicStyle = 'classic'; } catch (e) { /* private mode */ }
+try { if (localStorage.getItem('underworks_music') === 'classic') musicStyle = 'classic'; } catch { /* private mode */ }
 const Chip = {
   song: null, step: 0, nextT: 0, timer: null, onEnd: null,
   play(name, onEnd) {
@@ -1312,10 +1308,10 @@ const COOP_KEYS = (() => {
   try {
     const sv = JSON.parse(localStorage.getItem('underworks_coopkeys') || 'null');
     if (sv) for (let i = 0; i < 2; i++) for (const a of COOP_ACTIONS) if (sv[i] && typeof sv[i][a] === 'string') b[i][a] = sv[i][a];
-  } catch (e) { /* private mode */ }
+  } catch { /* private mode */ }
   return b;
 })();
-function saveCoopKeys() { try { localStorage.setItem('underworks_coopkeys', JSON.stringify(COOP_KEYS)); } catch (e) { /* private mode */ } }
+function saveCoopKeys() { try { localStorage.setItem('underworks_coopkeys', JSON.stringify(COOP_KEYS)); } catch { /* private mode */ } }
 const KEYMAP = {
   arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right',
   arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
@@ -1379,8 +1375,8 @@ function readInput() {
 // ============================================================
 const PAD_NAMES = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3'];
 const PAD_BIND = { jump: 0, fire: 2 };
-try { const sv = JSON.parse(localStorage.getItem('underworks_padbind') || 'null'); if (sv) { if (Number.isInteger(sv.jump)) PAD_BIND.jump = sv.jump; if (Number.isInteger(sv.fire)) PAD_BIND.fire = sv.fire; } } catch (e) { /* private mode */ }
-function savePadBind() { try { localStorage.setItem('underworks_padbind', JSON.stringify(PAD_BIND)); } catch (e) { /* private mode */ } }
+try { const sv = JSON.parse(localStorage.getItem('underworks_padbind') || 'null'); if (sv) { if (Number.isInteger(sv.jump)) PAD_BIND.jump = sv.jump; if (Number.isInteger(sv.fire)) PAD_BIND.fire = sv.fire; } } catch { /* private mode */ }
+function savePadBind() { try { localStorage.setItem('underworks_padbind', JSON.stringify(PAD_BIND)); } catch { /* private mode */ } }
 const padBlank = () => ({ left: false, right: false, up: false, down: false, jump: false, fire: false, melee: false, dash: false });
 let padIn = [padBlank(), padBlank()];
 const padPrev = {};        // gamepad index -> previous button states
@@ -1397,7 +1393,7 @@ function rumble(slot, ms, strong, weak) {
   for (const gp of navigator.getGamepads()) {
     if (!gp || !gp.vibrationActuator) continue;
     if (G && G.coop && padSlot[gp.index] !== slot) continue;
-    try { gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { /* unsupported */ }
+    try { gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch { /* unsupported */ }
   }
 }
 function padMenuNav(dir) {
@@ -1565,11 +1561,6 @@ window.addEventListener('gamepaddisconnected', e => {
   canvas.addEventListener('touchstart', () => { if (anyKeyCb) anyKeyCb(); }, { passive: true });
   canvas.addEventListener('mousedown', () => { Snd.init(); if (anyKeyCb) anyKeyCb(); });
 })();
-function mkCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w); c.height = Math.ceil(h);
-  return c;
-}
 const SPR = new Map();
 // cached sprite: fn draws around the canvas center
 function sprite(key, w, h, fn) {
@@ -1582,31 +1573,6 @@ function sprite(key, w, h, fn) {
   SPR.set(key, c);
   return c;
 }
-// same silhouette filled with one color (hit flash, burnt husk)
-function tinted(src, key, color) {
-  let c = SPR.get(key);
-  if (c) return c;
-  c = mkCanvas(src.width, src.height);
-  const g = c.getContext('2d');
-  g.drawImage(src, 0, 0);
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = color;
-  g.fillRect(0, 0, c.width, c.height);
-  SPR.set(key, c);
-  return c;
-}
-
-function rgba(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-}
-function shade(hex, pct) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = pct / 100;
-  const ch = (c) => Math.round(clamp(f >= 0 ? c + (255 - c) * f : c * (1 + f), 0, 255));
-  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
-}
-
 // soft additive light blob: white-hot core fading into the color
 function glowSprite(color) {
   return sprite('glow|' + color, 128, 128, g => {
@@ -2681,7 +2647,7 @@ function beginLevel(level, section = 0) {
   startSection(section);
 }
 function unlockedLevels() {
-  try { return clamp(+(localStorage.getItem('underworks_unlocked') || 1), 1, LEVELS.length); } catch (e) { return 1; }
+  try { return clamp(+(localStorage.getItem('underworks_unlocked') || 1), 1, LEVELS.length); } catch { return 1; }
 }
 
 // Co-op: each pilot has an own armor bar (G.php[slot]); the accessor keeps it
@@ -3411,7 +3377,6 @@ function updateRope(P) {
   P.h = 22;
   moveBody(P, P.vx, 0);
   // the rope stops at outcrops instead of dragging through rock
-  const y0 = P.y;
   moveBody(P, 0, P.vy);
   if (P.onGround) P.vy = 0;
   P.onGround = false;
@@ -6329,11 +6294,11 @@ function levelComplete() {
   Chip.play('win');
   Snd.ambience(null);
   const lv = LEVELS[G.level], last = G.level + 1 >= LEVELS.length;
-  try { localStorage.setItem('underworks_unlocked', Math.max(unlockedLevels(), Math.min(LEVELS.length, G.level + 2))); } catch (e) { /* private mode */ }
+  try { localStorage.setItem('underworks_unlocked', Math.max(unlockedLevels(), Math.min(LEVELS.length, G.level + 2))); } catch { /* private mode */ }
   let best = 0;
-  try { best = +(localStorage.getItem('underworks_best') || 0); } catch (e) { /* private mode */ }
+  try { best = +(localStorage.getItem('underworks_best') || 0); } catch { /* private mode */ }
   best = Math.max(best, G.score);
-  try { localStorage.setItem('underworks_best', best); } catch (e) { /* private mode */ }
+  try { localStorage.setItem('underworks_best', best); } catch { /* private mode */ }
   // stats for this level; score is the running total
   const st = G.levelStart, s = Math.floor((G.time - st.time) / 60);
   document.getElementById('wPre').textContent = last ? 'ALL LEVELS COMPLETE' : 'LEVEL ' + (G.level + 1) + ' COMPLETE';
@@ -6491,7 +6456,8 @@ function startGame(level = 0, keepRun = false, coop = false) {
   }
   Snd.init();
   if (!keepRun || !G) newRun(level, coop);
-  for (const id of ['menuScreen', 'winScreen', 'pauseScreen', 'coopScreen', 'overScreen']) document.getElementById(id).classList.add('hidden');
+  for (const id of ['menuScreen', 'winScreen', 'coopScreen', 'overScreen']) document.getElementById(id).classList.add('hidden');
+  showPause(false);
   document.body.classList.add('ingame');
   state = 'play';
   beginLevel(level);
@@ -6513,15 +6479,20 @@ function renderLevelSelect() {
   for (const b of el.querySelectorAll('.lvl')) b.addEventListener('click', () => { if (menuMode === 2) openCoopScreen(+b.dataset.level); else startGame(+b.dataset.level); });
 }
 renderLevelSelect();
+// the pause menu; the on-screen button behind it is out of reach meanwhile
+function showPause(on) {
+  document.getElementById('pauseScreen').classList.toggle('hidden', !on);
+  document.getElementById('touch').inert = on;
+}
 function togglePause() {
   if (state === 'play') {
     state = 'paused'; Chip.stop(); Snd.ambience(null);
     fxShow();
-    document.getElementById('pauseScreen').classList.remove('hidden');
+    showPause(true);
   } else if (state === 'paused') {
     state = 'play'; lastT = 0;
     Chip.play(S.def.song); Snd.ambience(S.def.back);
-    document.getElementById('pauseScreen').classList.add('hidden');
+    showPause(false);
   }
 }
 document.getElementById('nextBtn').addEventListener('click', () => startGame(G.level + 1, true));
@@ -6534,10 +6505,10 @@ document.getElementById('menuBtn').addEventListener('click', () => {
 
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
-  on: (() => { try { return localStorage.getItem('underworks_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('underworks_music') !== '0'; } catch { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.3 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('underworks_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+  toggle() { this.on = !this.on; try { localStorage.setItem('underworks_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
@@ -6550,14 +6521,14 @@ document.getElementById('overMenuBtn').addEventListener('click', () => {
   document.getElementById('menuScreen').classList.remove('hidden');
 });
 document.getElementById('restartBtn').addEventListener('click', () => {
-  document.getElementById('pauseScreen').classList.add('hidden');
+  showPause(false);
   G.php = [G.maxHp, G.maxHp];
   startSection(G.section);
   state = 'play';
 });
 document.getElementById('quitBtn').addEventListener('click', () => {
   state = 'menu'; Chip.stop(); Snd.ambience(null);
-  document.getElementById('pauseScreen').classList.add('hidden');
+  showPause(false);
   document.getElementById('menuScreen').classList.remove('hidden');
   document.body.classList.remove('ingame');
 });
@@ -6634,7 +6605,7 @@ document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
 function showMusicStyle() { document.getElementById('musicBtn').textContent = 'Music: ' + (musicStyle === 'riff' ? 'guitar' : 'classic'); }
 document.getElementById('musicBtn').addEventListener('click', () => {
   musicStyle = musicStyle === 'riff' ? 'classic' : 'riff';
-  try { localStorage.setItem('underworks_music', musicStyle); } catch (e) { /* private mode */ }
+  try { localStorage.setItem('underworks_music', musicStyle); } catch { /* private mode */ }
   showMusicStyle();
   if (state === 'menu') { Snd.init(); Chip.play('level'); setTimeout(() => { if (state === 'menu') Chip.stop(); }, 4000); }   // short preview
 });

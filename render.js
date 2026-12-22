@@ -337,7 +337,6 @@ function drawDyingOne(d) {
     }
     ctx.restore();
 }
-function drawDying() { /* drawn inside the depth-sorted scene */ }
 
 // Ground-hugging light from explosions and muzzle flashes
 function drawGroundFx() {

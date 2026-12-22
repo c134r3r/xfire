@@ -46,6 +46,8 @@ NEON REGENT stands on its own; the other five games and the launcher share:
 - **`shared/ui.css`** - fonts (Barlow), colours, buttons, plates, keys. Menus opt in
   with `class="ui"`, readouts over a running game with `class="hud-ui"`; `--accent`
   sets a game's colour.
+- **`shared/util.js`** - `clamp`, `lerp`, `rand`, `randi`, `mkCanvas`, `rgba`, `shade` for
+  IRONCLAD, UNDERWORKS, WARHEAD and DUSTLINE; load it before the game's scripts.
 - **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE),
   **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
@@ -66,7 +68,8 @@ megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
 XFIRE, IRONCLAD, UNDERWORKS and WARHEAD, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
-`node tools/collection-tests/frame-cost.js <game>.html`.
+`node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
+`node tools/collection-tests/lint.js` (how to get ESLint is in its header).
 
 ## DUSTLINE (`dustline.html`)
 
@@ -740,7 +743,7 @@ screen.
 ## Files
 
 - `index.html` + `assets/collection/` — THE XFIRE COLLECTION launcher
-- `shared/` — renderer, launcher picture and interface styles for all games
+- `shared/` — renderer, launcher picture, interface styles and helpers for the games
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
 - `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),

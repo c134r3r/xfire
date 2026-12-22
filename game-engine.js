@@ -1,6 +1,3 @@
-// Detect Mac (used for modifier-key handling)
-const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-
 // ============================================
 // XFIRE - Krossfire Skirmish RTS Game Engine
 // ============================================
@@ -390,10 +387,6 @@ function screenToWorld(sx, sy) {
     return { x: worldX, y: worldY };
 }
 
-function tileToWorld(tx, ty) {
-    return { x: tx, y: ty };
-}
-
 // ============================================
 // RENDERING
 // ============================================
@@ -741,18 +734,6 @@ function addPing(x, y, color) {
 function tileRandom(tx, ty, seed = 0) {
     const n = Math.sin(tx * 12.9898 + ty * 78.233 + seed) * 43758.5453;
     return n - Math.floor(n);
-}
-
-// Bilinear-interpolated value noise: smooth tonal patches across the map
-function smoothNoise(x, y) {
-    const x0 = Math.floor(x), y0 = Math.floor(y);
-    const fx = x - x0, fy = y - y0;
-    const sx = fx * fx * (3 - 2 * fx);
-    const sy = fy * fy * (3 - 2 * fy);
-    const s = (a, b) => tileRandom(a, b, 42);
-    const top = s(x0, y0) + (s(x0 + 1, y0) - s(x0, y0)) * sx;
-    const bot = s(x0, y0 + 1) + (s(x0 + 1, y0 + 1) - s(x0, y0 + 1)) * sx;
-    return top + (bot - top) * sy;
 }
 
 // Buildings render smaller than their footprint so bases stay readable
@@ -1310,11 +1291,6 @@ function hasLineOfFire(x1, y1, x2, y2) {
         if (tile && tile.type === 'hill') return false;
     }
     return true;
-}
-
-// Legacy signature: -1 = clear, otherwise "blocked"
-function checkLineOfSight(x1, y1, x2, y2) {
-    return hasLineOfFire(x1, y1, x2, y2) ? -1 : 0.5;
 }
 
 // Pick the most sensible enemy within `radius` tiles: prefers targets
@@ -2806,10 +2782,6 @@ function producersFor(playerId, role) {
         BUILDING_TYPES[b.type].produces.includes(role));
 }
 
-function totalQueued(playerId) {
-    return game.buildings.reduce((n, b) => n + (b.playerId === playerId ? b.productionQueue.length : 0), 0);
-}
-
 // Queue a unit at the best producer (selected one first, else shortest queue)
 function orderUnit(role) {
     const player = game.players[0];
@@ -3275,8 +3247,6 @@ function renderSelectionPanel() {
     });
 }
 
-let _oilHistory = [];
-
 function updateUI() {
     if (game.tick % 3 !== 0) return;
     const player = game.players[0];
@@ -3706,15 +3676,6 @@ function findBuildPosition(nearX, nearY, role) {
         }
     }
     return null;
-}
-
-function shadeColor(color, percent) {
-    const num = parseInt(color.replace('#', ''), 16);
-    const amt = Math.round(2.55 * percent);
-    const R = Math.max(0, Math.min(255, (num >> 16) + amt));
-    const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
-    const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
-    return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
 }
 
 // ============================================
@@ -4368,7 +4329,7 @@ window.requestMobileImmersion = function requestMobileImmersion() {
         try {
             const p = fs.call(el);
             if (p && p.then) p.then(afterFs, () => {}); else afterFs();
-        } catch (e) { /* unsupported */ }
+        } catch { /* unsupported */ }
     } else {
         afterFs();
     }
@@ -4701,7 +4662,7 @@ function startGame() {
             tutorial: gameSettings.tutorial ? 'on' : 'off',
             graphics: gameSettings.graphics
         }));
-    } catch (e) { /* private mode etc. */ }
+    } catch { /* private mode etc. */ }
 
     // Set actual map size based on selection
     const mapSizes = {
@@ -4744,8 +4705,6 @@ function startGame() {
 
 function togglePause() {
     if (game.status !== 'PLAYING' && game.status !== 'PAUSED') return;
-
-    const bgMusic = document.getElementById('backgroundMusic');
 
     if (game.status === 'PLAYING') {
         game.status = 'PAUSED';
@@ -4902,8 +4861,6 @@ function checkWinCondition() {
         game.status = 'WON';
         SoundManager.play('victory');
         if (typeof VoiceManager !== 'undefined') VoiceManager.say('Mission accomplished', 0);
-        const playerUnits = game.units.filter(u => u.playerId === 0).length;
-        const playerBuildings = game.buildings.filter(b => b.playerId === 0).length;
         showScreen('victoryScreen');
         const statsEl = document.getElementById('victoryStats');
         if (statsEl) statsEl.innerHTML = buildStatsHTML();
@@ -4929,7 +4886,7 @@ function restoreSavedSettings() {
     let saved = null;
     try {
         saved = JSON.parse(localStorage.getItem('xfire_settings'));
-    } catch (e) { return; }
+    } catch { return; }
     if (!saved) return;
     const apply = (id, value) => {
         const el = document.getElementById(id);
@@ -4996,7 +4953,7 @@ function setupMenuHandlers() {
         ['voiceVolume', v => typeof VoiceManager !== 'undefined' && VoiceManager.setVolume(v)]
     ];
     let savedMix = {};
-    try { savedMix = JSON.parse(localStorage.getItem('xfire_mixer')) || {}; } catch (e) { /* fresh */ }
+    try { savedMix = JSON.parse(localStorage.getItem('xfire_mixer')) || {}; } catch { /* fresh */ }
     for (const [id, apply] of mixer) {
         const el = document.getElementById(id);
         if (!el) continue;
@@ -5005,7 +4962,7 @@ function setupMenuHandlers() {
         el.addEventListener('input', () => {
             apply(el.value / 100);
             savedMix[id] = el.value;
-            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch { /* ignore */ }
         });
     }
 
@@ -5015,7 +4972,7 @@ function setupMenuHandlers() {
         musicToggle.checked = !savedMix.musicOff;
         musicToggle.addEventListener('change', () => {
             savedMix.musicOff = !musicToggle.checked;
-            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch (e) { /* ignore */ }
+            try { localStorage.setItem('xfire_mixer', JSON.stringify(savedMix)); } catch { /* ignore */ }
             const slider = document.getElementById('musicVolume');
             if (typeof MusicEngine !== 'undefined') MusicEngine.setVolume(savedMix.musicOff ? 0 : (slider ? slider.value / 100 : 0.5));
         });
@@ -5291,7 +5248,7 @@ try {
         restoreSavedSettings();
         // startup succeeded: disarm the boot guard in xfire.html
         window.__xfireBooted = true;
-        try { sessionStorage.removeItem('xfire_boot_retry'); } catch (e) { /* private mode */ }
+        try { sessionStorage.removeItem('xfire_boot_retry'); } catch { /* private mode */ }
 
         // Show loading screen, then main menu
         showLoadingScreen().then(() => {

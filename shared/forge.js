@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261222g' };
+const Forge = window.Forge = { VERSION: '20261222n' };
 // ?perf=1 shows refresh rate, late pictures, script and GPU time (shared/perf.js)
 if (/[?&]perf=1/.test(location.search) && document.currentScript) { const s = document.createElement('script'); s.src = document.currentScript.src.replace('forge.js', 'perf.js'); document.head.appendChild(s); }
 
@@ -575,7 +575,6 @@ Forge.create = function (opts) {
   if (!gl) return null;
   gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
   const F = { canvas: cv, gl, on: true, dead: false, time: 0, level: Math.max(0, forceLevel), opts: o, stats: { lights: 0, parts: 0 } };
-  let fail = null;
 
   const K = Forge.kit(gl), { prog, prewarm, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri } = K;
   F.prewarm = (key, vs, fs) => { if (!F.dead) K.prewarm(key, vs, fs); };

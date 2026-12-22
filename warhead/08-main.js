@@ -177,10 +177,10 @@ document.getElementById('startBtn').addEventListener('click', beginGame);
 
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
-  on: (() => { try { return localStorage.getItem('warhead_music') !== '0'; } catch (e) { return true; } })(),
+  on: (() => { try { return localStorage.getItem('warhead_music') !== '0'; } catch { return true; } })(),
   apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.34 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('warhead_music', this.on ? '1' : '0'); } catch (e) {} this.apply(); }
+  toggle() { this.on = !this.on; try { localStorage.setItem('warhead_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };
 document.getElementById('musicToggleBtn').addEventListener('click', () => MusicToggle.toggle());
 MusicToggle.label();
