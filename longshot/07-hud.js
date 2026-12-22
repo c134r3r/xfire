@@ -9,12 +9,14 @@ const HINTS = [
   ['Look around: move the mouse', 'Look around: drag across the picture'],
   ['Find glowing eyes, then right click or F for the scope', 'Find glowing eyes, then tap Scope'],
   ['Hold your breath: keep Space down', 'Hold your breath: keep Steady down'],
-  ['Read the range in the scope: at 400 m put mark 4 on the target, then fire', 'Read the range in the scope: at 400 m put mark 4 on the target, then tap Fire']
+  ['The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then fire', 'The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then tap Fire']
 ];
+// once more, at the first wind: what the ticks to the sides are for
+const WIND_HINT = 'Wind: aim against the arrow. 1 side tick at 400 m for every 5 m/s';
 const Hints = {
-  step: HINTS.length, told: true, did: 0, shot: null,
-  start() { if (!store.get('hinted', false)) this.again(); else { this.step = HINTS.length; this.told = true; this.shot = null; } },
-  again() { store.set('hinted', true); this.step = 0; this.told = false; this.did = 0; this.shot = null; },
+  step: HINTS.length, told: true, did: 0, shot: null, windT: 0,
+  start() { this.windT = 0; if (!store.get('hinted', false)) this.again(); else { this.step = HINTS.length; this.told = true; this.shot = null; } },
+  again() { store.set('hinted', true); store.set('windhinted', false); this.windT = 0; this.step = 0; this.told = false; this.did = 0; this.shot = null; },
   next() { this.step++; this.did = 0; },
   // the mutant under the crosshair: its distance, or 0
   under(slack) {
@@ -31,6 +33,7 @@ const Hints = {
     if (name === 'turn' && this.step === 0 && (this.did += a) > 0.25) this.next();
     // this.shot: the range, when the crosshair lay on a mutant beyond the zero (no mark used)
     if (name === 'shot' && a === RIFLE) { const [y, p] = Game.aim(), e = Game.eye(), far = add(e, dirOf(y, p), 1000), h = Horde.hit(e, far), c = h && City.cast(e, far); this.shot = h && (!c || h.t < c.t) && h.t * 1000 > 250 ? h.t * 1000 : null; }
+    if (name === 'hit' && this.windT > 0 && Game.arm === RIFLE) store.set('windhinted', true);
     const low = this.shot && (name === 'impact' || (name === 'hit' && a.zone === 'limb'));
     if (low && !this.told) { Hud.note('Too low: use mark ' + clamp(Math.round(this.shot / 100), 3, 6), 'hot'); this.told = true; }
     if (name === 'hit' && this.step === 3 && !low && Game.arm === RIFLE) this.next();
@@ -40,8 +43,11 @@ const Hints = {
   draw(dt) {
     if (this.step === 1 && Game.aimed() && this.under(0.012)) this.next();
     if (this.step === 2 && Game.aimed() && Game.holding && Game.winded <= 0 && (this.did += dt) > 0.8) this.next();
-    const on = Game.state === 'play' && this.step < HINTS.length;
-    Hud.show('hint', on); if (on) Hud.set('hint', HINTS[this.step][UI.touch ? 1 : 0]);
+    const first = this.step < HINTS.length, wind = !first && Game.arm === RIFLE && Game.aimed() && Math.abs(Game.windTo) > 0 && !store.get('windhinted', false);
+    // eight seconds in the scope, or a hit, and it has been read
+    if (wind && (this.windT += dt) > 8) store.set('windhinted', true);
+    const on = Game.state === 'play' && (first || wind);
+    Hud.show('hint', on); if (on) Hud.set('hint', wind ? WIND_HINT : HINTS[this.step][UI.touch ? 1 : 0]);
   }
 };
 

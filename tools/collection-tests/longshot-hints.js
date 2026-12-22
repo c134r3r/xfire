@@ -1,5 +1,5 @@
 'use strict';
-// LONGSHOT, the first game: the four hints. A file of its own, it plays at the
+// LONGSHOT, the first game: the four hints, and the one for the wind. A file of its own, it plays at the
 // pace of a player and can run beside longshot.js.
 const { suite, until } = require('./lib');
 
@@ -58,6 +58,11 @@ async function hints({ ok, open }) {
   await page.keyboard.press('p'); await page.click('#hintBtn'); await page.keyboard.press('p');
   await until(page, () => !document.getElementById('hint').classList.contains('hidden'));
   ok('hints: the pause menu brings them back', /^Look around/.test(await hint()));
+  // at the first wind, once: what the side ticks are for
+  await page.evaluate(() => { const L = __longshot, G = L.Game; L.Hints.step = 4; G.rest = 1e9; G.windTo = G.wind = 5; G.setScope(true); });
+  await until(page, () => /^Wind/.test(document.getElementById('hint').textContent) && !document.getElementById('hint').classList.contains('hidden'));
+  await until(page, () => document.getElementById('hint').classList.contains('hidden'));
+  ok('hints: the wind hint comes in the scope and goes again', true);
   await page.reload(); await until(page, () => !!window.__longshot && __longshot.View.time > 0.1);
   await page.evaluate(() => { __longshot.UI.lock = () => {}; });
   await page.click('#startBtn'); await until(page, () => __longshot.Game.state === 'play' && __longshot.Game.t > 0.5);
