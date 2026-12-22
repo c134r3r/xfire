@@ -108,7 +108,7 @@ const Panels = {
   },
   // numbers rising out of explosions, buttons: only these touch the area over the table
   over() {
-    const live = FX.pops.length > 0, key = UI.touch ? [game.state, view.pads ? [FL[0].held, FL[1].held] : 0, UI.launchHeld, !!plungerBall(), game.cannon.state].join() : ''; const btn = this.changed('btn', key);
+    const live = FX.pops.length > 0, key = UI.touch ? [game.state, !!game.entry, view.pads ? [FL[0].held, FL[1].held] : 0, UI.launchHeld, !!plungerBall(), game.cannon.state].join() : ''; const btn = this.changed('btn', key);
     if (!live && !this.pops && !btn) return; const g = ctx, d = view.dpr, x0 = view.left ? view.left.x + view.left.w : 0, x1 = view.right ? view.right.x : view.W;
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(x0, 0, x1 - x0, view.H); if (!view.right) this.sig.dmd = 0; this.pops = live; if (live) drawPops(g, SCENE.rect);
     drawLaunchButton();

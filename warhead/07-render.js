@@ -128,8 +128,8 @@ function layout() {
   // touch launch button over the plunger
   const lp = P(524, 950, 0);
   view.launch = { x: lp.x, y: lp.y, r: Math.max(26, 34 * lp.s) };
-  // pause for touch screens: top right, over the empty corner beside the arch
-  view.pauseBtn = { x: view.dmd.side === 'right' ? sa.l + 26 : W - sa.r - 26, y: view.port ? view.dmd.y + view.dmd.h + 26 : 26 + sa.t, r: 17 };
+  // pause for touch screens: top right, over the empty corner beside the arch (never over a side panel)
+  view.pauseBtn = { x: view.right ? view.right.x - 26 : view.dmd.side === 'right' ? sa.l + 26 : W - sa.r - 26, y: view.port ? view.dmd.y + view.dmd.h + 26 : 26 + sa.t, r: 17 };
   if (GLT.on) { layoutGL(); return; }
   Panels.sig = {}; Panels.art = null;
   QUAL.settle = 90;
@@ -296,9 +296,10 @@ function drawLaunchButton() {
     g.fillStyle = '#f3e9dc'; g.fillRect(pb.x - 5, pb.y - 6, 3.5, 12); g.fillRect(pb.x + 1.5, pb.y - 6, 3.5, 12);
     g.restore();
   }
-  if (game.state !== 'play') return;
-  const ready = plungerBall() || game.cannon.state === 'aim';
-  const label = game.cannon.state === 'aim' ? 'FIRE' : 'LAUNCH';
+  const naming = game.state === 'over' && !!game.entry;   // initials: arrows change the letter, OK takes it
+  if (game.state !== 'play' && !naming) return;
+  const ready = naming || plungerBall() || game.cannon.state === 'aim';
+  const label = naming ? 'OK' : game.cannon.state === 'aim' ? 'FIRE' : 'LAUNCH';
   if (view.pads) {
     const P2 = view.pads;
     const pad = (r, on, text, hot) => {
@@ -314,19 +315,26 @@ function drawLaunchButton() {
       g.fillText(text, r.x + r.w / 2, r.y + r.h / 2);
       g.restore();
     };
-    pad(P2.left, FL[0].held, '◀ FLIP', false);
-    pad(P2.right, FL[1].held, 'FLIP ▶', false);
+    pad(P2.left, FL[0].held, naming ? '◀' : '◀ FLIP', false);
+    pad(P2.right, FL[1].held, naming ? '▶' : 'FLIP ▶', false);
     pad(P2.launch, UI.launchHeld, label, ready);
     return;
   }
   const L = view.launch;
+  const round = (x, y, text, on, size) => {
+    g.fillStyle = on ? '#ff8a3c' : 'rgba(217,80,26,0.85)';
+    g.beginPath(); g.arc(x, y, L.r, 0, TAU); g.fill();
+    g.strokeStyle = '#ffb07a'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#fff'; g.font = Panels.hd(700, L.r * size); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, x, y);
+  };
   g.save();
   g.globalAlpha = ready ? 0.9 : 0.4;
-  g.fillStyle = UI.launchHeld ? '#ff8a3c' : 'rgba(217,80,26,0.85)';
-  g.beginPath(); g.arc(L.x, L.y, L.r, 0, TAU); g.fill();
-  g.strokeStyle = '#ffb07a'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#fff'; g.font = Panels.hd(700, L.r * 0.4); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(label, L.x, L.y);
+  round(L.x, L.y, label, UI.launchHeld, naming ? 0.7 : 0.4);
+  if (naming) {   // the whole left and right half work, the arrows show it
+    const y = L.y - L.r * 2.7, t = view.table;
+    round(2 * t.x + t.w - L.x, y, '◀', false, 0.7); round(L.x, y, '▶', false, 0.7);
+  }
   g.restore();
 }
 

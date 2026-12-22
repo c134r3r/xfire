@@ -18,6 +18,8 @@ try {
     console.error('[SoundManager] init failed, continuing without sound:', e);
     SoundManager.enabled = false;
 }
+// Wording of hints: no keys or mouse buttons where a finger is the main pointer (a laptop with a touch screen keeps them)
+const FINGER_ONLY = window.matchMedia('(pointer: coarse)').matches;
 // Cap the backing-store resolution on touch devices: phone DPRs of 3-4
 // quadruple the pixel load for no visible gain at RTS zoom levels.
 const dpr = window.matchMedia('(pointer: coarse)').matches
@@ -2229,8 +2231,9 @@ function dealDamage(victim, dmg, proj) {
             game._lastAlertSound = Date.now();
             SoundManager.play('alert');
             if (typeof VoiceManager !== 'undefined') VoiceManager.say(BUILDING_TYPES[victim.type] ? 'Our base is under attack' : 'Our units are under attack', 15000);
-            if (BUILDING_TYPES[victim.type]) setBanner('Our base is under attack! (Space: jump there)', 4, '#ff5533');
-            else setBanner('Our units are under attack! (Space: jump there)', 3, '#ff8855');
+            const jump = FINGER_ONLY ? '' : ' (Space: jump there)';
+            if (BUILDING_TYPES[victim.type]) setBanner('Our base is under attack!' + jump, 4, '#ff5533');
+            else setBanner('Our units are under attack!' + jump, 3, '#ff8855');
         }
     }
     if (victim.hp <= 0) registerKill(proj, victim);
@@ -3164,7 +3167,7 @@ function renderSelectionPanel() {
     const faction0 = game.players[0].faction;
 
     if (sel.length === 0) {
-        if (rebuild) infoEl.innerHTML = `<div class="sel-empty">Nothing selected<small>Drag a box to select units · Q = idle army · F1 = controls</small></div>`;
+        if (rebuild) infoEl.innerHTML = `<div class="sel-empty">Nothing selected<small>${FINGER_ONLY ? 'Tap a unit, or hold and drag a box' : 'Drag a box to select units · Q = idle army · F1 = controls'}</small></div>`;
         document.getElementById('commandBar')?.classList.add('dim');
         return;
     }
@@ -3205,7 +3208,7 @@ function renderSelectionPanel() {
                     extra += `<div class="sel-queue">` + e.productionQueue.map((q, qi) =>
                         `<span class="sel-qi${qi === 0 ? ' first' : ''}" data-q="${qi}" title="Click to cancel"><img src="${IsoSprites.icon('unit', q.type, faction)}"></span>`).join('') + `</div>`;
                 }
-                if (type.produces.length > 0) extra += `<div class="sel-hint">Right-click the map to set a rally point</div>`;
+                if (type.produces.length > 0) extra += `<div class="sel-hint">${FINGER_ONLY ? 'Tap' : 'Right-click'} the map to set a rally point</div>`;
             }
             infoEl.innerHTML =
                 `<div class="sel-single${own ? '' : ' hostile'}">` +

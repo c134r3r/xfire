@@ -196,7 +196,7 @@ function render(frameDt = 1 / 60) {
     drawObjectiveGuides();
     drawObjectives();
     drawBanner();
-    if (game.attackMoveMode) drawModeHint('ATTACK-MOVE  ·  left-click a target area  ·  Esc / right-click cancels', '#ffaa33');
+    if (game.attackMoveMode) drawModeHint(FINGER_ONLY ? 'ATTACK-MOVE  ·  tap a target area' : 'ATTACK-MOVE  ·  left-click a target area  ·  Esc / right-click cancels', '#ffaa33');
     if (game.showHelp) drawHelpOverlay();
     if (fx) BattleFX.finish();
 

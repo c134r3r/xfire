@@ -96,10 +96,11 @@ const touches = new Map();   // id -> { role, x0, y0, t0 }
 function touchRole(x, y) {
   const L = view.launch, pb = view.pauseBtn, P2 = view.pads;
   if (UI.touch && game.state === 'play' && Math.hypot(x - pb.x, y - pb.y) < pb.r * 1.5) return 'pause';
+  const naming = UI.touch && game.state === 'over' && game.entry;   // initials: the launch button confirms a letter
   if (P2) {
     const r = P2.launch;
-    if (game.state === 'play' && x >= r.x && x <= r.x + r.w && y >= r.y - 10) return 'launch';
-  } else if (game.state === 'play' && (plungerBall() || game.cannon.state === 'aim') && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) {
+    if ((game.state === 'play' || naming) && x >= r.x && x <= r.x + r.w && y >= r.y - 10) return 'launch';
+  } else if ((naming || (game.state === 'play' && (plungerBall() || game.cannon.state === 'aim'))) && Math.hypot(x - L.x, y - L.y) < L.r * 1.25) {
     // the round button sits where the right thumb rests: it only takes the
     // touch while there is something to launch, otherwise that's a flip
     return 'launch';
