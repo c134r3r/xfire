@@ -742,8 +742,11 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   Out there look for their eyes.
 - **City:** church ruin, water tower, fallen highway, gas station, crane and billboard to find places again.
 - **First game:** four hints teach look, scope, breath and range mark; "Show hints again" in the pause menu.
-- **Sound:** a voice per kind, everything but the heart muffled on a held breath, a quiet pad that
-  fills as they climb ("Music" in the pause menu).
+- **Sound:** a voice per kind, everything but the heart muffled on a held breath.
+- **Music:** three quiet instrumentals in the manner of 1990s PC games (AdLib FM, pulse waves, tracker),
+  computed while playing: *Ash Static*, *Night Circuit*, *Dead Channel*. They take turns by wave, or pick
+  one in the pause menu ("Song"); drums and more voices join as mutants climb. As files to listen to:
+  `node tools/collection-tests/longshot-music.js [folder]`.
 - **Mutants:** husks walk, runners weave, brutes wear armour (aim for the head),
   spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
   They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.
@@ -758,7 +761,7 @@ arrow keys aim, `P` pause, `M` mute. Touch: drag to aim, buttons for the rest.
 Files in load order: `00-core` helpers, `01-ballistics`, `02-city` (boxes, ground, ray
 casts, streets), `02b-bodies` (every body and machine as a list of parts), `03-mutants`
 (behaviour, ragdoll), `03b-vehicles`, `04-game` (rules), `04b-gear` (crates, barrels; up to
-here all runs without a picture), `05-audio`, `06a-mesh` (parts to triangles), `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
+here all runs without a picture), `05-audio`, `05b-music`, `06a-mesh` (parts to triangles), `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
 `node tools/collection-tests/longshot-balance.js` plays the rules with three levels of skill.
 
 ## NEON REGENT (`neonregent.html`) — in development

@@ -76,10 +76,10 @@ document.body.classList.toggle('touch', UI.touch);
 
 // ---------- menus ----------
 const SENS = [[0.6, 'slow'], [1, 'normal'], [1.6, 'fast']];
-function label() { $('soundBtn').textContent = 'Sound: ' + (Snd.muted ? 'off' : 'on'); $('musicBtn').textContent = 'Music: ' + (Music.on ? 'on' : 'off'); $('sensBtn').textContent = 'Aiming: ' + (SENS.find((s) => s[0] === UI.sens) || SENS[1])[1]; }
+function label() { $('soundBtn').textContent = 'Sound: ' + (Snd.muted ? 'off' : 'on'); $('musicBtn').textContent = 'Music: ' + (Music.on ? 'on' : 'off'); $('songBtn').textContent = 'Song: ' + Music.title(); $('sensBtn').textContent = 'Aiming: ' + (SENS.find((s) => s[0] === UI.sens) || SENS[1])[1]; }
 $('startBtn').addEventListener('click', () => UI.begin()); $('againBtn').addEventListener('click', () => UI.begin()); $('overMenuBtn').addEventListener('click', () => UI.quit());
 $('resumeBtn').addEventListener('click', () => UI.pause(false)); $('quitBtn').addEventListener('click', () => UI.quit());
-$('musicBtn').addEventListener('click', () => { Music.toggle(); label(); });
+$('musicBtn').addEventListener('click', () => { Music.toggle(); label(); }); $('songBtn').addEventListener('click', () => { Music.pick(); label(); });
 $('hintBtn').addEventListener('click', () => { Hints.again(); $('hintBtn').textContent = 'Hints: on resume'; });
 $('helpBtn').addEventListener('click', () => UI.helpView(true));
 $('helpBackBtn').addEventListener('click', () => UI.helpView(false));
@@ -103,4 +103,4 @@ label(); UI.open('menuScreen');
 City.build(); Hud.init(); Game.menu(); View.onstop = fail;
 if (View.init(cv)) requestAnimationFrame(frame); else fail();
 // for the checks in tools/collection-tests
-window.__longshot = { Hints, AIR, Game, Horde, City, Bal, View, UI, Hud, Snd, Music, Gear, KINDS, ARMS, RIFLE, ROCKET, MACHINE, ZOOMS, Mutant, makeMutant, BODY, RIGS, Mesh, rigHit, bodyLumps, frameAt, MG_DAMAGE, BalRocket, BalGun, add, sub, len, anglesOf, dirOf, TICK };
+window.__longshot = { Hints, AIR, Game, Horde, City, Bal, View, UI, Hud, Snd, Music, SONGS, score, Gear, KINDS, ARMS, RIFLE, ROCKET, MACHINE, ZOOMS, Mutant, makeMutant, BODY, RIGS, Mesh, rigHit, bodyLumps, frameAt, MG_DAMAGE, BalRocket, BalGun, add, sub, len, anglesOf, dirOf, TICK };
