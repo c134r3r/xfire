@@ -34,9 +34,17 @@ links back here with a single **Zurück zur XFIRE Collection** button and does n
 link to the others directly. Pictures: `assets/collection/<game>.webp` (1600x900)
 and `<game>-s.webp` (480x270).
 
+A yellow tag in the top right corner leads to the spin-off, the COMIX Edition (arrow up from the tiles).
+
+## COMIX Edition (`comix.html`)
+
+The same wasteland, brighter and sillier: printed dots, ink lines, slapstick. The start page is a comic page,
+one panel per game; the first is BAXHAND. Look: `shared/comix.css` (instead of `shared/ui.css`), pictures: `assets/comix/`.
+What makes a game part of the edition: `docs/comix-edition.md` (German).
+
 ## Shared by the games (`shared/`)
 
-NEON REGENT stands on its own; the other six games and the launcher share:
+NEON REGENT stands on its own; the other games and the launcher share:
 
 - **`shared/forge.js`** - one WebGL2 renderer. Lights that throw shadows, ground
   baked from a height field (sand, rock, gravel, craters, tracks, oil), GPU
@@ -59,7 +67,7 @@ NEON REGENT stands on its own; the other six games and the launcher share:
   **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
 
-Every game but LONGSHOT (a 3D scene; it says so in its menu) still runs without
+Every game but LONGSHOT and BAXHAND (3D scenes; they say so in their menus) still runs without
 WebGL2: it then draws its plain canvas picture. The
 renderer picks its quality by itself, remembers it, and switches off where even the
 lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
@@ -76,7 +84,7 @@ and GPU time, quality level and graphics card (`shared/perf.js`).
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
-XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT, each without and with WebGL (keyboard use
+XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT and BAXHAND, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread cost per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
@@ -777,6 +785,45 @@ casts, streets), `02b-bodies` (every body and machine as a list of parts), `03-m
 here all runs without a picture), `05-audio`, `05b-music`, `06a-mesh` (parts to triangles), `06-gl` (renderer), `07-hud`, `08-main` (input, menus, loop).
 `node tools/collection-tests/longshot-balance.js` plays the rules with three levels of skill.
 
+## BAXHAND (`baxhand.html`) — COMIX Edition, in development
+
+Arcade tennis for mutants in the desert, with barbed wire for a net. Cup (three opponents), quick match, or two
+players on one keyboard. Needs WebGL 2; works from `file://`. Open work: `docs/baxhand-todo.md` (German).
+
+- **One button:** hold it and the racket goes back, let go and it swings. Longer is harder, but whoever holds
+  hardly moves, and after 1.3 s at full power the arm cramps. Let go as the ring round the ball closes
+  (the last 0.1 s) for a perfect hit; perfect at full charge is a **turbo ball**. Never let go and he swings by himself, never perfectly.
+- **The stick aims** while the ball is hit: sideways the corner, forward deep, back a lob, or a drop shot without charge.
+  A late ball is dived for; a high one is smashed.
+- **Crates** come down over the wire. A ball through one turns into a turbo ball (without a charged racket it throws
+  you back), a bomb (4.6 s of fuse, whoever has it then loses the point, a crater stays until the end of the game), a double
+  (two balls, two points) or moonshine (cannot fly straight).
+- **The wire** hurts: run into it and you hop about holding your behind.
+- **Rage** grows with every hit and faster with every lost point. Full, the next hit is special. Everyone has two
+  specials that take turns; the readout says which one is next:
+
+  | Mutant | Racket | Good at | First | Second |
+  | --- | --- | --- | --- | --- |
+  | Big Gertie | stop sign | power | belly flop: the other one falls over | Leftovers: a bin of kitchen waste, slow and sticky for five seconds or until shaken off |
+  | Handsome Hank | banjo | reach, three arms | long arms for eight seconds, every perfect hit a turbo ball | Cold shoulder: the other one and the crowd freeze for a second, hammering the hit button breaks the ice sooner |
+  | Lefty & Wright | two frying pans | aim, two heads | hits one ball, two come out | one of the three others, drawn by lot |
+  | Spitney | fly swatter | speed | a puddle in the other one's way | Spit and polish: the other half is ice for seven seconds, slow to start, slower to stop |
+
+- **Points:** every ball that dies is a point; four are a game, no advantage. Cup matches go to two games, the final to three.
+- **The crowd** smokes, coughs, cheers and heckles; balls that fly into the stands hit someone.
+
+Controls: WASD or arrows run and aim, hold Space (or `Enter`) to hit, `E` or Shift special, `P` pause, `M` mute.
+Two players: WASD + Space + `E` or left Shift against arrows + Enter + right Shift. Gamepads and touch work too.
+
+Files in load order: `00-core` helpers, `01-data` (mutants, balls, levels, everything anyone says), `02-ball` (flight),
+`03-match` (rules), `04-ai` (up to here all runs without a picture), `05-audio`, `06-mesh`, `07-models`, `08-pose` (figures),
+`09-gl` (renderer: ink lines, dots), `09b-effects`, `10-comic` (sound words, bubbles, readouts), `11-main` (input, menus, loop).
+`node tools/collection-tests/baxhand-balance.js [matches] [0|1|2|levels]` lets the opponents play each other.
+
+Sound: 112 recordings (all CC0) in 54 groups under synthesized bass and sparkle. Takes and their sources:
+`assets/comix/sound/` (`QUELLEN.md`), packed into `assets/comix/baxhand.sound.js` by `python3 tools/sound-packer/pack-comix.py`
+(numpy, ffmpeg; refuses anything without a source and a free licence). Listen to them one by one: `tools/sound-packer/hoeren-comix.html`.
+
 ## NEON REGENT (`neonregent.html`) — in development
 
 Top-down open-world game (working title) in the rainy neon city of HALOGEN, built on the look and tech of IRONCLAD.
@@ -855,6 +902,9 @@ screen.
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
 - `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, specials, display, art, 3D view)
 - `longshot.html` + `longshot/` — LONGSHOT sniper (ballistics, city, bodies, mutants, vehicles, rules, crates and barrels, meshes, 3D view, readouts)
+- `comix.html` + `assets/comix/` + `shared/comix.css` — start page and look of the COMIX Edition
+- `baxhand.html` + `baxhand/` — BAXHAND tennis (data, ball flight, rules, opponents, sound, meshes, figures, 3D view, effects, comic lettering, menus)
+- `assets/comix/sound/` + `tools/sound-packer/pack-comix.py` — BAXHAND recordings, their sources and the packer
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic

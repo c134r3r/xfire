@@ -41,6 +41,16 @@ suite(async ({ ok, open, mode }) => {
   s = await state(page);
   ok('left and right again', s.sel === 'underworks' && s.title === 'UNDERWORKS' && s.play === 'underworks.html', s);
 
+  await page.keyboard.press('ArrowUp');
+  ok('arrow up: the way to the COMIX Edition', await page.evaluate(() => document.activeElement.id === 'edition' && document.activeElement.getAttribute('href') === 'comix.html') && fs.existsSync(path.join(ROOT, 'comix.html')));
+  await page.keyboard.press('Enter');
+  ok('Enter opens it', await leftFor(page, 'comix.html'));
+  await page.goBack(); await page.waitForURL((u) => u.pathname.endsWith('/index.html')); await frames(page, 4);
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
+  await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowDown');
+  s = await state(page);
+  ok('arrow down: back to the games', s.sel === 'underworks', s);
+
   await page.keyboard.press('Enter');
   ok('Enter starts it', await leftFor(page, 'underworks.html'));
   await page.waitForURL((u) => u.pathname.endsWith('/underworks.html'));   // loaded: going back in the middle of a page change fails now and then

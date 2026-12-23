@@ -1,0 +1,40 @@
+/* XFIRE Collection: COMIX Edition - the look its games and its start page share: ink outlines,
+   hard shadows, printed dots, hand lettering. Opt in with class="cx" on the element that holds
+   the menu. A page may set --accent. Used instead of shared/ui.css, not on top of it. */
+@font-face { font-family: "Bangers"; font-weight: 400; font-display: swap; src: url("../assets/fonts/bangers-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Comic Neue"; font-weight: 700; font-display: swap; src: url("../assets/fonts/comic-neue-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  --accent: #ffd23a; --ink: #20141c; --paper: #fff4dc; --white: #fffdf6;
+  --yellow: #ffd23a; --red: #ff4d2e; --teal: #19b5b0; --purple: #7b4bd0; --pink: #ff6fae; --sand: #f3b65c;
+  --loud: "Bangers", "Barlow Condensed", Impact, sans-serif;
+  --say: "Comic Neue", "Comic Sans MS", "Segoe UI", sans-serif;
+  --line: 4px;
+  --dots: radial-gradient(circle at 50% 50%, rgba(32, 20, 28, 0.16) 0 24%, transparent 26%) 0 0 / 10px 10px;
+}
+
+.cx { font: 700 17px/1.4 var(--say); color: var(--ink); -webkit-font-smoothing: antialiased; }
+.cx h1, .cx h2, .cx h3, .cx p { margin: 0; font-weight: 400; }
+/* painted letters with an ink outline and a hard shadow */
+.cx .title { font: 400 clamp(56px, min(15vh, 18.5vw), 150px)/0.86 var(--loud); letter-spacing: 0.015em; text-transform: uppercase; color: var(--accent); -webkit-text-stroke: clamp(9px, 1.7vh, 16px) var(--ink); paint-order: stroke fill; filter: drop-shadow(0.05em 0.055em 0 var(--ink)); transform: rotate(-3deg); transform-origin: 0 60%; }
+.cx .title em { font-style: normal; color: var(--red); }
+.cx .head { font: 400 clamp(30px, 5.4vh, 50px)/1 var(--loud); letter-spacing: 0.02em; color: var(--white); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+/* the narrator's box */
+.cx .cap { display: inline-block; background: var(--yellow); border: 3px solid var(--ink); padding: 5px 13px 6px; box-shadow: 4px 4px 0 var(--ink); }
+.cx .sheet { background: var(--dots), var(--paper); border: 5px solid var(--ink); box-shadow: 9px 9px 0 rgba(32, 20, 28, 0.9); padding: 26px 30px 30px; }
+.cx .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 3px 26px 0; border: var(--line) solid var(--ink); border-radius: 0; background: var(--accent); color: var(--ink); font: 400 27px/1 var(--loud); letter-spacing: 0.035em; text-decoration: none; cursor: pointer; box-shadow: 5px 5px 0 var(--ink); transform: skewX(-5deg); transition: transform 0.08s, box-shadow 0.08s, filter 0.12s; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.cx .btn:hover { filter: brightness(1.08) saturate(1.1); transform: skewX(-5deg) translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ink); }
+.cx .btn:active { transform: skewX(-5deg) translate(4px, 4px); box-shadow: 1px 1px 0 var(--ink); }
+.cx .btn.second { background: var(--white); }
+.cx .btn.small { min-height: 44px; font-size: 21px; padding: 2px 18px 0; }
+.cx .btn[aria-disabled] { filter: grayscale(0.7); opacity: 0.6; cursor: default; }
+.cx .btn:focus-visible, .cx a:focus-visible, .cx button:focus-visible, .cx [tabindex]:focus-visible { outline: 5px solid var(--teal); outline-offset: 3px; }
+.cx .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.cx .key { display: inline-block; min-width: 26px; padding: 1px 8px; margin-right: 3px; border: 2.5px solid var(--ink); border-bottom-width: 5px; border-radius: 7px; background: var(--white); font: 400 17px/21px var(--loud); letter-spacing: 0.03em; text-align: center; }
+/* a few choices, one of them taken */
+.cx .choice { display: inline-flex; border: 3px solid var(--ink); background: var(--white); }
+.cx .choice button { min-height: 42px; padding: 2px 15px 0; border: 0; border-right: 3px solid var(--ink); background: none; color: var(--ink); font: 400 20px/1 var(--loud); letter-spacing: 0.03em; cursor: pointer; }
+.cx .choice button:last-child { border-right: 0; }
+.cx .choice button.on { background: var(--red); color: var(--white); }
+@media (max-height: 560px) { .cx .title { font-size: clamp(48px, 17vh, 80px); -webkit-text-stroke-width: 9px; } .cx .btn { min-height: 42px; font-size: 21px; padding: 2px 16px 0; } .cx .sheet { padding: 14px 18px 18px; } .cx { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .cx *, .cx *::before, .cx *::after { animation: none !important; transition: none !important; } }
