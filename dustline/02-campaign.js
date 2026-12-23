@@ -208,7 +208,7 @@ const Camp = {
     return !a || a.side === side;
   },
   recruit(side, type) {
-    const s = this.s, cap = this.capital(side), cost = UNIT[type].cost;
+    const s = this.s, cost = UNIT[type].cost;
     const r = this.recruitRegion(side, type);
     if (r < 0 || s.oil[side] < cost) return false;
     let a = this.armyAt(r);

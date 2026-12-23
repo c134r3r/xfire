@@ -23,7 +23,7 @@ vec3 lit(vec3 alb, vec3 N, vec3 P, float ao, float sh){
 const VSB = `uniform mat4 uVP;`;
 // a row of the bone texture holds one figure: 3 texels per bone, then tint + seed, ground plane, state, glow
 // Bodies use 15 bones; behind them: 45-47 wounds, 48 heat + dye of the cloth, 49 shirt and where it ends.
-const BONES = 20, ROW = 64, ROWS_MAX = 256, ASH = 520, MARKS = 160;
+const ROW = 64, ROWS_MAX = 256, ASH = 520, MARKS = 160;
 const VSF = VSB + `uniform highp sampler2D uB; uniform int uRow; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c; layout(location=3) in vec4 k;
 mat3x4 bone(int b,int r){ return mat3x4(texelFetch(uB,ivec2(b*3,r),0),texelFetch(uB,ivec2(b*3+1,r),0),texelFetch(uB,ivec2(b*3+2,r),0)); }
 mat3x4 pose(int r){ return k.z<.004?bone(int(k.x),r):bone(int(k.x),r)*(1.-k.z)+bone(int(k.y),r)*k.z; }
@@ -521,7 +521,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     K.bind(this.rt.f, this.W, this.H); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.clearStencil(0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     // behind the scope only the lens is seen: the rest of the window, more than half of it, is not drawn at all
     if (inside) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const q = Math.ceil(this.rad * 1.03); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, Math.floor(this.W / 2) - q), Math.max(0, Math.floor(this.H / 2) - q), q * 2, q * 2); }
-    const sky = () => { const c = K.cur; for (const k in air) if (k[0] === 'u') { if (air[k].length) K.f3(k, air[k]); else K.f1(k, air[k]); } K.f3('uMuz', (G.gunner && this.gunMuzzle) || this.muzzle || [0, 0, 0]); K.f1('uMuzK', this.flash * air.muz); };
+    const sky = () => { for (const k in air) if (k[0] === 'u') { if (air[k].length) K.f3(k, air[k]); else K.f1(k, air[k]); } K.f3('uMuz', (G.gunner && this.gunMuzzle) || this.muzzle || [0, 0, 0]); K.f1('uMuzK', this.flash * air.muz); };
     const use = (k) => { K.use(this.P(k)); sky(); const c = K.cur; if (c.uVP) gl.uniformMatrix4fv(c.uVP, false, VP); if (c.uSM) gl.uniformMatrix4fv(c.uSM, false, this.sm.m); if (c.uFire) gl.uniform4fv(c.uFire, this.fires); K.f3('uEye', eye); K.f3('uSun', SUN); K.f1('uFogK', inside ? air.scopeK : 1); K.f1('uT', G.t); K.tex(0, 'uN', this.noise); K.tex(1, 'uS', this.sm.t); K.f3('uR', r); K.f3('uU', u); };
     const lumps = (o, c) => { gl.bindVertexArray(o.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.ballN, c); };
     // what stands right before the eye comes first: the city behind it need not be shaded
