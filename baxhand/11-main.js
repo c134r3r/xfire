@@ -84,7 +84,7 @@ const UI = {
   },
   pause(on) { if (on === this.paused || (on && !this.playing())) return; this.paused = on; Input.clear(); if (on) { showFx(); this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); } else { this.open(null); clock.reset(); if (Snd.ac) Snd.ac.resume(); } },
   over(w) {
-    const m = this.match, S = Game.stats, P = Game.players, won = w === 0, two = m.mode === 'two', cup = m.mode === 'cup', last = cup && m.round === 2; let title = two ? P[w].st.name + ' wins' : won ? 'You win!' : 'You lose!', note = pick(TAUNTS[P[w].who][0]), next = 'Rematch';
+    const m = this.match, S = Game.stats, P = Game.players, won = w === 0, two = m.mode === 'two', cup = m.mode === 'cup', last = cup && m.round === 2; let title = two ? P[w].st.name + ' wins' : won ? 'You win!' : 'You lose!', note = deal(TAUNTS[P[w].who][0]), next = 'Rematch';
     if (cup) { if (won && last) { const c = store.get('cups', {}); c[P[0].who] = (c[P[0].who] || 0) + 1; store.set('cups', c); store.set('cup', null); title = 'The cup is yours!'; note = 'One golden hubcap, only slightly radioactive.'; next = 'Another cup'; } else if (won) { store.set('cup', { who: P[0].who, round: m.round + 1 }); title = 'Round ' + (m.round + 1) + ' won!'; const f = ORDER.filter((q) => q !== P[0].who)[m.round + 1]; note = 'Next: ' + MUTANTS[f].name + ', and ' + (m.round ? 'nuclear' : 'mean') + '.'; next = 'Next round'; } else { note = 'The cup is patient. ' + P[1].st.name + ' waits.'; next = 'Try again'; } }
     this.next = () => { if (cup) this.cup(P[0].who, won ? (last ? 0 : m.round + 1) : m.round); else this.go(m); }; $('overTitle').textContent = title; $('overNote').textContent = note; $('nextBtn').textContent = next; $('overScreen').style.setProperty('--c', P[w].st.color);
     const row = (n, a, b) => `<tr><td>${a}</td><th>${n}</th><td>${b}</td></tr>`; $('overStats').innerHTML = `<tr class="names"><td>${P[0].st.name.replace('&', '&amp;')}</td><th></th><td>${P[1].st.name.replace('&', '&amp;')}</td></tr>` + row('Games', ...Game.games) + row('Points', ...S.points) + row('Perfect hits', ...S.perfect) + row('Fastest ball', S.fastest[0] + ' km/h', S.fastest[1] + ' km/h') + row('Falls', ...S.falls) + `<tr class="both"><td colspan="3">Longest rally ${S.longest}, explosions ${S.booms}</td></tr>`;
@@ -120,7 +120,7 @@ const Show = {
   // the face that belongs to the point: whoever got hurt, else whoever won it
   closeUp(w) {
     const L = UI.actors[other(w)], W = UI.actors[w], hurt = L.P.state === 'down' || L.P.state === 'air' || L.P.state === 'slip' || L.P.state === 'ouch' || L.P.soot > 0.5, a = hurt ? L : W, P = a.P, up = innerHeight > innerWidth, right = P.p[0] < 0; a.gaze = [P.p[0], P.p[1] + P.face * 6, 1.6];
-    Snd.ui('page'); const rect = up ? [right ? 0.36 : 0.04, P.id ? 0.42 : 0.16, 0.6, 0.27] : [right ? 0.68 : 0.04, 0.2, 0.28, 0.5], t = pick(TAUNTS[P.who][hurt ? 1 : 0]); Snd.voice(t, { pitch: { gertie: 95, hank: 150, twins: 170, spitney: 270 }[P.who], vol: 0.2, pan: right ? 0.4 : -0.4 });
+    Snd.ui('page'); const rect = up ? [right ? 0.36 : 0.04, P.id ? 0.42 : 0.16, 0.6, 0.27] : [right ? 0.68 : 0.04, 0.2, 0.28, 0.5], t = deal(TAUNTS[P.who][hurt ? 1 : 0]); Snd.voice(t, { pitch: { gertie: 95, hank: 150, twins: 170, spitney: 270 }[P.who], vol: 0.2, pan: right ? 0.4 : -0.4 });
     UI.panel = { t: 0, a, hurt, home: rect, rect, poly: right ? [0, 0.09, 0.93, 1] : [0.07, 0, 1, 0.91], edge: 8, from: right ? 1 : -1, text: t, list: [a], color: hex3(PAPER[ORDER.indexOf(P.who)]) };
   },
   panel(dt) { const p = UI.panel; if (!p) return []; p.t += dt; const k = easeOut(p.t / 0.22), [x, y, w, h] = p.home; p.rect = [x + p.from * (1 - k) * 0.45, y, w, h]; const cam = portrait(p.a, w * innerWidth / (h * innerHeight), { close: p.hurt ? 1 : 0.15, side: p.from * -0.4, color: p.color }); p.cam = p.eye ? { ...cam, eye: mix3(p.eye, cam.eye, 0.15), at: mix3(p.at, cam.at, 0.2) } : cam; p.eye = p.cam.eye; p.at = p.cam.at; return [p]; }
@@ -187,4 +187,4 @@ const fonts = document.fonts ? Promise.race([Promise.all([document.fonts.load('4
 UI.options(); Hud.init(); UI.open('menuScreen');
 fonts.then(() => { Comic.init(); View.onstop = fail; if (!View.init($('game'))) { fail(); return; } Fx.init(); Hints.init(); UI.menu(); document.body.classList.add('ready'); requestAnimationFrame(frame); });
 // for the checks in tools/collection-tests
-window.__baxhand = { Game, View, UI, Comic, Hud, Hints, Input, Fx, Snd, Music, Show, Actor, MUTANTS, ORDER, KINDS, LEVELS, HECKLES, TAUNTS, MODEL, COURT, Flight, TICK, picture, store };
+window.__baxhand = { Game, View, UI, Comic, Hud, Hints, Input, Fx, Snd, Music, Show, Actor, MUTANTS, ORDER, KINDS, LEVELS, HECKLES, TAUNTS, deal, MODEL, COURT, Flight, TICK, picture, store };

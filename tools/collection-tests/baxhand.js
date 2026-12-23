@@ -77,6 +77,24 @@ suite(async ({ ok, open, mode }) => {
   const src = fs.readFileSync(path.join(ROOT, 'baxhand/05-audio.js'), 'utf8'), body = src.replace(/^ *FIRST:.*$/m, '') + fs.readFileSync(path.join(ROOT, 'baxhand/11-main.js'), 'utf8'), unused = snd.names.filter((n) => !new RegExp(`'${n}'`).test(body)), missing = [...src.matchAll(/(?:play|react|ui)\('([a-z]+)'/g)].map((m) => m[1]).filter((n) => !snd.names.includes(n));
   ok('sound: every group is used, none is missing', !unused.length && !missing.length, { unused, missing });
 
+  // ---------- what the stands and the mutants say ----------
+  const words = await page.evaluate(() => { const { HECKLES, TAUNTS, ORDER, deal } = __baxhand, taunts = ORDER.flatMap((w) => TAUNTS[w].map((l, i) => [w + (i ? ' lost' : ' won'), l])), groups = [...Object.entries(HECKLES), ...taunts], all = groups.flatMap(([, l]) => l);
+    const short = [...Object.entries(HECKLES).filter(([k, l]) => l.length < (k === 'idle' ? 25 : 10)), ...taunts.filter(([, l]) => l.length < 6)].map(([k, l]) => k + ' ' + l.length);
+    const wrong = all.filter((t) => t.length > 46 || t !== t.toUpperCase()), twice = all.filter((t, i) => all.indexOf(t) !== i);
+    // three times through every group: each round has every line once, and none follows itself
+    const repeats = groups.filter(([, l]) => { const got = Array.from({ length: l.length * 3 }, () => deal(l)); return got.some((t, i) => t === got[i - 1]) || [0, 1, 2].some((r) => new Set(got.slice(r * l.length, (r + 1) * l.length)).size !== l.length); }).map(([k]) => k);
+    return { perfect: !!HECKLES.perfect, matchpoint: !!HECKLES.matchpoint, short, wrong, twice, repeats }; });
+  ok('words: enough in every group, at most 46 capital letters each, none written twice', words.perfect && words.matchpoint && !words.short.length && !words.wrong.length && !words.twice.length, words);
+  ok('words: no line comes again before its group is through', !words.repeats.length, words.repeats);
+  // which calls the stands are asked for, and when
+  const calls = await page.evaluate(async () => { const { Game, Comic } = __baxhand, real = Comic.heckle, heard = [], rnd = Math.random, wait = () => new Promise((r) => setTimeout(r, 800)), out = {}; Comic.heckle = (k) => heard.push(k); Math.random = () => 0.1;
+    try {
+      for (const [name, pts, games] of [['matchpoint', [2, 0], [1, 0]], ['gamepoint', [2, 0], [0, 0]], ['game', [3, 3], [1, 0]]]) { T.match(['hank', 'gertie']); Game.phase = 'rally'; Game.pts = pts.slice(); Game.games = games.slice(); heard.length = 0; Game.point(name === 'game' ? 1 : 0, 'miss', Game.balls[0]); await wait(); out[name] = heard.slice(); }
+      T.match(['hank', 'gertie']); heard.length = 0; Game.emit('hit', Game.players[0], Game.balls[0], { perfect: true, pow: 1 }); await wait(); out.perfect = heard.slice();
+    } finally { Comic.heckle = real; Math.random = rnd; }
+    return out; });
+  ok('words: one point from the match the stands say so, and they cheer a perfect hit', calls.matchpoint.includes('matchpoint') && !calls.gamepoint.includes('matchpoint') && !calls.game.includes('matchpoint') && calls.perfect.includes('perfect'), calls);
+
   // ---------- pause ----------
   await page.evaluate(() => { T.match(['twins', 'spitney']); __baxhand.View.on = true; }); await page.keyboard.press('KeyP'); s = await now(); const t0 = await page.evaluate(() => __baxhand.Game.t); await page.waitForTimeout(400);
   ok('P stops the match, Resume is chosen', s.screen === 'pauseScreen' && s.focus === 'resumeBtn' && t0 === await page.evaluate(() => __baxhand.Game.t), s);

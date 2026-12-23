@@ -54,11 +54,11 @@ Entscheidung braucht, steht ganz unten und wird nicht einfach angefangen.
 
 ## 2. Mehr zu pöbeln
 
-- [ ] `HECKLES` in `01-data.js`: jede Gruppe auf mindestens 10 Zeilen, `idle` auf 25. Heute stehen dort 3 bis 4, auch bei den neuen
+- [x] `HECKLES` in `01-data.js`: jede Gruppe auf mindestens 10 Zeilen, `idle` auf 25. Heute stehen dort 3 bis 4, auch bei den neuen
   `cold`, `dump` und `ice`. Neue Gruppen `perfect` und `matchpoint`, ausgelöst in `Comic.listen()`.
-- [ ] `TAUNTS`: je Mutant 6 Zeilen nach gewonnenem und 6 nach verlorenem Punkt (heute 2 bis 3), im Ton der Figur (`line` in `MUTANTS`).
-- [ ] Keine Zeile zweimal, bevor die Gruppe durch ist (`heckle` zieht heute mit `pick` jedes Mal neu).
-- [ ] Regeln: höchstens 46 Zeichen, Großbuchstaben, derb statt grausam, keine echten Namen.
+- [x] `TAUNTS`: je Mutant 6 Zeilen nach gewonnenem und 6 nach verlorenem Punkt (heute 2 bis 3), im Ton der Figur (`line` in `MUTANTS`).
+- [x] Keine Zeile zweimal, bevor die Gruppe durch ist (`heckle` zieht heute mit `pick` jedes Mal neu).
+- [x] Regeln: höchstens 46 Zeichen, Großbuchstaben, derb statt grausam, keine echten Namen.
 - Fertig, wenn `baxhand.js` Länge, Dopplungen und die Reihenfolge ohne Wiederholung prüft.
 
 ## 3. Eigener Jubel, eigener Ärger
