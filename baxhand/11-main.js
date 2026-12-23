@@ -38,9 +38,9 @@ const Input = {
 const PAPER = ['#ffb3d3', '#c5e88f', '#ffc98a', '#8fe3da'];
 const stand = (id, who, x = 0, y = 0, face = -1) => ({ id, who, st: MUTANTS[who], face, side: -face, p: [x, y], v: [0, 0], z: 0, vz: 0, state: '', t: 0, dur: 1, swing: null, holding: false, charge: 0, cramp: 0, long: 0, soot: 0, hand: 1, in: {} });
 // a camera in front of a figure so that it fills a panel of the given shape
-function portrait(a, asp, { close = 1, side = 0.35, color, up = 0 } = {}) {
+function portrait(a, asp, { close = 1, side = 0.35, color, up = 0, room = 1 } = {}) {     // room: more air above and beside, the feet stay at the edge
   const P = a.P, M = a.rig.M, s = M.scale, lying = Math.abs(a.lie) > 0.6, H = M.top * s, D = 6, mid = lying ? 0.3 : H * lerp(0.74, 0.46, close) + up, hh = lying ? 1.25 : H * lerp(0.34, 0.52, close), w = lying ? 1.3 : lerp(0.75, 1.3, close) * s;
-  const at = [P.p[0], P.p[1], P.z + mid], eye = lying ? [at[0] + 0.8, at[1] + P.face * 4, 4.4] : [at[0] + side * D * 0.3, at[1] + P.face * D, at[2] + 0.3]; return { eye, at, fov: 2 * Math.atan(Math.max(hh, w / asp) / D) / DEG, color };
+  const at = [P.p[0], P.p[1], P.z + mid + hh * (room - 1)], eye = lying ? [at[0] + 0.8, at[1] + P.face * 4, 4.4] : [at[0] + side * D * 0.3, at[1] + P.face * D, at[2] + 0.3]; return { eye, at, fov: 2 * Math.atan(Math.max(hh, w / asp) * room / D) / DEG, color };
 }
 
 const UI = {
@@ -172,7 +172,7 @@ function picture(dt) {
   if (UI.screen === 'pickScreen') { View.bare = true; list = UI.gallery; panels = UI.gallery.map((a, i) => { const r = $('card' + i).querySelector('.art').getBoundingClientRect(); a.update(dt, null); a.gaze = [a.P.p[0] + Math.sin(View.t * 0.6 + i) * 2, -6, 1.6]; return { rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.08, 0.92, 1], edge: 7, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[i]), side: i === UI.focus ? 0 : 0.35 }) }; }); Comic.quiet = 1; }
   else {
     between.in(clock.alpha); for (const a of list) a.update(dt, Game); Fx.step(dt); if (Game.demo) cam = Show.menuCam(); else { cam = View.playCam(dt); if (Game.phase === 'intro') { UI.intro += dt; panels = Show.versus(UI.intro); if (UI.intro < 2.3 && panels.length) cam = null; } else { UI.vs = 0; panels = Show.panel(dt); } }
-    if (UI.screen === 'overScreen') { const r = $('overArt').getBoundingClientRect(), a = UI.actors[Game.winner]; if (r.width > 40) panels = [{ rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.07, 0.93, 1], edge: 9, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[ORDER.indexOf(a.who)]), up: 0.15 }) }]; }
+    if (UI.screen === 'overScreen') { const r = $('overArt').getBoundingClientRect(), a = UI.actors[Game.winner]; if (r.width > 40) panels = [{ rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.07, 0.93, 1], edge: 9, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[ORDER.indexOf(a.who)]), up: 0.15, room: 1.35 }) }]; }
   }
   document.body.classList.toggle('vs', UI.vs > 0); View.render(dt, { list, cam, panels }); if (UI.screen !== 'pickScreen') between.out(); Comic.panels = panels; Comic.draw(dt); Hud.draw(); Hints.draw(dt);
 }
