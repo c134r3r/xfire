@@ -169,6 +169,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
 .kmeta { font-size: 12px; color: #8fd0ff; margin: 6px 0 0; min-height: 18px; }
 @media (max-width: 760px) { .kcols { grid-template-columns: 1fr; } }
 
+.solokeys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+#pauseKb .hint { margin: 4px 0 8px; }
+
 /* ---------- Screens ---------- */
 .overlay { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: center; padding: 14px; background: radial-gradient(ellipse at center, rgba(14,9,8,0.5), rgba(6,4,4,0.92)); }
 .hidden { display: none !important; }
@@ -281,8 +284,8 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
     <div class="levels" id="levelSelect"></div>
     <div class="controls">
       <div id="kbControls">
-        <div><span class="key">&larr;</span><span class="key">&rarr;</span><span class="key">A</span><span class="key">D</span> run &nbsp; <span class="key">&uarr;</span><span class="key">&darr;</span> aim, crouch &nbsp; <span class="key">Space</span><span class="key">K</span> jump</div>
-        <div><span class="key">J</span><span class="key">X</span> fire &nbsp; <span class="key">L</span><span class="key">C</span> smash &nbsp; <span class="key">Shift</span> dash &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+        <div><span class="key" data-solo="up">W</span><span class="key" data-solo="left">A</span><span class="key" data-solo="down">S</span><span class="key" data-solo="right">D</span> run, aim, crouch &nbsp; <span class="key" data-solo="jump">.</span> jump &nbsp; <span class="key" data-solo="fire">M</span> fire</div>
+        <div><span class="key" data-solo="melee">N</span> smash &nbsp; <span class="key" data-solo="dash">,</span> dash &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">T</span> mute</div>
       </div>
       <div id="coopControls" class="hidden">
         <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim &nbsp; <span class="key">Space</span> jump &nbsp; <span class="key">F</span> fire</div>
@@ -292,7 +295,7 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
       <div id="touchControls" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
     </div>
     <details class="more"><summary>Tips and controllers</summary>
-      <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or press <span class="key">&darr;</span> and jump in the air to stomp it.</div>
+      <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or hold down and jump in the air to stomp it.</div>
       <div class="hint">Controller: press any button once so the browser sees it. Stick moves, &#10005; jumps, &#9633; fires, &#9675; smashes, R1 dashes, Options pauses. In co-op the first pad is P1, the second P2.</div>
       <div class="hint">Fullscreen: <span class="key">Alt</span><span class="key">Enter</span> or the button. On a TV over HDMI the picture renders in the screen's own resolution.</div>
     </details>
@@ -353,15 +356,16 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
     <div class="pause-help hidden" id="pauseHelp">
       <div class="controls">
         <div id="pauseKb">
-          <div><span class="key">&larr;</span><span class="key">&rarr;</span><span class="key">A</span><span class="key">D</span> run &nbsp; <span class="key">&uarr;</span><span class="key">&darr;</span> aim, crouch &nbsp; <span class="key">Space</span><span class="key">K</span> jump</div>
-          <div><span class="key">J</span><span class="key">X</span> fire &nbsp; <span class="key">L</span><span class="key">C</span> smash &nbsp; <span class="key">Shift</span> dash &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
+          <div class="solokeys" id="soloKeys"></div>
+          <div class="hint">Click a key to change it, then press the new one. <span class="key">P</span> pause &nbsp; <span class="key">T</span> mute</div>
+          <button class="kbtn" id="soloReset">Default keys</button>
         </div>
         <div id="pauseCoop" class="hidden">
           <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim &nbsp; <span class="key">Space</span> jump &nbsp; <span class="key">F</span> fire</div>
           <div><b style="color:#ff8ec0">P2</b> <span class="key">&larr;</span><span class="key">&uarr;</span><span class="key">&darr;</span><span class="key">&rarr;</span> move, aim &nbsp; <span class="key">.</span> jump &nbsp; <span class="key">/</span> fire</div>
         </div>
         <div id="pauseTouch" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
-        <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or press <span class="key">&darr;</span> and jump in the air to stomp it.</div>
+        <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or hold down and jump in the air to stomp it.</div>
       </div>
       <div class="actions"><button class="btn secondary" id="helpBackBtn">Back</button></div>
     </div>
@@ -1305,9 +1309,8 @@ const Chip = {
 // ============================================================
 // INPUT - keyboard, and stick + buttons on touch
 // ============================================================
-const keys = {};
-// Per-player input. Solo uses slot 0 only (keys by name, touch). Co-op reads
-// two fixed key sets by physical key position (e.code), see COOP_KEYS.
+// Per-player input. Solo uses slot 0 only (SOLO_KEYS, touch). Co-op reads two
+// key sets, see COOP_KEYS. Both go by physical key position (e.code).
 const PIN = [0, 1].map(() => ({
   inp: { left: false, right: false, up: false, down: false, jump: false, fire: false, melee: false, dash: false },
   prs: { jump: 0, melee: 0, dash: 0 }   // edge buffers (ticks left)
@@ -1328,49 +1331,60 @@ const COOP_KEYS = (() => {
   return b;
 })();
 function saveCoopKeys() { try { localStorage.setItem('underworks_coopkeys', JSON.stringify(COOP_KEYS)); } catch { /* private mode */ } }
-const KEYMAP = {
-  arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right',
-  arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
-  ' ': 'jump', k: 'jump', z: 'jump',
-  j: 'fire', x: 'fire',
-  l: 'melee', c: 'melee',
-  shift: 'dash', ';': 'dash'
+// Solo keys, by physical position (e.code); changeable in the pause menu under Controls.
+const SOLO_ACTIONS = ['up', 'left', 'down', 'right', 'jump', 'fire', 'melee', 'dash'];
+const SOLO_DEFAULT = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Period', fire: 'KeyM', melee: 'KeyN', dash: 'Comma' };
+const SOLO_KEYS = (() => {
+  const b = Object.assign({}, SOLO_DEFAULT);
+  try {
+    const sv = JSON.parse(localStorage.getItem('underworks_solokeys') || 'null');
+    if (sv) for (const a of SOLO_ACTIONS) if (typeof sv[a] === 'string') b[a] = sv[a];
+  } catch { /* private mode */ }
+  return b;
+})();
+function saveSoloKeys() { try { localStorage.setItem('underworks_solokeys', JSON.stringify(SOLO_KEYS)); } catch { /* private mode */ } }
+// further keys that work as long as they are not given to something else
+const SOLO_ALSO = {
+  ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
+  Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'fire', KeyX: 'fire',
+  KeyL: 'melee', KeyC: 'melee', ShiftLeft: 'dash', ShiftRight: 'dash'
 };
+const soloAction = code => SOLO_ACTIONS.find(a => SOLO_KEYS[a] === code) || SOLO_ALSO[code];
 const touchState = { stick: { x: 0, y: 0 }, buttons: {} };
 let anyKeyCb = null;
 
-let coopKeyCapture = null;   // set by the co-op key screen while a key is being rebound
+let keyCapture = null;       // set while a key is being rebound (co-op key screen, pause menu)
 let coopKeyTest = null;      // called on every key event while the key screen is open
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (coopKeyCapture) {          // rebinding: swallow the key
+  if (keyCapture) {          // rebinding: swallow the key
     e.preventDefault();
-    if (!e.repeat) coopKeyCapture(e.code);
+    if (!e.repeat) keyCapture(e.code);
     return;
   }
   if (anyKeyCb && !e.repeat) { anyKeyCb(); }
   if (k === 'p' || k === 'escape') { if (!coopKeyTest) togglePause(); return; }
-  if (k === 'm') { Snd.toggleMute(); return; }
+  if (k === 't') { Snd.toggleMute(); return; }
   if (k === 'enter' && e.altKey) { e.preventDefault(); toggleFullscreen(); return; }
   if (!codeDown[e.code]) {
+    const a = soloAction(e.code);
+    if (!(G && G.coop) && pressed[a] !== undefined) pressed[a] = 8;
     // co-op edge buffers (jump)
     for (let s = 0; s < 2; s++) for (const a in COOP_KEYS[s]) if (COOP_KEYS[s][a] === e.code && PIN[s].prs[a] !== undefined) PIN[s].prs[a] = 8;
   }
   codeDown[e.code] = true;
-  if (!keys[k] && KEYMAP[k] && pressed[KEYMAP[k]] !== undefined) pressed[KEYMAP[k]] = 8;
-  keys[k] = true;
   if ((state === 'play' || state === 'intro') && (k === ' ' || k.startsWith('arrow') || (G && G.coop))) e.preventDefault();   // menus keep their keys
   if (coopKeyTest) coopKeyTest();
 });
-window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; codeDown[e.code] = false; if (coopKeyTest) coopKeyTest(); });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in codeDown) codeDown[k] = false; });
+window.addEventListener('keyup', e => { codeDown[e.code] = false; if (coopKeyTest) coopKeyTest(); });
+window.addEventListener('blur', () => { for (const k in codeDown) codeDown[k] = false; });
 
 function readInput() {
   for (const pi of PIN) for (const a in pi.inp) pi.inp[a] = false;
   if (G && G.coop) {
     for (let s = 0; s < 2; s++) for (const a of COOP_ACTIONS) if (codeDown[COOP_KEYS[s][a]]) PIN[s].inp[a] = true;
   } else {
-    for (const k in keys) if (keys[k] && KEYMAP[k]) input[KEYMAP[k]] = true;
+    for (const c in codeDown) { const a = codeDown[c] && soloAction(c); if (a) input[a] = true; }
     const s = touchState.stick;
     if (s.x < -0.38) input.left = true;
     if (s.x > 0.38) input.right = true;
@@ -6512,6 +6526,8 @@ function showPause(on) {
 }
 // the controls list from the pause menu
 function showPauseHelp(on) {
+  keyCapture = null;
+  if (on) buildSoloKeys();
   document.getElementById('pauseMenu').classList.toggle('hidden', on);
   document.getElementById('pauseHelp').classList.toggle('hidden', !on);
 }
@@ -6571,7 +6587,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 let coopLevel = 0;
 const keyNames = {};
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
-  navigator.keyboard.getLayoutMap().then(m => { m.forEach((v, k) => { keyNames[k] = v.toUpperCase(); }); buildCoopKeys(); }).catch(() => {});
+  navigator.keyboard.getLayoutMap().then(m => { m.forEach((v, k) => { keyNames[k] = v.toUpperCase(); }); buildCoopKeys(); showSoloKeys(); }).catch(() => {});
 }
 function keyLabel(code) {
   if (keyNames[code]) return keyNames[code];
@@ -6579,6 +6595,32 @@ function keyLabel(code) {
   return m[code] || code.replace(/^Key|^Digit|^Numpad/, c => c === 'Numpad' ? 'NUM ' : '');
 }
 const ACT_NAMES = { up: 'AIM UP', left: 'LEFT', down: 'DOWN / CROUCH', right: 'RIGHT', jump: 'JUMP', fire: 'FIRE' };
+const SOLO_NAMES = { up: 'AIM UP', left: 'LEFT', down: 'CROUCH', right: 'RIGHT', jump: 'JUMP', fire: 'FIRE', melee: 'SMASH', dash: 'DASH' };
+function showSoloKeys() {
+  for (const el of document.querySelectorAll('[data-solo]')) el.textContent = keyLabel(SOLO_KEYS[el.dataset.solo]);
+}
+function buildSoloKeys() {
+  showSoloKeys();
+  const el = document.getElementById('soloKeys');
+  el.innerHTML = SOLO_ACTIONS.map(a => `<div class="krow"><span>${SOLO_NAMES[a]}</span><button class="kbtn" data-a="${a}">${keyLabel(SOLO_KEYS[a])}</button></div>`).join('');
+  for (const b of el.querySelectorAll('.kbtn')) b.addEventListener('click', () => {
+    buildSoloKeys();   // drop a row that was still waiting
+    const a = b.dataset.a, row = el.querySelector(`.kbtn[data-a="${a}"]`);
+    row.classList.add('wait'); row.textContent = '...';
+    keyCapture = (code) => {
+      keyCapture = null;
+      if (!['Escape', 'KeyP', 'KeyT'].includes(code)) {   // taken by the menu, pause and mute
+        // a key can only do one job: swap with whoever had it
+        for (const x of SOLO_ACTIONS) if (SOLO_KEYS[x] === code) SOLO_KEYS[x] = SOLO_KEYS[a];
+        SOLO_KEYS[a] = code;
+        saveSoloKeys();
+      }
+      buildSoloKeys();
+      el.querySelector(`.kbtn[data-a="${a}"]`).focus();
+    };
+  });
+}
+document.getElementById('soloReset').addEventListener('click', () => { Object.assign(SOLO_KEYS, SOLO_DEFAULT); saveSoloKeys(); keyCapture = null; buildSoloKeys(); });
 function padLabel(i) { return PAD_NAMES[i] || 'B' + i; }
 function buildPadBind() {
   for (const a of ['jump', 'fire']) {
@@ -6595,8 +6637,8 @@ function buildCoopKeys() {
   }
   for (const b of document.querySelectorAll('#coopScreen .kcol .kbtn')) b.addEventListener('click', () => {
     b.classList.add('wait'); b.textContent = '...';
-    coopKeyCapture = (code) => {
-      coopKeyCapture = null;
+    keyCapture = (code) => {
+      keyCapture = null;
       const s = +b.dataset.s, a = b.dataset.a;
       if (code !== 'Escape') {
         // a key can only do one job: swap with whoever had it
@@ -6630,7 +6672,7 @@ function openCoopScreen(level) {
   buildCoopKeys();
 }
 function closeCoopScreen() {
-  coopKeyTest = null; coopKeyCapture = null;
+  coopKeyTest = null; keyCapture = null;
   document.getElementById('coopScreen').classList.add('hidden');
 }
 document.getElementById('coopGo').addEventListener('click', () => { closeCoopScreen(); startGame(coopLevel, false, true); });
@@ -6643,6 +6685,7 @@ document.getElementById('musicBtn').addEventListener('click', () => {
   if (state === 'menu') { Snd.init(); Chip.play('level'); setTimeout(() => { if (state === 'menu') Chip.stop(); }, 4000); }   // short preview
 });
 showMusicStyle();
+showSoloKeys();
 document.getElementById('fsBtn2').addEventListener('click', toggleFullscreen);
 document.getElementById('keysBtn').addEventListener('click', () => openCoopScreen(-1));
 document.getElementById('coopBack').addEventListener('click', () => { closeCoopScreen(); document.getElementById('menuScreen').classList.remove('hidden'); });
