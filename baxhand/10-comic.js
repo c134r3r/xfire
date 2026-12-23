@@ -6,7 +6,8 @@
 const Comic = {
   words: [], bubbles: [], quiet: 0,
   init() { this.cv = $('letters'); this.x = this.cv.getContext('2d'); this.size(); this.listen(); },
-  size() { const d = Math.min(2, devicePixelRatio || 1); this.d = d; this.cv.width = Math.round(innerWidth * d); this.cv.height = Math.round(innerHeight * d); this.u = clamp(Math.min(innerHeight / 800, innerWidth / 900), 0.55, 1.7); },
+  size() { if (!this.cv) return;      // a resize may come while the fonts are still on the way
+    const d = Math.min(2, devicePixelRatio || 1); this.d = d; this.cv.width = Math.round(innerWidth * d); this.cv.height = Math.round(innerHeight * d); this.u = clamp(Math.min(innerHeight / 800, innerWidth / 900), 0.55, 1.7); },
   clear() { this.words.length = this.bubbles.length = 0; },
   // at: a point of the world, or [share of width, share of height] of the screen
   word(text, at, { size = 44, col = '#ffd23a', star = null, life = 0.85, rise = 0.6, aside = false, tilt = rand(-0.16, 0.16) } = {}) { if (this.words.length > 7) this.words.shift(); at = at.slice(); if (at.length === 3) for (const w of this.words) if (w.t < 0.5 && w.at.length === 3 && len(sub(w.at, at)) < 1.4) at[2] = w.at[2] + 1.1; this.words.push({ text, at, size, col, star, life, rise, aside, tilt, t: 0, spikes: Array.from({ length: 22 }, () => rand(0.86, 1.14)) }); },
