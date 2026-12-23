@@ -82,7 +82,7 @@ suite(async ({ ok, open, mode }) => {
     const short = [...Object.entries(HECKLES).filter(([k, l]) => l.length < (k === 'idle' ? 25 : 10)), ...taunts.filter(([, l]) => l.length < 6)].map(([k, l]) => k + ' ' + l.length);
     const wrong = all.filter((t) => t.length > 46 || t !== t.toUpperCase()), twice = all.filter((t, i) => all.indexOf(t) !== i);
     // three times through every group: each round has every line once, and none follows itself
-    const repeats = groups.filter(([, l]) => { const got = Array.from({ length: l.length * 3 }, () => deal(l)); return got.some((t, i) => t === got[i - 1]) || [0, 1, 2].some((r) => new Set(got.slice(r * l.length, (r + 1) * l.length)).size !== l.length); }).map(([k]) => k);
+    const repeats = groups.filter(([, l]) => { const fresh = l.slice(), got = Array.from({ length: l.length * 3 }, () => deal(fresh)); return got.some((t, i) => t === got[i - 1]) || [0, 1, 2].some((r) => new Set(got.slice(r * l.length, (r + 1) * l.length)).size !== l.length); }).map(([k]) => k);
     return { perfect: !!HECKLES.perfect, matchpoint: !!HECKLES.matchpoint, short, wrong, twice, repeats }; });
   ok('words: enough in every group, at most 46 capital letters each, none written twice', words.perfect && words.matchpoint && !words.short.length && !words.wrong.length && !words.twice.length, words);
   ok('words: no line comes again before its group is through', !words.repeats.length, words.repeats);
