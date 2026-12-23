@@ -510,6 +510,11 @@ in the menu, and NEXT LEVEL carries the score on.
 palm-muted, distorted power-chord riff, synthesized, no samples) and the
 classic one. Switch with `MUSIC` in the menu (saved locally).
 
+**Solo keys** - `W A S D` run, aim up and crouch, `.` jump, `M` fire, `N`
+smash, `,` dash, `P` pause, `T` mute. All but pause and mute can be rebound
+in the pause menu under Controls (saved locally). Arrows, `SPACE`, `J K L`,
+`Z X C` and `SHIFT` work too while not given to something else.
+
 **Controllers** - PlayStation (DualShock 4/DualSense), Xbox and other pads
 work through the browser's Gamepad API (Bluetooth or USB; press a button
 once so the browser sees the pad). D-pad/left stick move, cross jumps,
@@ -532,7 +537,7 @@ a few squats.
 **Co-op (2 players, one keyboard)** - pick `2 PLAYERS · CO-OP` in the
 menu (keyboard only, not offered on touch). A key-check screen follows:
 every key lights up while held, and keys can be rebound (saved locally).
-Solo play is unchanged.
+Solo play uses its own keys.
 
 - P1: `W A S D` (aim up / crouch), `SPACE` jump, `F` fire.
 - P2: arrow keys, `.` jump, `/` fire. Pilot 2 is a woman in rose armor.
