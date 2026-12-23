@@ -1596,7 +1596,8 @@ const IsoSprites = (() => {
         c.width = cw; c.height = ch;
         c.logicalWidth = e.w; c.logicalHeight = e.h;
         c.anchorX = e.ax; c.anchorY = e.ay;
-        c.solid = solidPart(e, sx, sy, cw, ch);
+        // measured on first read: only shared/painter.js asks, the 2D canvas never does
+        Object.defineProperty(c, 'solid', { get: () => solidPart(e, sx, sy, cw, ch) });
         const cc = c.getContext('2d');
         cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
         if (e.maskA && team) {

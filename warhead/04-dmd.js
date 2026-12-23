@@ -207,9 +207,6 @@ const Scenes = {
       for (let i = 0; i < 128; i += 4) d.px(i - (t % 4), 31, 1);
     };
   },
-  scrollText(str, y = 12) {
-    return (t, d) => d.text(str, 130 - t * 1.4, y, 1, 3, 'l');
-  },
   countdown(title, n0, secs) {
     return (t, d) => {
       d.text(title, 64, 3, 1, 3);

@@ -112,18 +112,18 @@ suite(async ({ ok, open, mode }) => {
   });
   ok('sniper: kneels with the bipod down, the hand works the bolt and brings a new magazine', figure.kneel < figure.stand - 0.45 && Math.abs(figure.pod[0]) < 0.6 && figure.pod[1] > 0.95 && figure.rest > 0.55 && figure.rest < 0.95 && figure.bolt > 0.08 && figure.hand > 0.08 && figure.mag > 0.1 && figure.belt > 0.2 && figure.ram > 0.08 && figure.spent[0] === 0 && figure.spent[1] > 0.9, figure);
 
-  // marks stay where bullets and blood went, at most 96; the material decides what flies
-  const marks96 = await page.evaluate(() => {
+  // marks stay where bullets and blood went, at most 160; the material decides what flies
+  const stains = await page.evaluate(() => {
     const L = __longshot, G = L.Game, V = L.View, C = L.City; T.clear(); T.scope(); V.dn = V.di = 0;
     const wake = []; const spawn = V.spawn; V.spawn = function (...a) { if (a[2] === 0.4) wake.push(1); return spawn.apply(this, a); };
     const s = C.spots.find((q) => q.d > 280 && q.d < 340), m = T.put('husk', s.p[0], s.p[1]), a = L.Bal.solve(G.eye(), m.J[1], [0, 0, 0], 0); T.still(); G.yaw = a[0]; G.pitch = a[1]; G.trigger(); T.run(100); V.spawn = spawn;
     const out = { blood: V.dd[7], n: V.dn, wake: wake.length, mats: [...new Set(C.boxes.map((b) => b.mat))].sort() };
     const at = [s.p[0], s.p[1], C.ground(...s.p)], hit = C.cast(L.add(at, [0.3, 0, 30]), L.add(at, [0.3, 0, -3])); V.handle('impact', hit);
-    out.hole = V.dd[8 + 7]; out.up = +V.dd[8 + 6].toFixed(2);
+    out.hole = V.dd[12 * V.di - 5]; out.up = +V.dd[12 * V.di - 6].toFixed(2);
     for (let i = 0; i < 200; i++) V.decal(at, [0, 0, 1], 0.2, 0); out.most = V.dn; V.draw(0.016); out.gl = V.gl.getError();
     return out;
   });
-  ok('marks: blood behind a hit, a hole where a bullet struck, 96 at most; a wake in the scope', marks96.n === 1 && marks96.blood === 1 && marks96.hole === 3 && marks96.up > 0.5 && marks96.most === 96 && marks96.gl === 0 && marks96.wake > 20 && marks96.mats.join() === 'brick,concrete,tin', marks96);
+  ok('marks: blood behind a hit, a hole where a bullet struck, 160 at most; a wake in the scope', stains.n >= 1 && stains.n <= 2 && stains.blood === 1 && stains.hole === 3 && stains.up > 0.5 && stains.most === 160 && stains.gl === 0 && stains.wake > 20 && stains.mats.join() === 'brick,concrete,tin', stains);
 
   // six landmarks the ridge can see, the streets free; enough places and roofs; within the box budget
   const town = await page.evaluate(() => {

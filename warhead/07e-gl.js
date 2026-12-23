@@ -183,9 +183,7 @@ void main(){ int k=int(K.x+.5); float a=K.y,sd=K.z,I=K.w,r=length(vU); if(r>1.&&
   else if(k==5){ float n=texture(uNoi,vP.xy*.012+sd).r; float x=smoothstep(1.,.15,r+(n-.5)*.7)*I; o=vec4(vec3(.012,.008,.006)*x+vec3(2.4,.42,.05)*smoothstep(.35,.0,a)*x*n*n*.8,x*.86); }
   else if(k==6){ float an=atan(vU.y,vU.x); float x=smoothstep(.05,.0,abs(r-.76))+smoothstep(.05,0.,abs(r-mix(.76,.1,a)))+smoothstep(.03,0.,min(abs(vU.x),abs(vU.y)))*step(.5,r); o=vec4(c*x*I+c*.12*(1.-r)*I,0.); }
   // never hide a ball
-  vec2 s=gl_FragCoord.xy/uRes; float cl=1.; for(int i=0;i<uNB;i++){ vec2 d=(s-uBs[i].xy)*vec2(uBs[i].w,1.); cl=min(cl,smoothstep(uBs[i].z*.95,uBs[i].z*1.7,length(d))); } if(k!=5) o*=mix(.12,1.,cl); }`,
-  // straight copy with the shape of the mirror kept in alpha
-  dummy: ''
+  vec2 s=gl_FragCoord.xy/uRes; float cl=1.; for(int i=0;i<uNB;i++){ vec2 d=(s-uBs[i].xy)*vec2(uBs[i].w,1.); cl=min(cl,smoothstep(uBs[i].z*.95,uBs[i].z*1.7,length(d))); } if(k!=5) o*=mix(.12,1.,cl); }`
 };
 
 let K = null, gl = null, cv = null, T0 = null, tgt = null, on = false, M = {}, ramps = [], tex = {}, level = 0, dirty = true, time = 0, rect = null, vp = null, ladder = null, samples = 4;

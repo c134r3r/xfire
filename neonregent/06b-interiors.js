@@ -21,9 +21,6 @@ const KIND_NAMES = {
   huette: ['Hütte', 'Blechhütte', 'Hütte mit Aussicht (auf Hütten)'], villa: ['Villa „Stillleben“', 'Villa „Ruhig & Gelassen“', 'Villa Perlmutt'],
   untergrundklinik: ['Untergrundklinik'], klinik_null: ['Klinik Null']
 };
-const ROOM_LABEL = { bar: 'Gastraum', imbiss: 'Imbiss', kueche: 'Küche', lager: 'Lager', wc: 'WC', hinterzimmer: 'Hinterzimmer', spiel: 'Spielhalle', pfand: 'Pfandhaus', wohnzimmer: 'Wohnzimmer', schlaf: 'Schlafzimmer', bad: 'Bad',
-  halle: 'Halle', buero: 'Büro', huette: 'Hütte', salon: 'Salon', arbeit: 'Arbeitszimmer', empfang: 'Empfang', kapseln: 'Kapselgang', waesche: 'Waschkabine', waffenladen: 'Verkaufsraum', wache: 'Wache', zellen: 'Zellentrakt',
-  behandlung: 'Behandlungsraum', betten: 'Bettenraum', terminalraum: 'Terminalraum', labor: 'Labor' };
 const ROOM_SOUND = { bar: 'bar', imbiss: 'bar', spiel: 'bar', behandlung: 'klinik', betten: 'klinik', labor: 'klinik', empfang: 'hum', halle: 'halle' };   // Raum -> Atmosphäre (Standard: hum)
 
 const Interiors = {
@@ -64,7 +61,7 @@ const Interiors = {
   },
   // Eingangsseite: die Seite, vor der ein Gehweg liegt (Straßen liegen im Norden/Westen der Zelle, deshalb zuerst N, W)
   findDoor(b) {
-    const T = C.TILE, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, t = 0.3 + (hash3(b.id, 4, 4) % 40) / 100;
+    const t = 0.3 + (hash3(b.id, 4, 4) % 40) / 100;
     for (const s of ['N', 'W', 'S', 'E']) {
       const x = s === 'N' || s === 'S' ? b.x0 + (b.x1 - b.x0) * t : (s === 'W' ? b.x0 : b.x1), y = s === 'W' || s === 'E' ? b.y0 + (b.y1 - b.y0) * t : (s === 'N' ? b.y0 : b.y1);
       const nx = s === 'W' ? -1 : s === 'E' ? 1 : 0, ny = s === 'N' ? -1 : s === 'S' ? 1 : 0;
@@ -76,7 +73,7 @@ const Interiors = {
   // ---- Grundriss (lazy, deterministisch aus b.seed) ----
   ensure(b) {
     let I = this.gen.get(b.id); if (I) return I;
-    const rnd = rng(b.seed ^ 0x51ed), W = b.x1 - b.x0, H = b.y1 - b.y0, kind = b._kind, MIN = C.ROOM_MIN, leaves = [], doors = [], splits = [];
+    const rnd = rng(b.seed ^ 0x51ed), kind = b._kind, MIN = C.ROOM_MIN, leaves = [], doors = [], splits = [];
     I = { b, kind, leaves, doors, walls: [], rects: [], loot: [], lights: [], npcs: [], name: b.iname };
     const maxDepth = kind === 'huette' ? 0 : kind === 'halle' || kind === 'werkstatt' || kind === 'pfandhaus' ? 1 : 3;
     const split = (r, depth) => {

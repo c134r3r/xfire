@@ -89,7 +89,7 @@ function genCity(seed) {
   const doneLM = {};
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const ch = zone(c, r); if (!land(ch) || ch === 'P' || ch === '.') continue;
-    const dist = districtAt(c * CELL).id, zc = { zone: ch, c, r };
+    const dist = districtAt(c * CELL).id;
     if (isLM(ch)) {                                   // Landmarke: alle Zellen desselben Buchstabens zusammenhängend
       if (doneLM[ch]) continue; doneLM[ch] = true;
       let c0 = c, r0 = r, c1 = c, r1 = r;

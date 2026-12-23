@@ -78,11 +78,16 @@ Die Fässer aus den Kisten gibt es (`04b-gear.js`: Explosion, Kette, Beschuss). 
 
 ## 6. Einschläge und Spuren
 
-- [x] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 96 Stück, ein Draw-Call), auf
+- [x] Einschusslöcher und Blutflecken als flache Aufkleber (Ringpuffer mit 160 Stück, ein Draw-Call), auf
   der Fläche aus `City.cast().n`.
 - [x] Verwirbelte Luft hinter dem Geschoss im Zielfernrohr, sichtbar etwa 0,4 s: so sieht man, wohin
   ein Fehlschuss ging.
 - [x] Funken und Staub je nach Untergrund (Beton, Ziegel, Erde, Blech der Autos).
+
+- [x] Blut: Wunden sitzen am Körper (Ruhelage des getroffenen Knochens, höchstens drei je Figur, Texel 45 bis 47 der
+  Knochentextur), Spritzer in Schussrichtung, Tropfspur, Lache unter Toten. Alles in `View.bleed` und `View.gore`.
+- [x] Material im Shader `fig`: Haut, Stoff, Metall mit blanken Kanten; Relief aus `dFdx`/`dFdy` statt weiterer Texturzugriffe.
+- [x] Ausgleich für die Kosten: im Zielfernrohr wird nur das Quadrat um die Linse gezeichnet (Scissor), die eigene Waffe vor der Stadt.
 
 ## 7. Stadt mit Merkpunkten
 

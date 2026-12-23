@@ -20,7 +20,9 @@ laptop/desktop play with mouse and keyboard.
 
 The start page: the chosen game fills the screen with a picture straight out of
 the game, with its title, a line about it and one Play button; the strip below
-holds all seven (two rows on a phone held upright). Changing the game
+holds all eight (two rows on a phone held upright). NoDimension is a teaser: it can be
+chosen to see its picture, but has nothing to start yet (picture: `tools/teaser/nodimension.py`). NEON REGENT is last, greyed out and locked:
+it cannot be selected or started from here (`neonregent.html` still opens directly). Changing the game
 burns the new picture through the old one, starting at the tile you picked;
 fires in the pictures flicker, embers rise and the view leans with the pointer
 (`shared/stage.js`, one shader). Without WebGL, from `file://` or with reduced
@@ -752,6 +754,11 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
   spitters stay on roofs and lob acid: shoot the sac, shoot the lump, or duck.
   They idle at first; a bullet striking near wakes them. What reaches the ridge hurts you.
 - **Hits** are tested against the shapes that are drawn: bodies, machines, walls, holes in walls.
+- **Blood:** a hit leaves a wound on the body where the bullet struck and it spreads there; strands fly on with the bullet
+  and mark the wall or the ground behind. The wounded leave a trail, the dead a pool. 160 marks at most, the oldest go first.
+  Spitters bleed green, armour throws sparks.
+- **Clothes:** every husk has its own torn shirt (or none) and trousers, dyed in the shader: no extra shapes to draw.
+- **Machine gun barrel** glows as it heats up.
 - **Figures** are lumps melted into one skin while loading and bent by their bones on the
   graphics card, in three grades of detail by size in the picture.
 
