@@ -13,6 +13,7 @@ Entscheidung braucht, steht ganz unten und wird nicht einfach angefangen.
 | Perfekt ist nur, wer in den letzten 0,1 s (`PERFECT`) loslässt; perfekt und voll geladen ist ein Turboball | Der stärkste Schlag verlangt beides: Mut und Gefühl |
 | Wer nie loslässt, schlägt von selbst, aber nie perfekt | Anfänger treffen den Ball trotzdem |
 | Schläge werden rückwärts gelöst (`Flight.aim`): Ziel und Tempo stehen fest, die Schwerkraft folgt | Der Spieler bestimmt wohin und wie hart, nicht ob die Physik es erlaubt |
+| Es bleibt beim Einzel: vier wählbare Mutanten, zwei davon auf dem Platz, kein Doppel | Entschieden am 23.12.2026. Feld, Kamera, Gegner und Balance sind darauf gebaut |
 | Jeder Ball ist ein Punkt, zwei Bälle sind zwei Punkte. Vier Punkte sind ein Spiel, kein Vorteil bei 40:40 | Doppelbälle brauchen so keine Sonderregel, Matches bleiben bei 3 bis 4 Minuten |
 | Eine brennende Bombe wird durch keine Kiste etwas anderes | Sonst ist die Lunte kein Druck |
 | Jeder Mutant hat zwei Specials im Wechsel (`specials` in `MUTANTS`): erst das eigene, dann einen Streich. Gertie Biomüll, Hank Frost, Spitney Eis, die Zwillinge ziehen einen davon | Abwechslung ohne zweiten Knopf. Der Gegner sieht an der Anzeige, was als Nächstes kommt |
@@ -169,7 +170,6 @@ Die 170 Zuschauer sind mit 244 000 von rund 330 000 Dreiecken der größte Poste
 
 | Frage | Woran sie hängt |
 | --- | --- |
-| Doppel (zwei gegen zwei) | Heute heißt "vier Spieler" vier wählbare Mutanten im Einzel. Doppel braucht Partner-Logik, Zuständigkeit für Bälle, breiteres Feld und neue Balance: eigener Bauabschnitt, keine Fleißarbeit |
 | Klang nach Gehör | Alle Aufnahmen sind nach Bewertung, Beschreibung, Wellenform und Spektrum gewählt, keine wurde gehört. Erst muss jemand `hoeren-comix.html` durchgehen und Takes streichen, dann lohnt Punkt 10 |
 | Fester oder gewürfelter Streich bei den Zwillingen | Heute würfeln sie. Das passt zur Figur, der Gegner kann sich aber nicht darauf einstellen |
 | Gleicher Mutant auf beiden Seiten | Heute gesperrt, weil beide dann gleich aussehen. Braucht zweite Farben |
