@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BAXHAND: Klänge anhören</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; background: #fff4d6; color: #20141c; max-width: 900px; margin: 0 auto; padding: 24px 16px 140px; } h1 { font-size: 26px; margin: 0 0 4px; }
+  .g { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid #d9c79a; align-items: start; } .g b { padding-top: 7px; } .t { display: inline-flex; margin: 0 6px 6px 0; border: 2px solid #20141c; background: #fff; }
+  button { font: inherit; border: 0; background: none; padding: 5px 12px; cursor: pointer; } button:focus-visible { outline: 3px solid #0a7f7a; outline-offset: 1px; } .t button + button { border-left: 2px solid #20141c; } .t.on { background: #ffd23a; } .t.bad { background: #ff8a70; } .t.bad .x::after { content: ': raus'; }
+  footer { position: fixed; inset: auto 0 0; background: #20141c; color: #fff4d6; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } footer button { background: #ffd23a; color: #20141c; font-weight: 700; } #list { flex: 1; min-width: 200px; user-select: all; }
+</style></head><body>
+<h1>BAXHAND: Klänge anhören</h1>
+<p>Jede Aufnahme so, wie sie im Bundle liegt, ohne Hall und ohne die berechneten Bässe des Spiels. Zahl: abspielen. x: soll raus. Unten steht die Liste zum Weitergeben. Herkunft: <code>assets/comix/sound/QUELLEN.md</code>.</p>
+<main id="all"></main>
+<footer><button id="copy">Liste kopieren</button><span id="list">nichts markiert</span></footer>
+<script src="../../assets/comix/baxhand.sound.js"></script>
+<script>
+'use strict';
+// Werkzeug, keine Spielseite: läuft per Doppelklick
+const S = window.BAXHAND_SOUNDS || {}, bad = new Set(), audio = new Audio(), show = () => { document.getElementById('list').textContent = [...bad].sort().join(', ') || 'nichts markiert'; };
+let now = null;
+for (const [name, g] of Object.entries(S)) {
+  const row = document.createElement('div'), h = document.createElement('b'), box = document.createElement('div'); row.className = 'g'; h.textContent = name; row.append(h, box);
+  g.takes.forEach((d, i) => {
+    const id = `${name}_${i + 1}`, t = document.createElement('span'), p = document.createElement('button'), x = document.createElement('button'); t.className = 't'; p.textContent = i + 1; p.setAttribute('aria-label', `${id} abspielen`); x.textContent = 'x'; x.className = 'x'; x.setAttribute('aria-label', `${id} soll raus`); x.setAttribute('aria-pressed', 'false');
+    p.onclick = () => { if (now) now.classList.remove('on'); now = t; t.classList.add('on'); audio.src = 'data:audio/mpeg;base64,' + d; audio.play(); };
+    x.onclick = () => { const on = !bad.has(id); if (on) bad.add(id); else bad.delete(id); t.classList.toggle('bad', on); x.setAttribute('aria-pressed', on); show(); };
+    t.append(p, x); box.append(t);
+  });
+  document.getElementById('all').append(row);
+}
+audio.onended = () => { if (now) now.classList.remove('on'); };
+document.getElementById('copy').onclick = async (e) => { const text = 'BAXHAND, diese Klänge sollen raus: ' + document.getElementById('list').textContent; try { await navigator.clipboard.writeText(text); e.target.textContent = 'Kopiert'; } catch { getSelection().selectAllChildren(document.getElementById('list')); e.target.textContent = 'Markiert, jetzt kopieren'; } };
+</script></body></html>

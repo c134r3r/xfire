@@ -9,7 +9,7 @@ const path = require('path');
 const { Linter } = require('eslint');
 const base = require('../dustline-tests/eslint.config.js')[0];
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../..');
-const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'backhand.html'];
+const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'baxhand.html'];
 
 // what these pages use of the browser beyond DUSTLINE's list
 const more = ['Audio', 'sessionStorage', 'getComputedStyle', 'matchMedia', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'addEventListener',

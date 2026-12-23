@@ -1,7 +1,7 @@
 # XFIRE Collection: COMIX Edition
 
 Ableger der Collection: dieselbe Wüste, dieselben Mutanten, aber bunt, laut und albern.
-Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launcher. Erstes Spiel: BACKHAND.
+Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launcher. Erstes Spiel: BAXHAND.
 
 ## Was ein Spiel zur Edition macht
 
@@ -18,6 +18,8 @@ Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launche
 
 - `shared/comix.css` statt `shared/ui.css`, Klasse `cx` am Behälter. Schriften: Bangers (laut), Comic Neue (Sprechblasen), beide lokal.
 - Titelbilder in `assets/comix/`, aus dem Spiel aufgenommen (1600 x 900).
+- Klang: echte Aufnahmen (nur CC0, Public Domain oder selbst aufgenommen) über berechnetem Bass und Glitzer, mehrere Takes je Geräusch,
+  nie zweimal derselbe nacheinander. Herkunft in `assets/comix/sound/QUELLEN.md`, gepackt mit `tools/sound-packer/pack-comix.py`.
 - Jedes Spiel führt mit "Zurück zur COMIX Edition" auf `comix.html`, diese mit "Zurück zur XFIRE Collection" auf `index.html`.
-- Ein neues Heft: Fläche in `comix.html` neben `#backhand`, Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
+- Ein neues Heft: Fläche in `comix.html` neben `#baxhand`, Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
   eigene Prüfung in `tools/collection-tests/run.mjs`.
