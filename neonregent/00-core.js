@@ -32,8 +32,6 @@ function randi(a, b) { return Math.floor(rand(a, b + 1)); }
 function pick(arr) { return arr[(R.fn() * arr.length) | 0]; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
-function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-function angleTo(a, b) { return Math.atan2(b.y - a.y, b.x - a.x); }
 function angDiff(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 function angleLerp(a, b, t) { return a + angDiff(a, b) * t; }
 

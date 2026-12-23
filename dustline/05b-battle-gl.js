@@ -15,7 +15,7 @@ const BattleGL = (() => {
   let F = null, layer = null, lg = null, hudC = null, hudG = null, fade = 0, shown = false, hudAge = 9, q = 1, sizeKey = '', wind = 0;
   const on = () => !!F && !F.dead;
   const rgb = (h) => { const n = parseInt(h, 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
-  const FIRE = [1, 0.8, 0.62], COLD = [0.5, 0.85, 1], TOX = [0.62, 1, 0.3], GOLD = [1, 0.78, 0.42];
+  const COLD = [0.5, 0.85, 1], TOX = [0.62, 1, 0.3], GOLD = [1, 0.78, 0.42];
   const tone = (fac) => fac === 'evolved' ? TOX : fac === 'series9' ? COLD : GOLD;
 
   function init(canvas) {

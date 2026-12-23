@@ -54,7 +54,6 @@ function makePed(x, y, o = {}) {
     speaker: Aud.speakerFor(d.voice), umb: d.umb && R.fn() < 0.9 ? d.umb : null, umbRot: rand(0, TAU), barkT: randi(240, 900), cr: randi(5, 30), scream: null, screamT: 0, fx: x, fy: y, born: G.time };
   G.peds.push(p); return p;
 }
-function pedFacing(p) { return p.state === 'down' || p.state === 'dead'; }
 
 // Nächstes Wanderziel: Nachbarkachel auf Gehwegen (geradeaus bevorzugt), mit Versatz innerhalb der Kachel
 function pedNextTarget(p) {

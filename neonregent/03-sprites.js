@@ -1,6 +1,6 @@
 'use strict';
 // 03-sprites.js - Sprite-Cache, FX-Sprites (aus Ironclad), prozedurale Fallback-Art (PLAN R11), Pack-Loader-Haken.
-// Exportiert: mkCanvas, sprite, tinted, rgba, shade, glowSprite, lightSprite, smokeSprite, shadowSprite, scorchSprite, pedSprite, drawImg
+// Exportiert: mkCanvas, sprite, tinted, rgba, shade, glowSprite, lightSprite, smokeSprite, shadowSprite, scorchSprite
 // Das gebackene Sprite-Bundle (window.NEONREGENT_ASSETS, MS3) ist optional - ohne es läuft alles mit der Fallback-Art.
 
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
@@ -86,24 +86,4 @@ function scorchSprite(v) {
     gr.addColorStop(0, 'rgba(2,2,5,0.6)'); gr.addColorStop(1, 'rgba(2,2,5,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 26, 0, TAU); g.fill();
   }));
-}
-
-// ---- Fallback-Art: Person von oben (blickt nach +x), 4 Laufphasen. Wird in MS3 durch das gebackene Rig ersetzt. ----
-function pedSprite(coat, phase) {
-  return sprite('ped|' + coat + '|' + phase, 36, 36, g => {
-    const sw = Math.sin(phase * Math.PI / 2) * 3.2;                 // Beinschwung
-    g.fillStyle = '#10131c'; g.beginPath(); g.ellipse(-1, sw, 4.2, 2.6, 0, 0, TAU); g.ellipse(-1, -sw, 4.2, 2.6, 0, 0, TAU); g.fill();   // Füße/Beine
-    g.fillStyle = shade(coat, -18); g.beginPath(); g.ellipse(-1.5, 0, 5.4, 8.6, 0, 0, TAU); g.fill();                                      // Schultern/Mantel
-    g.fillStyle = coat; g.beginPath(); g.ellipse(-1.5, 0, 4.4, 7.4, 0, 0, TAU); g.fill();
-    g.fillStyle = shade(coat, -28); g.beginPath(); g.ellipse(2.5, 6.8, 3, 1.9, 0.3, 0, TAU); g.ellipse(2.5, -6.8, 3, 1.9, -0.3, 0, TAU); g.fill(); // Arme
-    g.fillStyle = '#e6c3a0'; g.beginPath(); g.arc(1.2, 0, 3.7, 0, TAU); g.fill();                                                        // Kopf
-    g.fillStyle = '#151824'; g.beginPath(); g.arc(0.4, 0, 3.4, Math.PI * 0.55, Math.PI * 1.45); g.fill();                                  // Haar
-    g.strokeStyle = '#3fe8ff'; g.lineWidth = 1; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(-6, -4.5); g.lineTo(-6, 4.5); g.stroke(); g.globalAlpha = 1;   // Neon-Kante am Rücken
-  });
-}
-
-function drawImg(img, x, y, ang, alpha = 1, scale = 1) {
-  ctx.save(); ctx.translate(x, y); if (ang) ctx.rotate(ang); if (scale !== 1) ctx.scale(scale, scale);
-  if (alpha !== 1) ctx.globalAlpha = alpha;
-  ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
 }
