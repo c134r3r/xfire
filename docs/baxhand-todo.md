@@ -65,10 +65,10 @@ Entscheidung braucht, steht ganz unten und wird nicht einfach angefangen.
 
 Jubel und Ärger bewegen sich flüssig, sind aber für alle vier dieselben (`mood === 'cheer'` und `'sulk'` in `Actor.feel`, `08-pose.js`).
 
-- [ ] Jubel: Gertie Bauchtanz mit Schild über dem Kopf; Hank küsst den Spiegel (Arm `ARM3`) und spielt Banjo; Lefty & Wright
+- [x] Jubel: Gertie Bauchtanz mit Schild über dem Kopf; Hank küsst den Spiegel (Arm `ARM3`) und spielt Banjo; Lefty & Wright
   schlagen die Pfannen zusammen und streiten; Spitney hüpft im Kreis und spuckt einen Bogen (`View.spawn`).
-- [ ] Ärger: Gertie stampft, dass Staub fliegt; Hank wendet sich beleidigt ab; die Zwillinge zeigen aufeinander; Spitney lässt die Ohren hängen.
-- [ ] Nur Zielhaltungen in `q` setzen, die Federn machen den Übergang. Keine neuen Knochen. Schwung heißt: erst ausholen, dann hoch, Arme
+- [x] Ärger: Gertie stampft, dass Staub fliegt; Hank wendet sich beleidigt ab; die Zwillinge zeigen aufeinander; Spitney lässt die Ohren hängen.
+- [x] Nur Zielhaltungen in `q` setzen, die Federn machen den Übergang. Keine neuen Knochen. Schwung heißt: erst ausholen, dann hoch, Arme
   etwas vor den Beinen, wie es der heutige Jubel vormacht. Reine Sinuswackler sehen sofort wieder nach Puppe aus.
 - Fertig, wenn je Mutant und Haltung eine Bildreihe aus acht Bildern über einen Durchgang angesehen ist, kein Arm im Körper steckt und die
   Prüfung "standing feet stay where they are" grün bleibt.

@@ -70,6 +70,19 @@ suite(async ({ ok, open, mode }) => {
   const feet = await page.evaluate(() => { const { Game, UI } = __baxhand; T.match(['hank', 'gertie']); const L = Game.players[1].brain.lv; Game.players[0].brain = new Brain(L, Game.players[0]); let n = 0, slid = 0, steps = 0, last = null; T.run(40, () => { const a = UI.actors[0], P = a.P; if (!a.feet || P.state || Game.phase !== 'rally' || (P.swing && P.swing.dive)) { last = null; return Game.winner >= 0; } const now = a.feet.map((f) => ({ on: f.on, p: f.p.slice(), age: f.age })); if (last) now.forEach((f, i) => { if (f.on && !last[i].on) steps++; if (f.on && last[i].on && f.age > last[i].age) { n++; if (Math.hypot(f.p[0] - last[i].p[0], f.p[1] - last[i].p[1]) * 60 > 0.05) slid++; } }); last = now; return false; }); return { n, steps, slid: +(slid / n).toFixed(3) }; });
   ok('standing feet stay where they are', feet.n > 300 && feet.steps > 20 && feet.slid < 0.04, feet);
 
+  // between the points everybody has a way of their own; nobody jumps round when it is over
+  const moods = await page.evaluate(() => { const { Game, Actor, MUTANTS, ORDER } = __baxhand, out = {}; Game.phase = 'point'; Game.balls = [];
+    for (const w of ORDER) for (const mood of ['cheer', 'sulk']) {
+      const P = { id: 0, who: w, st: MUTANTS[w], face: 1, side: -1, p: [0, -8], v: [0, 0], z: 0, vz: 0, state: '', t: 0, dur: 1, swing: null, holding: false, charge: 0, cramp: 0, long: 0, soot: 0, hand: 1, in: { x: 0, y: 0 } }, a = new Actor(w, P); a.mood = mood;
+      const seen = []; let bad = 0; for (let i = 0; i < 400; i++) { a.update(1 / 60, Game); if (!a.rig.out.every(Number.isFinite)) bad++; if (i > 90 && i % 7 === 0) seen.push([...a.q.handR, ...a.q.handL, ...a.q.hip, ...a.q.head]); }
+      const spread = Math.max(...seen[0].map((_, k) => Math.max(...seen.map((q) => q[k])) - Math.min(...seen.map((q) => q[k]))));
+      // the mood over in mid-turn: how far the figure's front moves in one picture
+      const front = () => Math.atan2(a.root[4], a.root[5]); let was = front(), jump = 0; a.mood = ''; for (let i = 0; i < 40; i++) { a.update(1 / 60, null); const d = front() - was; jump = Math.max(jump, Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))); was = front(); }
+      out[w + ' ' + mood] = { bad, moves: +spread.toFixed(2), jump: +jump.toFixed(2), left: +Math.abs(Math.atan2(Math.sin(front()), Math.cos(front()))).toFixed(2), kick: a.kick };
+    }
+    return out; });
+  ok('moods: all eight move, and when one ends they turn back smoothly', Object.values(moods).every((m) => !m.bad && m.moves > 0.15 && m.jump < 0.75 && m.left < 0.05 && !m.kick), moods);
+
   // ---------- sound ----------
   await page.evaluate(() => __baxhand.Snd.init()); await until(page, () => __baxhand.Snd.ready);
   const snd = await page.evaluate(() => { const { Snd, Music, Game } = __baxhand, notes = []; const string = Music.string; Music.string = (m) => { notes.push(m); return string.call(Music, m); }; const ac = Snd.ac, was = Game.phase; Music.on = true; Game.phase = 'over'; for (Music.i = 0; Music.i < 256;) { Music.next = ac.currentTime; Music.step(); } Music.string = string; Game.phase = was; const broken = Object.values(Music.bank).filter((b) => !b.getChannelData(0).every(Number.isFinite)).length; Game.demo = false; return { state: ac.state, failed: Snd.failed, names: Snd.names.sort(), empty: Snd.names.filter((n) => !Snd.bank[n]), notes: notes.length, bad: notes.filter((m) => !Number.isFinite(m)).length, broken }; });
