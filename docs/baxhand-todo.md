@@ -45,11 +45,11 @@ Entscheidung braucht, steht ganz unten und wird nicht einfach angefangen.
 
 ## 1. In die gemeinsamen Prüfungen aufnehmen
 
-- [ ] `tools/collection-tests/keyboard.js`: `comix.html` sowie Menü, Auswahl, Pause und Endbild von BAXHAND wie bei
+- [x] `tools/collection-tests/keyboard.js`: `comix.html` sowie Menü, Auswahl, Pause und Endbild von BAXHAND wie bei
   LONGSHOT (Tab-Folge, sichtbarer Fokus, Enter genau einmal, dahinter `inert`).
-- [ ] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
-- [ ] `screenshots.js`: Startseite, Menü, Auswahl, VS-Bild, Aufschlag, Ballwechsel, die drei Streiche (Frost, Müll, Eis), Pause, Endbild. `baxhand` in `NEEDS_GL`.
-- [ ] `frame-cost.js`: Eintrag für `baxhand.html`, Ballwechsel mit Bombe und zwei Kisten.
+- [x] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
+- [x] `screenshots.js`: Startseite, Menü, Auswahl, VS-Bild, Aufschlag, Ballwechsel, die drei Streiche (Frost, Müll, Eis), Pause, Endbild. `baxhand` in `NEEDS_GL`.
+- [x] `frame-cost.js`: Eintrag für `baxhand.html`, Ballwechsel mit Bombe und zwei Kisten.
 - Fertig, wenn `node tools/collection-tests/run.mjs` zweimal nacheinander grün ist.
 
 ## 2. Mehr zu pöbeln
@@ -185,3 +185,4 @@ Die 170 Zuschauer sind mit 244 000 von rund 330 000 Dreiecken der größte Poste
 | Einzelne Paarungen sind schief: Auf "nuclear" gewinnt Spitney 70 % gegen Gertie und gegen die Zwillinge, auf "rusty" Hank 78 % gegen Spitney. Alle Mutanten insgesamt liegen im Soll | offen, erst mit Menschen prüfen |
 | Der Überkopfschlag aus dem Lauf ist nur in Aufschlägen geprüft: In 40 Testmatches kam kein Ball über 2,2 m zurück | offen, mit einem Menschen Lobs spielen |
 | "Rusty" macht 79 % der Punkte durch Verfehlen, Asse und Netzbälle sind selten (je 2 bis 5 %) | beobachten |
+| Auf 844x390 (Touch) sind die Knöpfe im Pausemenü 38 px hoch, `screenshots.js` verlangt 40 (`#pauseScreen .btn { min-height: 38px }` in `baxhand.html`) | offen |

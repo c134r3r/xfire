@@ -123,13 +123,16 @@ const SHADERS = (H) => {
 const View = {
   on: false, why: '', gl: null, t: 0, LV: [{ px: 2.6e6, sh: 2048 }, { px: 1.5e6, sh: 1536 }, { px: 0.85e6, sh: 1024 }], level: 0, actors: {}, puffs: [], shake: 0, flash: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, MAXP: 420,
   init(cv) {
-    if (!Forge.supported()) { this.why = 'This browser shows no 3D graphics (' + Forge.why + ').'; return false; }
+    // "Effects: off" is one setting for all games. Without WebGL there is no BAXHAND, so here it means the
+    // lowest quality and stays there; ?forge= in the address still decides for itself
+    const off = !/[?&]forge=/.test(location.search) && Forge.setting() === 'off';
+    if (!off && !Forge.supported()) { this.why = 'This browser shows no 3D graphics (' + Forge.why + ').'; return false; }
     const gl = this.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); if (!gl) { this.why = 'This browser shows no 3D graphics (no WebGL 2).'; return false; }
     if (!gl.getExtension('EXT_color_buffer_float')) gl.getExtension('EXT_color_buffer_half_float');
     const K = this.K = Forge.kit(gl), src = this.src = SHADERS(K.HEAD); for (const k in src) K.prewarm('bh-' + k, src[k][0], src[k][1]);
-    this.fixed = /[?&]flevel=(\d)/.exec(location.search); this.level = this.fixed ? Math.min(2, +this.fixed[1]) : Forge.setting() === 'off' ? 2 : clamp(store.get('level', 0), 0, 2);
+    this.fixed = /[?&]flevel=(\d)/.exec(location.search); this.level = this.fixed ? Math.min(2, +this.fixed[1]) : off ? 2 : clamp(store.get('level', 0), 0, 2);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.on = false; this.why = 'The graphics card dropped the picture. Reload the page.'; if (this.onstop) this.onstop(); });
-    this.tune = Forge.ladder(this.LV.length, () => this.level, (l) => { if (this.fixed) return; this.level = l; store.set('level', l); this.size(); this.shadowMap(); }, () => {});
+    this.tune = Forge.ladder(this.LV.length, () => this.level, (l) => { if (this.fixed || off) return; this.level = l; store.set('level', l); this.size(); this.shadowMap(); }, () => {});
     this.cv = cv; this.noise = K.noise(); this.build(); this.size(); this.shadowMap(); this.on = true; return true;
   },
   prog(k) { return this.K.prog('bh-' + k, this.src[k][0], this.src[k][1]); },

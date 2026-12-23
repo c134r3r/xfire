@@ -92,6 +92,26 @@ suite(async ({ ok, open }) => {
   ok('longshot: off after a reload, lowest quality', low.button === 'Effects: off' && low.level === 2, low);
   await ls.context().close();
 
+  // BAXHAND has no picture without WebGL: "off" means its lowest quality, as in LONGSHOT. Here "auto"
+  // finds only the software renderer and refuses, so the visit starts with "on" chosen
+  const bh = await open(null);
+  await bh.goto('file://' + ROOT + '/baxhand.html?fpx=0.06');
+  await bh.evaluate(() => localStorage.setItem('xfire-forge', 'on'));
+  const bhPause = async () => {
+    await bh.reload();
+    await until(bh, () => !!window.__baxhand && __baxhand.View.on);
+    await bh.click('#quickBtn'); await bh.click('#card0'); await bh.click('#card1');
+    await bh.keyboard.press('p');
+    await bh.waitForSelector('#fxBtn', { state: 'visible' });
+  };
+  await bhPause();
+  ok('baxhand: the choice "on" is shown', (await bh.textContent('#fxBtn')) === 'Effects: on' && /next start/.test(await bh.textContent('#fxNote')));
+  await bh.click('#fxBtn');
+  await bhPause();
+  const bhLow = await bh.evaluate(() => ({ button: document.getElementById('fxBtn').textContent, level: __baxhand.View.level, on: __baxhand.View.on }));
+  ok('baxhand: off after a reload, lowest quality, still playable', bhLow.button === 'Effects: off' && bhLow.level === 2 && bhLow.on, bhLow);
+  await bh.context().close();
+
   const page = await open(null);
   const read = async () => ({ value: await page.inputValue('#effectsSelect'), note: await page.textContent('#effectsNote') });
   await page.goto(URL('xfire'));
