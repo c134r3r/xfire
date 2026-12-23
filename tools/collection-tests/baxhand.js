@@ -34,6 +34,9 @@ suite(async ({ ok, open, mode }) => {
   }
   await until(page, () => !!window.__baxhand && __baxhand.View.on && __baxhand.View.t > 0);
 
+  // turning the phone while the fonts are still on their way: must not throw (a page error fails the check)
+  await page.evaluate(() => { const { Comic } = __baxhand, cv = Comic.cv; Comic.cv = undefined; dispatchEvent(new Event('resize')); Comic.cv = cv; dispatchEvent(new Event('resize')); });
+
   // ---------- menus ----------
   const now = () => page.evaluate(() => ({ screen: __baxhand.UI.screen, focus: document.activeElement.id, phase: __baxhand.Game.phase, demo: __baxhand.Game.demo }));
   let s = await now(); ok('menu: the cup is chosen, two mutants play behind it', s.screen === 'menuScreen' && s.focus === 'cupBtn' && s.demo, s);
