@@ -15,7 +15,7 @@ Lizenzsperre: Ohne Zeile in QUELLEN.md mit CC0, Public Domain oder eigener Aufna
   python3 tools/sound-packer/pack-comix.py                     # braucht numpy und ffmpeg
   python3 tools/sound-packer/pack-comix.py --preview hoer.mp3  # zusätzlich alle Takes nacheinander
 """
-import argparse, base64, json, os, re, subprocess, sys
+import argparse, base64, hashlib, json, os, re, subprocess, sys
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -83,6 +83,11 @@ def main():
     with open(p, 'w', encoding='utf-8') as h:
         h.write('// Generiert von tools/sound-packer/pack-comix.py - nicht von Hand ändern. Herkunft: assets/comix/sound/QUELLEN.md\n')
         h.write('window.BAXHAND_SOUNDS = ' + json.dumps(out, separators=(',', ':')) + ';\n')
+    # assets/ stempelt bump-version.mjs nicht: Das Bundle bekommt seine Version aus dem Inhalt, sonst bleibt das alte im Browser-Cache
+    page = os.path.join(ROOT, 'baxhand.html'); html = open(page, encoding='utf-8').read(); v = hashlib.sha1(open(p, 'rb').read()).hexdigest()[:10]
+    html, n = re.subn(r'(assets/comix/baxhand\.sound\.js\?v=)[^"]*', r'\g<1>' + v, html)
+    if n != 1: print('baxhand.html: Verweis auf baxhand.sound.js nicht gefunden'); sys.exit(1)
+    open(page, 'w', encoding='utf-8').write(html)
     print(f'{len(src)} Takes in {len(out)} Gruppen, {total / 1024:.0f} KB MP3 -> {os.path.relpath(p, ROOT)} ({os.path.getsize(p) / 1024:.0f} KB)')
     if args.preview: open(args.preview, 'wb').write(mp3(np.concatenate(prev), 128))
 
