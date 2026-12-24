@@ -95,16 +95,20 @@ const UI = {
 
 // ---------- the first match explains itself ----------
 const Hints = {
-  LIST: [['serve', 2], ['hold', 3], ['special', 2], ['boom', 1]], left: store.get('hints', {}), now: '', t: 0, text: '', seen: {},
-  start() { this.now = ''; this.seen = {}; $('hint').classList.add('hidden'); },
-  done(k) { this.left[k] = (this.left[k] || 0) + 1; store.set('hints', this.left); if (this.now === k) this.now = ''; },
-  due(k) { return (this.left[k] || 0) < this.LIST.find((l) => l[0] === k)[1]; },
+  // every tip comes once in all, stays a few seconds at most and is then kept as seen; "Show hints again" forgets that
+  SHOW: 6, left: store.get('hints', {}), now: '', t: 0, age: 0,
+  start() { this.now = ''; this.hide(); },
+  hide() { $('hint').classList.add('hidden'); },
+  done(k) { this.left[k] = 1; store.set('hints', this.left); if (this.now === k) this.did = true; },
+  due(k) { return this.now === k ? this.age < this.SHOW && !this.did : !this.left[k]; },
   init() { const me = (P) => !Game.demo && !P.brain; Game.on('toss', (P) => { if (me(P)) this.done('serve'); }); Game.on('hit', (P, b, h) => { if (me(P) && !h.serve && h.charge > 0.5) this.done('hold'); }); Game.on('arm', (P) => { if (me(P)) this.done('special'); }); Game.on('boom', () => { if (!Game.demo) this.done('boom'); }); },
   draw(dt) {
-    const P = Game.players[0], b = UI.hitKey(0); let k = ''; if (UI.playing() && P && !P.brain && UI.match.mode !== 'two') { if (P.state === 'frozen') k = 'frozen'; else if (Game.phase === 'serve' && Game.server === 0 && this.due('serve')) k = 'serve'; else if (Game.phase === 'rally') k = Game.balls.some((q) => q.kind === 'bomb' && !q.dead) && this.due('boom') ? 'boom' : P.rage >= 1 && !P.armed && this.due('special') ? 'special' : this.due('hold') ? 'hold' : ''; }
-    // a few seconds a match are enough, it stands over the court; ice and bomb are a danger of the moment and stay
-    if (k && k !== 'frozen' && k !== 'boom') { if ((this.seen[k] || 0) >= 7) k = ''; else if (k === this.now) this.seen[k] = (this.seen[k] || 0) + dt; }
-    this.t -= dt; if (k !== this.now && (k || this.t <= 0)) { this.now = k; this.t = k === 'frozen' ? 0.1 : 1.2; if (k) $('hint').innerHTML = { frozen: `Hammer <span class="key">${b}</span> to break the ice!`, serve: `Hold <span class="key">${b}</span> to charge, let go to serve. Steer left or right to aim.`, hold: `Stand beside the marker, hold <span class="key">${b}</span>, let go when the ring closes. Longer means harder.`, special: `You are furious! <span class="key">${this.device()}</span> and your next hit is special.`, boom: 'That is a bomb. Whoever has it when the fuse is through loses the point.' }[k]; $('hint').classList.toggle('hidden', !k); }
+    if (UI.paused) return;      // the tip that stands there waits, hidden by the page
+    const P = Game.players[0], b = UI.hitKey(0); let k = ''; if (UI.playing() && P && !P.brain && UI.match.mode !== 'two') { if (P.state === 'frozen') k = this.due('frozen') ? 'frozen' : ''; else if (Game.phase === 'serve' && Game.server === 0 && this.due('serve')) k = 'serve'; else if (Game.phase === 'rally') k = Game.balls.some((q) => q.kind === 'bomb' && !q.dead) && this.due('boom') ? 'boom' : P.rage >= 1 && !P.armed && this.due('special') ? 'special' : this.due('hold') ? 'hold' : ''; }
+    if (k && k === this.now) this.age += dt;
+    this.t -= dt; if (k === this.now || (!k && this.t > 0 && !this.did)) return;
+    this.now = k; this.age = 0; this.did = false; this.t = 1.2; if (!k) { this.hide(); return; }
+    this.left[k] = 1; store.set('hints', this.left); $('hint').innerHTML = { frozen: `Hammer <span class="key">${b}</span> to break the ice!`, serve: `Hold <span class="key">${b}</span> to charge, let go to serve. Steer left or right to aim.`, hold: `Stand beside the marker, hold <span class="key">${b}</span>, let go when the ring closes. Longer means harder.`, special: `You are furious! <span class="key">${this.device()}</span> and your next hit is special.`, boom: 'That is a bomb. Whoever has it when the fuse is through loses the point.' }[k]; $('hint').classList.remove('hidden');
   },
   device() { return UI.device === 'touch' ? 'SPECIAL' : UI.specialKey(0); }
 };
