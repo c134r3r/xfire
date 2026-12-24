@@ -73,6 +73,19 @@ suite(async ({ ok, open, mode }) => {
   const feet = await page.evaluate(() => { const { Game, UI } = __baxhand; T.match(['hank', 'gertie']); const L = Game.players[1].brain.lv; Game.players[0].brain = new Brain(L, Game.players[0]); let n = 0, slid = 0, steps = 0, last = null; T.run(40, () => { const a = UI.actors[0], P = a.P; if (!a.feet || P.state || Game.phase !== 'rally' || (P.swing && P.swing.dive)) { last = null; return Game.winner >= 0; } const now = a.feet.map((f) => ({ on: f.on, p: f.p.slice(), age: f.age })); if (last) now.forEach((f, i) => { if (f.on && !last[i].on) steps++; if (f.on && last[i].on && f.age > last[i].age) { n++; if (Math.hypot(f.p[0] - last[i].p[0], f.p[1] - last[i].p[1]) * 60 > 0.05) slid++; } }); last = now; return false; }); return { n, steps, slid: +(slid / n).toFixed(3) }; });
   ok('standing feet stay where they are', feet.n > 300 && feet.steps > 20 && feet.slid < 0.04, feet);
 
+  // between the points everybody has a way of their own; nobody jumps round when it is over
+  const moods = await page.evaluate(() => { const { Game, Actor, MUTANTS, ORDER } = __baxhand, out = {}; Game.phase = 'point'; Game.balls = [];
+    for (const w of ORDER) for (const mood of ['cheer', 'sulk']) {
+      const P = { id: 0, who: w, st: MUTANTS[w], face: 1, side: -1, p: [0, -8], v: [0, 0], z: 0, vz: 0, state: '', t: 0, dur: 1, swing: null, holding: false, charge: 0, cramp: 0, long: 0, soot: 0, hand: 1, in: { x: 0, y: 0 } }, a = new Actor(w, P); a.mood = mood;
+      const seen = []; let bad = 0; for (let i = 0; i < 400; i++) { a.update(1 / 60, Game); if (!a.rig.out.every(Number.isFinite)) bad++; if (i > 90 && i % 7 === 0) seen.push([...a.q.handR, ...a.q.handL, ...a.q.hip, ...a.q.head]); }
+      const spread = Math.max(...seen[0].map((_, k) => Math.max(...seen.map((q) => q[k])) - Math.min(...seen.map((q) => q[k]))));
+      // the mood over in mid-turn: how far the figure's front moves in one picture
+      const front = () => Math.atan2(a.root[4], a.root[5]); let was = front(), jump = 0; a.mood = ''; for (let i = 0; i < 40; i++) { a.update(1 / 60, null); const d = front() - was; jump = Math.max(jump, Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))); was = front(); }
+      out[w + ' ' + mood] = { bad, moves: +spread.toFixed(2), jump: +jump.toFixed(2), left: +Math.abs(Math.atan2(Math.sin(front()), Math.cos(front()))).toFixed(2), kick: a.kick };
+    }
+    return out; });
+  ok('moods: all eight move, and when one ends they turn back smoothly', Object.values(moods).every((m) => !m.bad && m.moves > 0.15 && m.jump < 0.75 && m.left < 0.05 && !m.kick), moods);
+
   // ---------- sound ----------
   await page.evaluate(() => __baxhand.Snd.init()); await until(page, () => __baxhand.Snd.ready);
   const snd = await page.evaluate(() => { const { Snd, Music, Game } = __baxhand, notes = []; const string = Music.string; Music.string = (m) => { notes.push(m); return string.call(Music, m); }; const ac = Snd.ac, was = Game.phase; Music.on = true; Game.phase = 'over'; for (Music.i = 0; Music.i < 256;) { Music.next = ac.currentTime; Music.step(); } Music.string = string; Game.phase = was; const broken = Object.values(Music.bank).filter((b) => !b.getChannelData(0).every(Number.isFinite)).length; Game.demo = false; return { state: ac.state, failed: Snd.failed, names: Snd.names.sort(), empty: Snd.names.filter((n) => !Snd.bank[n]), notes: notes.length, bad: notes.filter((m) => !Number.isFinite(m)).length, broken }; });
@@ -80,9 +93,30 @@ suite(async ({ ok, open, mode }) => {
   const src = fs.readFileSync(path.join(ROOT, 'baxhand/05-audio.js'), 'utf8'), body = src.replace(/^ *FIRST:.*$/m, '') + fs.readFileSync(path.join(ROOT, 'baxhand/11-main.js'), 'utf8'), unused = snd.names.filter((n) => !new RegExp(`'${n}'`).test(body)), missing = [...src.matchAll(/(?:play|react|ui)\('([a-z]+)'/g)].map((m) => m[1]).filter((n) => !snd.names.includes(n));
   ok('sound: every group is used, none is missing', !unused.length && !missing.length, { unused, missing });
 
+  // ---------- what the stands and the mutants say ----------
+  const words = await page.evaluate(() => { const { HECKLES, TAUNTS, ORDER, deal } = __baxhand, taunts = ORDER.flatMap((w) => TAUNTS[w].map((l, i) => [w + (i ? ' lost' : ' won'), l])), groups = [...Object.entries(HECKLES), ...taunts], all = groups.flatMap(([, l]) => l);
+    const short = [...Object.entries(HECKLES).filter(([k, l]) => l.length < (k === 'idle' ? 25 : 10)), ...taunts.filter(([, l]) => l.length < 6)].map(([k, l]) => k + ' ' + l.length);
+    const wrong = all.filter((t) => t.length > 46 || t !== t.toUpperCase()), twice = all.filter((t, i) => all.indexOf(t) !== i);
+    // three times through every group: each round has every line once, and none follows itself
+    const repeats = groups.filter(([, l]) => { const fresh = l.slice(), got = Array.from({ length: l.length * 3 }, () => deal(fresh)); return got.some((t, i) => t === got[i - 1]) || [0, 1, 2].some((r) => new Set(got.slice(r * l.length, (r + 1) * l.length)).size !== l.length); }).map(([k]) => k);
+    return { perfect: !!HECKLES.perfect, matchpoint: !!HECKLES.matchpoint, short, wrong, twice, repeats }; });
+  ok('words: enough in every group, at most 46 capital letters each, none written twice', words.perfect && words.matchpoint && !words.short.length && !words.wrong.length && !words.twice.length, words);
+  ok('words: no line comes again before its group is through', !words.repeats.length, words.repeats);
+  // which calls the stands are asked for, and when
+  const calls = await page.evaluate(async () => { const { Game, Comic } = __baxhand, real = Comic.heckle, heard = [], rnd = Math.random, wait = () => new Promise((r) => setTimeout(r, 800)), out = {}; Comic.heckle = (k) => heard.push(k); Math.random = () => 0.1;
+    try {
+      for (const [name, pts, games] of [['matchpoint', [2, 0], [1, 0]], ['gamepoint', [2, 0], [0, 0]], ['game', [3, 3], [1, 0]]]) { T.match(['hank', 'gertie']); Game.phase = 'rally'; Game.pts = pts.slice(); Game.games = games.slice(); heard.length = 0; Game.point(name === 'game' ? 1 : 0, 'miss', Game.balls[0]); await wait(); out[name] = heard.slice(); }
+      T.match(['hank', 'gertie']); heard.length = 0; Game.emit('hit', Game.players[0], Game.balls[0], { perfect: true, pow: 1 }); await wait(); out.perfect = heard.slice();
+    } finally { Comic.heckle = real; Math.random = rnd; }
+    return out; });
+  ok('words: one point from the match the stands say so, and they cheer a perfect hit', calls.matchpoint.includes('matchpoint') && !calls.gamepoint.includes('matchpoint') && !calls.game.includes('matchpoint') && calls.perfect.includes('perfect'), calls);
+
   // ---------- pause ----------
   await page.evaluate(() => { T.match(['twins', 'spitney']); __baxhand.View.on = true; }); await page.keyboard.press('KeyP'); s = await now(); const t0 = await page.evaluate(() => __baxhand.Game.t); await page.waitForTimeout(400);
   ok('P stops the match, Resume is chosen', s.screen === 'pauseScreen' && s.focus === 'resumeBtn' && t0 === await page.evaluate(() => __baxhand.Game.t), s);
+  // a paused picture is drawn with no time passed; the figures must come through it whole
+  const whole_ = await page.evaluate(() => { const { UI, View, picture } = __baxhand; picture(0); picture(0); return UI.actors.map((a) => a.rig.out.every(Number.isFinite) && a.acc.every(Number.isFinite)); });
+  ok('pause: nobody falls apart', whole_.length === 2 && whole_.every(Boolean), whole_);
   await page.click('#musicBtn'); await page.click('#musicBtn'); await page.waitForTimeout(150); ok('paused means silent, even after a click', await page.evaluate(() => __baxhand.Snd.ac.state === 'suspended')); await page.focus('#resumeBtn');
   await page.keyboard.press('Enter'); await page.waitForTimeout(300); ok('Enter resumes and does not swing', await page.evaluate(() => !__baxhand.UI.paused && !__baxhand.UI.screen && !__baxhand.Game.players[0].holding && !__baxhand.Game.players[0].swing)); await page.evaluate(() => { __baxhand.View.on = false; });
 
@@ -103,6 +137,11 @@ suite(async ({ ok, open, mode }) => {
   for (const [w, h] of [[390, 844], [844, 390]]) {
     const phone = await open('baxhand.html', { viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); await until(phone, () => !!window.__baxhand && __baxhand.View.on && __baxhand.View.t > 0); await hold(phone);
     const out = await phone.evaluate(() => { const bad = []; const look = (id) => { for (const e of document.getElementById(id).querySelectorAll('button,a,h1,h2')) { const r = e.getBoundingClientRect(); if (e.offsetParent && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)) bad.push(id + ' ' + (e.id || e.textContent)); } }; look('menuScreen'); __baxhand.UI.choose('quick'); T.see(); look('pickScreen'); T.match(['hank', 'gertie']); T.see(); __baxhand.UI.pause(true); look('pauseScreen'); __baxhand.UI.pause(false); return bad; }); ok(`touch ${w}x${h}: nothing sticks out`, out.length === 0, out);
+    // the first match explains itself: beside the other one, never over him, and not for ever
+    const hint = await phone.evaluate(() => { const { Game, View, picture } = __baxhand, el = document.getElementById('hint'), see = (n) => { View.on = true; for (let i = 0; i < n; i++) picture(0.1); View.on = false; };
+      T.match(['hank', 'gertie']); see(20); const r = el.getBoundingClientRect(), F = Game.players[1], head = View.project([F.p[0], F.p[1], 2.4]), feet = View.project([F.p[0], F.p[1], 0]), P = Game.players[0], own = View.project([P.p[0], P.p[1], 0]);
+      const over = !(r.right < head[0] - 20 || r.left > head[0] + 20 || r.bottom < head[1] || r.top > feet[1]), shown = !el.classList.contains('hidden'); see(70); return { shown, over, mine: own[0] > r.left && own[0] < r.right && own[1] > r.top && own[1] < r.bottom, after: !el.classList.contains('hidden'), r: [r.left, r.top, r.right, r.bottom].map(Math.round), head: head.map(Math.round), own: own.map(Math.round) }; });
+    ok(`touch ${w}x${h}: the hint leaves both in sight and goes away`, hint.shown && !hint.over && !hint.mine && !hint.after, hint);
     await phone.evaluate(() => { const at = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true })), st = document.getElementById('stick'); at(st, 'pointerdown', 90, innerHeight - 100, 5); at(st, 'pointermove', 140, innerHeight - 100, 5); at(document.getElementById('tHit'), 'pointerdown', 1, 1, 6); });
     const moved = await phone.evaluate(() => { const { Game } = __baxhand; Game.phase = 'rally'; Game.balls = []; const x = Game.players[0].p[0]; T.run(0.4); return { dx: Game.players[0].p[0] - x, hold: Game.players[0].holding }; }); ok(`touch ${w}x${h}: stick runs, button charges`, moved.dx > 0.2 && moved.hold, moved); await phone.close();
   }

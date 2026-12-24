@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261223d' };
+const Forge = window.Forge = { VERSION: '20261224a' };
 // ?perf=1 shows refresh rate, late pictures, script and GPU time (shared/perf.js)
 if (/[?&]perf=1/.test(location.search) && document.currentScript) { const s = document.createElement('script'); s.src = document.currentScript.src.replace('forge.js', 'perf.js'); document.head.appendChild(s); }
 

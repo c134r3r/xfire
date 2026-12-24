@@ -45,30 +45,30 @@ Entscheidung braucht, steht ganz unten und wird nicht einfach angefangen.
 
 ## 1. In die gemeinsamen Prüfungen aufnehmen
 
-- [ ] `tools/collection-tests/keyboard.js`: `comix.html` sowie Menü, Auswahl, Pause und Endbild von BAXHAND wie bei
+- [x] `tools/collection-tests/keyboard.js`: `comix.html` sowie Menü, Auswahl, Pause und Endbild von BAXHAND wie bei
   LONGSHOT (Tab-Folge, sichtbarer Fokus, Enter genau einmal, dahinter `inert`).
-- [ ] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
-- [ ] `screenshots.js`: Startseite, Menü, Auswahl, VS-Bild, Aufschlag, Ballwechsel, die drei Streiche (Frost, Müll, Eis), Pause, Endbild. `baxhand` in `NEEDS_GL`.
-- [ ] `frame-cost.js`: Eintrag für `baxhand.html`, Ballwechsel mit Bombe und zwei Kisten.
+- [x] `effects.js`: "Effects: off" übersteht das Neuladen und ergibt `View.level === 2`.
+- [x] `screenshots.js`: Startseite, Menü, Auswahl, VS-Bild, Aufschlag, Ballwechsel, die drei Streiche (Frost, Müll, Eis), Pause, Endbild. `baxhand` in `NEEDS_GL`.
+- [x] `frame-cost.js`: Eintrag für `baxhand.html`, Ballwechsel mit Bombe und zwei Kisten.
 - Fertig, wenn `node tools/collection-tests/run.mjs` zweimal nacheinander grün ist.
 
 ## 2. Mehr zu pöbeln
 
-- [ ] `HECKLES` in `01-data.js`: jede Gruppe auf mindestens 10 Zeilen, `idle` auf 25. Heute stehen dort 3 bis 4, auch bei den neuen
+- [x] `HECKLES` in `01-data.js`: jede Gruppe auf mindestens 10 Zeilen, `idle` auf 25. Heute stehen dort 3 bis 4, auch bei den neuen
   `cold`, `dump` und `ice`. Neue Gruppen `perfect` und `matchpoint`, ausgelöst in `Comic.listen()`.
-- [ ] `TAUNTS`: je Mutant 6 Zeilen nach gewonnenem und 6 nach verlorenem Punkt (heute 2 bis 3), im Ton der Figur (`line` in `MUTANTS`).
-- [ ] Keine Zeile zweimal, bevor die Gruppe durch ist (`heckle` zieht heute mit `pick` jedes Mal neu).
-- [ ] Regeln: höchstens 46 Zeichen, Großbuchstaben, derb statt grausam, keine echten Namen.
+- [x] `TAUNTS`: je Mutant 6 Zeilen nach gewonnenem und 6 nach verlorenem Punkt (heute 2 bis 3), im Ton der Figur (`line` in `MUTANTS`).
+- [x] Keine Zeile zweimal, bevor die Gruppe durch ist (`heckle` zieht heute mit `pick` jedes Mal neu).
+- [x] Regeln: höchstens 46 Zeichen, Großbuchstaben, derb statt grausam, keine echten Namen.
 - Fertig, wenn `baxhand.js` Länge, Dopplungen und die Reihenfolge ohne Wiederholung prüft.
 
 ## 3. Eigener Jubel, eigener Ärger
 
 Jubel und Ärger bewegen sich flüssig, sind aber für alle vier dieselben (`mood === 'cheer'` und `'sulk'` in `Actor.feel`, `08-pose.js`).
 
-- [ ] Jubel: Gertie Bauchtanz mit Schild über dem Kopf; Hank küsst den Spiegel (Arm `ARM3`) und spielt Banjo; Lefty & Wright
+- [x] Jubel: Gertie Bauchtanz mit Schild über dem Kopf; Hank küsst den Spiegel (Arm `ARM3`) und spielt Banjo; Lefty & Wright
   schlagen die Pfannen zusammen und streiten; Spitney hüpft im Kreis und spuckt einen Bogen (`View.spawn`).
-- [ ] Ärger: Gertie stampft, dass Staub fliegt; Hank wendet sich beleidigt ab; die Zwillinge zeigen aufeinander; Spitney lässt die Ohren hängen.
-- [ ] Nur Zielhaltungen in `q` setzen, die Federn machen den Übergang. Keine neuen Knochen. Schwung heißt: erst ausholen, dann hoch, Arme
+- [x] Ärger: Gertie stampft, dass Staub fliegt; Hank wendet sich beleidigt ab; die Zwillinge zeigen aufeinander; Spitney lässt die Ohren hängen.
+- [x] Nur Zielhaltungen in `q` setzen, die Federn machen den Übergang. Keine neuen Knochen. Schwung heißt: erst ausholen, dann hoch, Arme
   etwas vor den Beinen, wie es der heutige Jubel vormacht. Reine Sinuswackler sehen sofort wieder nach Puppe aus.
 - Fertig, wenn je Mutant und Haltung eine Bildreihe aus acht Bildern über einen Durchgang angesehen ist, kein Arm im Körper steckt und die
   Prüfung "standing feet stay where they are" grün bleibt.
@@ -185,3 +185,7 @@ Die 170 Zuschauer sind mit 244 000 von rund 330 000 Dreiecken der größte Poste
 | Einzelne Paarungen sind schief: Auf "nuclear" gewinnt Spitney 70 % gegen Gertie und gegen die Zwillinge, auf "rusty" Hank 78 % gegen Spitney. Alle Mutanten insgesamt liegen im Soll | offen, erst mit Menschen prüfen |
 | Der Überkopfschlag aus dem Lauf ist nur in Aufschlägen geprüft: In 40 Testmatches kam kein Ball über 2,2 m zurück | offen, mit einem Menschen Lobs spielen |
 | "Rusty" macht 79 % der Punkte durch Verfehlen, Asse und Netzbälle sind selten (je 2 bis 5 %) | beobachten |
+| Auf 844x390 (Touch) sind die Knöpfe im Pausemenü 38 px hoch, `screenshots.js` verlangt 40 (`#pauseScreen .btn { min-height: 38px }` in `baxhand.html`) | behoben |
+| Ein Resize, bevor die Schriften da sind (Handy drehen beim Laden), warf einen Seitenfehler in `Comic.size()`; `baxhand.js` fiel dadurch mal durch | behoben (Punkt 1 verlangt grüne Läufe) |
+| Nach jeder Pause waren die Körper beider Spieler weg (nur Füße): `picture(0)` teilte in `08-pose.js` durch null | behoben |
+| Am Handy lag der Hinweis über dem Gegner und blieb stehen, bis man es richtig gemacht hatte | behoben: höchstens 7 s je Match, unter bzw. neben dem Feld |

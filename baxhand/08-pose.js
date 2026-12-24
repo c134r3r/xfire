@@ -69,7 +69,7 @@ class Actor {
   constructor(who, P) {
     this.who = who; this.P = P; this.rig = new Rig(who); this.g = GAIT[who]; this.t = Math.random() * 9; this.q = null; this.w = null; this.mood = ''; this.look = [0, 1, 0]; this.lid = 0.2; this.angry = 0; this.eyes = 0; this.blink = rand(1, 4); this.root = IDENT;
     this.lie = 0; this.lieV = 0; this.lieDir = 0; this.up = 0; this.upV = 0; this.sq = 1; this.sqV = 0; this.spin = 0; this.yaw = 0; this.front = false; this.head = 0; this.drop = 0; this.soft = 0; this.st = 0; this.sw = null; this.shake = 0;
-    this.v = [0, 0]; this.acc = [0, 0]; this.feet = null; this.phase = 0; this.run = false; this.hop = 9; this.rally = 0; this.cold = 0;
+    this.moodNow = ''; this.mt = 0; this.turnedAway = 0; this.kick = 0; this.kickZ = 0; this.v = [0, 0]; this.acc = [0, 0]; this.feet = null; this.phase = 0; this.run = false; this.hop = 9; this.rally = 0; this.cold = 0;
   }
   // figure space of a point in the world, lying down included
   mine(p) { return at4(this.inv, p); }
@@ -77,6 +77,8 @@ class Actor {
   update(dt, G) {
     this.cold = damp(this.cold, this.P.state === 'frozen' ? 1 : 0, this.P.state === 'frozen' ? 30 : 9, dt); if (this.cold < 0.01) this.cold = 0;
     if (this.P.state === 'frozen' && this.q) { this.freeze(dt); return; }
+    // no time, no movement: a paused picture asks with 0, and a speed over no time is not a number - it stays in the springs
+    if (!(dt > 0)) { if (this.q) return; dt = 1 / 60; }
     const n = clamp(Math.ceil(dt * 75), 1, 7); for (let i = 0; i < n; i++) this.move(dt / n, G);
     this.finish();
   }
@@ -99,6 +101,8 @@ class Actor {
     const M = this.rig.M, s = M.scale, z = this.sq, x = 1 / Math.sqrt(z), base = (P.face > 0 ? 0 : Math.PI) + (this.turned || 0), place = frame4([s * x, 0, 0], [0, s * x, 0], [0, 0, s * z], [0, 0, 0]); let m = place;
     if (Math.abs(this.lie) > 0.01) { const c = this.lieDir; m = mul4(mul4(rot4(c, this.lie, 0, [0, 0, Math.abs(Math.sin(this.lie)) * 0.15]), rot4(-c)), m); }
     if (this.spin) m = mul4(about([0, 0, M.j.hip[2] * 0.8], rot4(this.spin * 0.6, this.spin)), m);
+    // a mood that turned him round may end at any moment (a key, a swing): he comes back the short way, not at once
+    if (this.moodNow && !P.state) this.turnedAway = Math.atan2(Math.sin(T.yaw), Math.cos(T.yaw)); else { this.turnedAway = damp(this.turnedAway, 0, 14, dt); this.yaw += this.turnedAway; }
     this.root = mul4(rot4(base + this.yaw, 0, 0, [P.p[0], P.p[1], P.z + this.up]), m); this.inv = inv4(this.root);
     // everything on its spring
     const q = T.q; if (!this.q) { this.q = q; this.w = {}; for (const n in q) this.w[n] = q[n].map(() => 0); }
@@ -139,7 +143,9 @@ class Actor {
     if (P.holding || P.swing) this.windup(T, G, A, sp);
     else if (G && G.phase === 'serve' && G.server === P.id && !this.mood) this.hold(q, G, A);
     if (P.state) this.trouble(T, A, dt);
-    const mood = this.mood || (G && G.phase === 'point' && G.last !== undefined && !P.state && !P.swing && sp < 1.5 ? (G.last === P.id ? 'cheer' : 'sulk') : ''); if (mood && !P.state) this.feel(T, mood, A);
+    const mood = this.mood || (G && G.phase === 'point' && G.last !== undefined && !P.state && !P.swing && sp < 1.5 ? (G.last === P.id ? 'cheer' : 'sulk') : '');
+    // mt: how long he has been at it. The kick belongs to the mood and ends with it
+    if (mood !== this.moodNow) { this.moodNow = mood; this.mt = 0; } this.mt += dt; this.kick = this.kickZ = 0; if (mood && !P.state) this.feel(T, mood, A, G, dt);
     if (P.long > 0) q.handR = q.handR.map((v, i) => v + Math.sin(t * 17 + i * 2) * 0.05);
     // eyes first, then the head, then a bit of the chest
     let to = this.gaze; if (!to && G) { const b = G.balls.find((o) => !o.dead && o.by !== P.id) || G.balls.find((o) => !o.gone); if (b) to = b.p; }
@@ -250,18 +256,11 @@ class Actor {
   }
 
   // ---------- between the points, and in the menus ----------
-  feel(T, mood, A) {
-    const q = T.q, j = this.rig.M.j, sh = j.sh, S = sh[0], Z = sh[2], H = j.hip[2], t = this.t, g = this.g;
-    if (mood === 'cheer') {
-      // down, up, and the arms a little ahead of the legs
-      const u = (t * (1.5 + 0.25 * g.stiff)) % 1, dip = smooth(0, 0.16, u) * (1 - smooth(0.16, 0.28, u)) + 0.7 * smooth(0.7, 0.78, u) * (1 - smooth(0.78, 0.98, u)), air = Math.sin(Math.PI * clamp((u - 0.24) / 0.48, 0, 1)), arm = smooth(0.1, 0.34, u) * (1 - smooth(0.74, 1, u)), odd = Math.floor(t * (1.5 + 0.25 * g.stiff)) & 1;
-      T.up = air * (g.thud > 1.5 ? 0.22 : 0.38); T.hard = true; T.sq = 1 - dip * 0.1 + air * 0.04; q.hip = [0, 0, -0.2 * H * dip]; q.chest = [(odd ? 1 : -1) * 0.22 * arm, -0.25 * dip + 0.15 * arm, 0]; q.head = [0, 0.2 * arm - 0.1 * dip, (odd ? 1 : -1) * 0.12]; q.tie = [0.6];
-      q.handR = mix3([S + A * 0.35, A * 0.3, Z - A * 0.5], [S + A * 0.25, A * 0.12, Z + A * 0.88], arm); q.handL = mix3([-S - A * 0.35, A * 0.3, Z - A * 0.5], odd ? [-S - A * 0.25, A * 0.12, Z + A * 0.85] : [-S - A * 0.45, A * 0.2, Z + A * 0.1], arm); q.racket = [Math.sin(t * 9) * 0.25, 0.15, 1]; q.pan = [Math.sin(t * 9 + 1) * 0.25, 0.15, 1]; q.mouth = [1.9, 1.8]; T.eyes = 2; T.angry = 0; T.k = 1.3;
-    }
-    if (mood === 'sulk') {
-      // everything hangs; a kick into the sand now and then
-      const u = (t * 0.62) % 1, kick = smooth(0.3, 0.42, u) * (1 - smooth(0.5, 0.75, u)), back = smooth(0.12, 0.3, u) * (1 - smooth(0.3, 0.4, u)), sigh = Math.sin(t * 1.9); q.hip = [-0.05, 0, -0.05 * H]; q.turn = [0, 0, -0.05]; q.chest = [0.06, -0.42 + sigh * 0.05, 0.05]; q.head = [Math.sin(t * 2.3) * 0.22, -0.42, 0.05]; q.handR = [S * 0.95, A * 0.3, Z - A * 0.92]; q.handL = [-S * 1.0, A * 0.3, Z - A * 0.94]; q.racket = [0.12, 0.35, -0.85]; q.pan = [-0.12, 0.35, -0.85]; this.kick = kick * 0.34 - back * 0.24; this.kickZ = kick * 0.12 + back * 0.08; q.mouth = [0.3, 0.9]; T.lid = 0.5; T.angry = -0.4; T.k = 0.7;
-    } else this.kick = this.kickZ = 0;
+  // Everybody is happy and sorry in a way of their own. Winding up first, then the thing itself
+  feel(T, mood, A, G, dt) {
+    const q = T.q, j = this.rig.M.j, sh = j.sh, S = sh[0], Z = sh[2], H = j.hip[2], t = this.t;
+    if (mood === 'cheer') { q.tie = [0.6]; q.mouth = [1.9, 1.8]; T.eyes = 2; T.angry = 0; T.k = 1.3; this.cheer[this.who].call(this, T, q, A, S, Z, H, G, dt); }
+    if (mood === 'sulk') { q.mouth = [0.3, 0.9]; T.lid = 0.45; T.angry = -0.4; T.k = 0.9; this.sulk[this.who].call(this, T, q, A, S, Z, H, G, dt); }
     if (mood === 'pose') { const b = Math.sin(t * 1.3); q.hip = [0.06, 0, -0.03 * H + b * 0.006]; q.turn = [0.06, 0, 0.07]; q.chest = [0.1 + b * 0.04, 0.03 + b * 0.012, -0.11]; q.head = [0, 0, 0.04 + Math.sin(t * 0.9) * 0.05]; q.tie = [0.5]; q.handR = [S + A * 0.42, A * 0.12, Z - A * 0.15 + b * 0.02]; q.racket = [0.18, -0.25, 1]; q.pan = [0.3, 0.35, 0.8]; q.handL = this.who === 'twins' ? [-S * 0.2, A * 0.7, Z - A * 0.25] : [-S - A * 0.12, -0.02, H + 0.1]; q.mouth = [0.8, 0.8]; T.angry = 0.2; }
   }
 
@@ -292,3 +291,91 @@ class Actor {
     const tilted = Math.abs(this.lie) > 0.03, inv = tilted ? this.inv : inv4(up), H = j.an[2]; F.forEach((f, i) => { const l = at4(inv, tilted ? [f.p[0], f.p[1], f.p[2] + H * s] : f.p); if (!tilted) l[2] = Math.max(0, l[2]) + H + Math.max(0, -f.toe) * 0.14; if (i === 0 && this.kick) { l[1] += this.kick; l[2] += this.kickZ; } q[i ? 'footL' : 'footR'] = l; q.toe[i] = f.toe; q.fy[i] = f.yaw; });
   }
 }
+
+// true once each time the mood clock passes another `every` seconds, offset by `at`
+const beat = (a, dt, every, at = 0) => Math.floor((a.mt - at) / every) !== Math.floor((a.mt - dt - at) / every);
+// a point of the figure on the court, in the world
+const onCourt = (a, p) => at4(a.root, p);
+
+Actor.prototype.cheer = {
+  // belly dance, the stop sign held over her head
+  gertie(T, q, A, S, Z, H) {
+    const up = smooth(0.18, 0.42, this.mt), load = smooth(0, 0.14, this.mt) * (1 - up), w = this.mt * 7.4, hit = Math.tanh(2.6 * Math.sin(w)), bump = Math.abs(Math.cos(w)) ** 3 * up;
+    q.hip = [hit * 0.27 * up, 0, -(0.06 + 0.12 * load) * H + bump * 0.06]; q.turn = [Math.sin(w * 0.5) * 0.16 * up, 0, -hit * 0.22 * up]; q.chest = [-hit * 0.16 * up, 0.16 * up - 0.3 * load, hit * 0.3 * up]; q.head = [-Math.sin(w * 0.5) * 0.25, 0.14 * up, -hit * 0.16];
+    q.handR = mix3([S + A * 0.4, A * 0.3, Z - A * 0.8], [S * 0.95 + hit * 0.07, 0.08, Z + A * 0.92], up); q.racket = [lerp(0.2, -0.62, up) + hit * 0.14, -0.05, lerp(-0.4, 0.8, up)];
+    q.handL = mix3([-S - A * 0.3, A * 0.3, Z - A * 0.8], [-S - A * 0.72, A * 0.22, Z + A * (0.08 + 0.3 * Math.sin(w * 0.5))], up);
+    T.sq = 1 - load * 0.08;
+  },
+  // strums the banjo and, between two bars, kisses the mirror
+  hank(T, q, A, S, Z, H) {
+    const u = (this.mt % 3.2) / 3.2, out = smooth(0.28, 0.42, u) * (1 - smooth(0.42, 0.5, u)), kiss = smooth(0.42, 0.52, u) * (1 - smooth(0.72, 0.84, u)), smack = smooth(0.6, 0.63, u) * (1 - smooth(0.66, 0.7, u));
+    const s = (this.mt * 2.6) % 1, strum = s < 0.3 ? smooth(0, 0.3, s) : 1 - smooth(0.3, 1, s), knee = Math.abs(Math.sin(this.mt * 2.6 * Math.PI));
+    q.hip = [Math.sin(this.mt * 2.6 * Math.PI) * 0.06, 0, -(0.02 + 0.07 * knee) * H]; q.turn = [0.12, 0, 0]; q.chest = [-0.08, 0.04 - 0.1 * kiss, -0.05 + 0.1 * kiss];
+    q.head = [lerp(0.12, -0.6, kiss), 0.1 + 0.12 * out - 0.14 * kiss + 0.06 * knee, -0.1 + 0.3 * kiss];
+    // the neck of the banjo goes up and across, the other hand is on the skin
+    q.handR = [S + 0.06, 0.36, Z - 0.56]; q.racket = [-0.7, 0.14, 0.7]; q.face = [0, 1, 0]; q.handL = [-0.2 + 0.09 * strum, 0.53, Z + 0.08 - 0.24 * strum]; q.tie = [0.9];
+    const c = ARM3[2], admire = [0.56, 0.12, 2.2], far = [0.78, 0.16, 2.34], lips = [0.27, 0.3, 1.84], m = mix3(mix3(admire, far, out), lips, kiss); q.wave = [m[0] - c[0], m[1] - c[1], m[2] - c[2]];
+    q.mouth = [lerp(lerp(1.5, 0.3, kiss), 1.9, smack), 1.5]; T.lid = 0.2 + 0.8 * kiss; T.eyes = kiss > 0.5 ? 0 : 2; T.awake = true;
+  },
+  // the two pans go BONG, and then whose idea that was
+  twins(T, q, A, S, Z, H, G, dt) {
+    const u = (this.mt % 3.2) / 3.2, open = smooth(0.02, 0.14, u) * (1 - smooth(0.16, 0.22, u)), clank = smooth(0.16, 0.22, u) * (1 - smooth(0.32, 0.42, u)), row = smooth(0.36, 0.46, u) * (1 - smooth(0.9, 1, u));
+    const who = Math.floor(this.mt * 2.4) & 1, talk = Math.abs(Math.sin(this.mt * 17)), shake = Math.sin(this.mt * 21) * 0.09 * row;
+    q.hip = [0, 0, -(0.05 + 0.14 * open) * H + 0.05 * clank]; q.chest = [(who ? 1 : -1) * 0.16 * row, -0.14 * open + 0.06 * clank, 0]; q.turn = [0, 0, 0]; q.head = [0, 0.14 * clank, 0]; q.apart = [lerp(0.15, -0.25, row), 0]; q.tie = [0.4];
+    const wide = (s) => [s * (S + A * 0.95), A * 0.1, Z + A * 0.35], meet = (s) => [s * 0.56, A * 0.82, Z - A * 0.26], rest = (s) => [s * (S + A * 0.34), A * 0.36, Z - A * 0.4];
+    const hand = (s, mine) => add(mix3(mix3(rest(s), wide(s), open), meet(s), clank), [shake * mine, 0, (0.45 * A + shake) * mine * row]);
+    q.handR = hand(1, who ? 0 : 1); q.handL = hand(-1, who ? 1 : 0);
+    q.racket = mix3(mix3([0.25, 0.2, 1], [0.7, 0, 0.7], open), [-0.86, 0.2, 0.46], clank); q.pan = mix3(mix3([-0.25, 0.2, 1], [-0.7, 0, 0.7], open), [0.86, 0.2, 0.46], clank); q.face = q.back = [0, 1, 0];
+    q.mouth = row > 0.3 ? (who ? [0.4, 0.5 + 1.8 * talk] : [0.5 + 1.8 * talk, 0.4]) : [1.9, 1.9]; T.angry = 0.6 * row; T.eyes = row > 0.3 ? 0 : 2; T.awake = true;
+    if (G && beat(this, dt, 3.2, 0.7)) View.burst(9, onCourt(this, [0, A * 0.95, Z - A * 0.05]), [0, 0, 0.3], 4, 1, 0.07, 0.35, ['#fff3a0', '#ffffff'], { glow: 1, g: 5 });
+  },
+  // hops round in a circle and spits an arc of what she has
+  spitney(T, q, A, S, Z, H, G, dt) {
+    const u = (this.mt * 1.9) % 1, dip = 1 - smooth(0, 0.2, u) + smooth(0.8, 1, u), air = Math.sin(Math.PI * clamp((u - 0.16) / 0.68, 0, 1)), spit = smooth(1.25, 1.45, this.mt % 2.1) * (1 - smooth(1.8, 1.95, this.mt % 2.1));
+    T.feet = false; T.yaw = this.mt * 2.6; T.up = air * 0.34; T.hard = true; T.sq = 1 - dip * 0.14 + air * 0.08;
+    // a step to the side of her own middle: turning then carries her round
+    const r = 0.3 * smooth(0, 0.5, this.mt), o = [-r, 0, 0];
+    q.hip = add(o, [0, 0, -0.22 * H * dip]); q.footR = add(add(q.footR, o), [0, 0, 0.14 * air]); q.footL = add(add(q.footL, o), [0, -0.06 * air, 0.2 * air]); q.toe = [-0.7 * air, -0.7 * air];
+    q.handR = add(o, [S + A * 0.95, 0.04, Z - A * 0.4 + A * 1.1 * air]); q.handL = add(o, [-S - A * 0.95, 0.04, Z - A * 0.4 + A * 1.1 * (1 - air)]); q.racket = [0.8, 0.1, 0.6]; q.tie = [0.3];
+    q.chest = [0, 0.1 * air - 0.2 * dip + 0.25 * spit, 0]; q.head = [0, 0.1 + 0.3 * spit, 0]; q.mouth = [1.2 + 1.2 * spit, 1.8]; T.awake = true;
+    if (G && spit > 0.6 && beat(this, dt, 0.04)) { const d = norm(dir4(this.root, [0, 1, 0])); View.spawn(onCourt(this, add(o, [0, 0.46, 1.17])), [d[0] * 2.6, d[1] * 2.6, 3.4], 0.09, 0.75, '#86e03f', { g: 10, drag: 0.3 }); }
+  }
+};
+
+Actor.prototype.sulk = {
+  // stamps until the dust flies
+  gertie(T, q, A, S, Z, H, G, dt) {
+    const u = (this.mt % 1.15) / 1.15, lift = smooth(0.08, 0.55, u) * (1 - smooth(0.62, 0.7, u)), land = smooth(0.66, 0.72, u) * (1 - smooth(0.74, 0.95, u));
+    this.kick = 0.001 + 0.1 * lift; this.kickZ = 0.46 * lift;
+    q.hip = [-0.16 * lift, 0, -(0.04 + 0.13 * land) * H]; q.turn = [0, 0, -0.1 * lift]; q.chest = [0.05, -0.1 * lift - 0.26 * land, 0.14 * lift]; q.head = [Math.sin(this.mt * 9) * 0.18, -0.2 - 0.12 * land, 0];
+    q.handR = [S + A * (0.5 + 0.25 * lift), A * 0.18, Z - A * 0.72 + A * 0.85 * lift]; q.handL = [-S - A * (0.5 + 0.25 * lift), A * 0.18, Z - A * 0.72 + A * 0.85 * lift]; q.racket = [0.45, 0.35, lerp(-0.8, 0.8, lift)];
+    q.mouth = [0.9 + 1.2 * land, 1.6]; T.angry = 0.8; T.lid = 0.25; T.sq = 1 - 0.07 * land; T.k = 1.4;
+    if (G && beat(this, dt, 1.15, 1.15 * 0.7)) { Fx.dust(onCourt(this, [this.rig.M.j.an[0], 0.12, 0]), 9, 1.3); }
+  },
+  // turns his back on all of it, and looks whether anybody has noticed
+  hank(T, q, A, S, Z, H) {
+    const turn = smooth(0.15, 0.75, this.mt), v = (this.mt % 2.8) / 2.8, peek = smooth(0.5, 0.62, v) * (1 - smooth(0.78, 0.9, v));
+    T.yaw = 2.5 * turn; T.up = 0.09 * Math.sin(Math.PI * clamp((this.mt - 0.15) / 0.6, 0, 1)); T.hard = true;
+    q.hip = [0.09, 0, -0.03 * H]; q.turn = [0, 0, 0.12]; q.chest = [0, 0.14, -0.1]; q.head = [lerp(0.35, -1.25, peek), 0.34 - 0.2 * peek, 0.1];
+    // arms folded, the banjo hangs
+    q.handR = [-0.16, 0.34, Z - 0.34]; q.handL = [0.2, 0.3, Z - 0.44]; q.racket = [-0.5, 0.15, -0.85]; q.tie = [0.9];
+    q.wave = [0.24, 0.22, -0.02]; q.mouth = [0.25, 0.6]; T.lid = lerp(0.85, 0.3, peek); T.angry = 0.1; T.awake = true;
+  },
+  // it was the other one
+  twins(T, q, A, S, Z, H) {
+    const v = (this.mt % 2.2) / 2.2, who = Math.floor(this.mt / 2.2) & 1, back = smooth(0, 0.14, v) * (1 - smooth(0.16, 0.24, v)), at = smooth(0.16, 0.26, v) * (1 - smooth(0.86, 1, v)), jab = Math.max(0, Math.sin(this.mt * 11)) * at, s = who ? -1 : 1;
+    q.hip = [-s * 0.07 * at, 0, -0.04 * H]; q.turn = [0, 0, 0]; q.chest = [-s * 0.24 * back + s * 0.2 * at, -0.14, -s * 0.12 * at]; q.head = [0, -0.04, 0]; q.apart = [-0.2 * at, 0]; q.tie = [0.3];
+    const hip = (m) => [m * (S + A * 0.2), 0.02, Z - A * 0.75], wind = [s * (S + A * 0.9), A * 0.15, Z + A * 0.1], point = [s * (0.2 - 0.1 * jab), A * (0.82 + 0.1 * jab), Z - A * 0.42];
+    const arm = mix3(mix3(hip(s), wind, back), point, at), dir = [-s * 0.85, 0.3, 0.05];
+    q.handR = who ? hip(1) : arm; q.handL = who ? arm : hip(-1);
+    q.racket = who ? [0.2, 0.2, -0.9] : mix3([0.3, 0.2, -0.9], dir, at); q.pan = who ? mix3([-0.3, 0.2, -0.9], dir, at) : [-0.2, 0.2, -0.9]; q.face = q.back = [0, 1, 0];
+    q.mouth = who ? [0.4, 0.6 + 1.6 * jab] : [0.6 + 1.6 * jab, 0.4]; T.angry = 0.7; T.lid = 0.3; T.k = 1.2; T.awake = true;
+  },
+  // everything droops, ears first
+  spitney(T, q, A, S, Z, H) {
+    const v = (this.mt % 2.6) / 2.6, sigh = smooth(0.1, 0.34, v) * (1 - smooth(0.4, 0.52, v)), drop = smooth(0.4, 0.54, v) * (1 - smooth(0.7, 1, v));
+    q.hip = [0, -0.04, -(0.2 - 0.1 * sigh + 0.08 * drop) * H]; q.turn = [0, 0, 0]; q.chest = [0, -0.36 + 0.3 * sigh - 0.12 * drop, 0]; q.head = [Math.sin(this.mt * 1.3) * 0.14, -0.24 + 0.3 * sigh - 0.08 * drop, 0.3 * (1 - sigh)];
+    q.handR = [S + A * 0.55, A * 0.32, Z - A * 1.3 + A * 0.25 * sigh]; q.handL = [-S - A * 0.55, A * 0.32, Z - A * 1.3 + A * 0.25 * sigh]; q.racket = [0.5, 0.86, -0.1]; q.tie = [0.4];
+    q.mouth = [0.2 + 1.2 * sigh, 0.8]; T.lid = 0.62 - 0.3 * sigh; T.sq = 1 - 0.1 * drop + 0.05 * sigh; T.k = 0.75;
+  }
+};

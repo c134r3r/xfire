@@ -1,10 +1,10 @@
 'use strict';
-// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT (menu, game,
+// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT and BAXHAND (menu, game,
 // pause, end) in the common window sizes, into tools/collection-tests/out/ - to be
 // looked at. It also lists buttons that are not wholly in view and, on the touch
 // sizes, buttons lower than 40 px.
-//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead longshot]
-// LONGSHOT has no picture without WebGL: it always gets the software renderer.
+//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead longshot baxhand]
+// LONGSHOT and BAXHAND have no picture without WebGL: they always get the software renderer.
 //   SIZES=844x390,1280x720   only these sizes
 //   MODE=webgl               with the GPU graphics (software renderer, slow)
 const fs = require('fs');
@@ -18,7 +18,7 @@ const GL = process.env.MODE === 'webgl';
 const QUERY = GL ? '?forge=1&flevel=0&fpx=0.6' : '?forge=0';
 const wait = (p, ms) => p.waitForTimeout(ms);
 const click = (p, id) => p.evaluate((id) => document.getElementById(id).click(), id);
-const NEEDS_GL = ['longshot'];
+const NEEDS_GL = ['longshot', 'baxhand'];
 
 // each game: walks through its screens and calls shot(name) on each one
 const GAMES = {
@@ -132,6 +132,38 @@ const GAMES = {
     await until(p, () => !document.getElementById('overScreen').classList.contains('hidden'), null, 180000);
     await wait(p, 900);
     await shot('end');
+  },
+  async baxhand(p, shot) {
+    await p.goto('file://' + ROOT + '/comix.html');
+    await wait(p, 600);
+    await shot('shelf');
+    await p.goto('file://' + ROOT + '/baxhand.html?forge=1&flevel=1&fpx=1.2');
+    await until(p, () => !!window.__baxhand && __baxhand.View.on && __baxhand.View.t > 0, null, 180000);
+    // a software renderer is far too slow to play: hold the loop, step the rules, draw now and then
+    await p.evaluate(() => {
+      const { Game, View, UI, picture } = __baxhand;
+      View.on = false;
+      window.T = {
+        run(sec, stop) { for (let i = 0; i < sec * 60; i++) { Game.tick(); for (const a of UI.actors) a.update(1 / 60, Game); if (i % 6 === 0) { View.on = true; picture(0.1); View.on = false; } if (stop && stop()) return; } },
+        see() { View.on = true; picture(1 / 60); View.on = false; },
+        match() { __baxhand.Comic.smears = []; View.on = true; UI.go({ mode: 'quick', who: ['hank', 'gertie'], level: 1, need: 2 }); View.on = false; },
+        // the far player plays a dirty trick on the near one
+        trick(who, turn) { T.match(); Game.phase = 'rally'; const F = Game.players[1], b = Game.balls[0] || { p: [0, 0, 3], v: [0, 0, 0] }; F.who = who; F.st = __baxhand.MUTANTS[who]; F.turn = turn; F.brain = null; UI.actors[1] = new __baxhand.Actor(who, F); Game.players[0].p = [0, -11]; Game.special(F, b); Game.balls = []; },
+      };
+    });
+    const see = () => p.evaluate(() => T.see());
+    await see(); await shot('menu');
+    await p.evaluate(() => { __baxhand.UI.choose('quick'); T.see(); }); await see(); await shot('pick');
+    await p.evaluate(() => { T.match(); T.run(1.4); }); await shot('vs');
+    await p.evaluate(() => T.run(6, () => __baxhand.Game.phase === 'serve')); await p.evaluate(() => T.run(0.6)); await shot('serve');
+    await p.evaluate(() => { const { Game } = __baxhand; Game.players[0].brain = new Brain(Game.players[1].brain.lv, Game.players[0]); T.run(8, () => Game.rally >= 2); T.run(0.3); }); await shot('rally');
+    for (const [name, who, turn, sec] of [['frost', 'hank', 1, 0.3], ['dump', 'gertie', 1, 1.2], ['ice', 'spitney', 1, 1]]) {
+      await p.evaluate(([who, turn, sec]) => { T.trick(who, turn); T.run(sec); }, [who, turn, sec]);
+      await shot(name);
+    }
+    await p.evaluate(() => { T.match(); T.run(6, () => __baxhand.Game.phase === 'serve'); T.run(0.6); __baxhand.UI.pause(true); T.see(); }); await shot('pause');
+    await p.evaluate(() => { const { Game, UI } = __baxhand; UI.pause(false); Game.ready(); Game.games = [1, 0]; Game.pts = [3, 0]; Game.phase = 'rally'; Game.point(0, 'miss', Game.balls[0]); T.run(8, () => UI.screen === 'overScreen'); T.run(1); });
+    await see(); await shot('end');
   },
   async warhead(p, shot, file) {
     await p.goto(file('warhead'));

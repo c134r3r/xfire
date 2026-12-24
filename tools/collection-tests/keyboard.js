@@ -1,8 +1,8 @@
 'use strict';
-// Keyboard use of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD and LONGSHOT: in every menu and dialog
+// Keyboard use of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT, BAXHAND and the COMIX start page: in every menu and dialog
 // Tab reaches each control in reading order and nothing behind it, the focus shows,
 // and Enter (Space too) does its thing exactly once. One way of drawing is enough
-// (LONGSHOT has no picture without WebGL, so it always gets the software renderer).
+// (LONGSHOT and BAXHAND have no picture without WebGL, so they always get the software renderer).
 process.env.MODE = process.env.MODE || 'canvas';
 const { suite, frames, until, GL_ARGS } = require('./lib');
 const { chromium } = require('playwright');
@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 const PAGE = () => {
   const CONTROLS = 'button, a[href], select, input, summary';
   const name = (e) => e.id || (e.dataset.level && 'level' + e.dataset.level) || (e.dataset.a && 'key' + e.dataset.s + e.dataset.a) || (e.dataset.mode && 'mode' + e.dataset.mode) || e.textContent.trim().slice(0, 24) || e.tagName;
-  const look = (e) => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopColor, s.borderBottomColor, s.backgroundColor].join('|'); };
+  const look = (e) => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopColor, s.borderBottomColor, s.backgroundColor, ...[...e.children].map((c) => getComputedStyle(c).outlineStyle)].join('|'); };   // or a child of it shows the ring
   let base = new Map();
   window.__kb = {
     // the controls of a dialog, in document order
@@ -222,6 +222,53 @@ async function longshot({ ok }) {
   } finally { await browser.close(); }
 }
 
+async function baxhand({ ok }) {
+  const browser = await chromium.launch({ args: GL_ARGS });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on('pageerror', (e) => ok('BAXHAND: page error', false, e.message.split('\n')[0]));
+    await page.addInitScript(PAGE);
+    const root = 'file://' + require('./lib').ROOT + '/', game = root + 'baxhand.html?forge=1&flevel=2&fpx=0.06';
+
+    await page.goto(root + 'comix.html');
+    await page.evaluate(() => { document.querySelector('.page').id = 'shelf'; });
+    await walk(page, ok, 'COMIX start page', 'shelf');
+    ok('COMIX: Enter on the game, once', (await press(page, '#baxhand')) === 1);
+    ok('COMIX: Enter on the way back, once', (await press(page, '#back')) === 1);
+
+    await page.goto(game);
+    await until(page, () => !!window.__baxhand && __baxhand.View.on && __baxhand.View.t > 0);
+    // count the matches started (the two mutants behind the menu are not one)
+    await page.evaluate(() => { const { Game } = __baxhand; window.__starts = 0; Game.on('phase', (n) => { if (n === 'intro' && !Game.demo) window.__starts++; }); });
+    const inert = (on) => page.evaluate((on) => ['menuScreen', 'pickScreen', 'pauseScreen', 'overScreen'].every((s) => document.getElementById(s).inert === (s !== on)), on);
+    const starts = () => page.evaluate(() => window.__starts);
+    await walk(page, ok, 'BAXHAND menu', 'menuScreen');
+    ok('BAXHAND: only the menu is in reach', await inert('menuScreen'));
+    ok('BAXHAND: Enter on the link follows it', (await press(page, '#menuScreen a.btn')) === 1 && (await starts()) === 0);
+    ok('BAXHAND: Enter opens the four once', (await press(page, '#quickBtn')) === 1 && (await shown(page, 'pickScreen')));
+    await walk(page, ok, 'BAXHAND choice', 'pickScreen');
+    ok('BAXHAND: only the choice is in reach', await inert('pickScreen'));
+    ok('BAXHAND: Enter takes a mutant once', (await press(page, '#card0')) === 1 && (await page.evaluate(() => __baxhand.UI.pick.who.length)) === 1);
+    ok('BAXHAND: Space takes the second, one match starts', (await press(page, '#card1', 'Space')) === 1 && (await starts()) === 1);
+    await page.keyboard.press('p');
+    await walk(page, ok, 'BAXHAND pause', 'pauseScreen');
+    ok('BAXHAND: only the pause is in reach', await inert('pauseScreen'));
+    for (const id of ['soundBtn', 'musicBtn', 'fxBtn']) {
+      const before = await text(page, id);
+      ok(`BAXHAND: Enter on ${id} switches once, Space once more`, (await press(page, '#' + id)) === 1 && (await text(page, id)) !== before && (await press(page, '#' + id, 'Space')) === 1 && (await shown(page, 'pauseScreen')));
+    }
+    ok('BAXHAND: Enter resumes once, and does not swing', (await press(page, '#resumeBtn')) === 1 && (await page.evaluate(() => !__baxhand.UI.paused && !__baxhand.Game.players[0].holding && !__baxhand.Game.players[0].swing)));
+    // the last point of the match
+    await page.evaluate(() => { const { Game } = __baxhand; Game.ready(); Game.games = [1, 0]; Game.pts = [3, 0]; Game.phase = 'rally'; Game.point(0, 'miss', Game.balls[0]); });
+    await until(page, () => __baxhand.UI.screen === 'overScreen', null, 180000);
+    await walk(page, ok, 'BAXHAND end', 'overScreen');
+    ok('BAXHAND: only the end screen is in reach', await inert('overScreen'));
+    ok('BAXHAND: Enter starts one rematch', (await press(page, '#nextBtn')) === 1 && (await starts()) === 2);
+    await page.keyboard.press('p');
+    ok('BAXHAND: Enter gives up, the menu is back', (await press(page, '#quitBtn')) === 1 && (await shown(page, 'menuScreen')) && (await inert('menuScreen')));
+  } finally { await browser.close(); }
+}
+
 // a touch device with a keyboard: the on-screen buttons are out of reach behind the pause menu
 async function touch({ ok, open }) {
   const games = [
@@ -248,7 +295,7 @@ async function touch({ ok, open }) {
 suite(async ({ ok, open, mode }) => {
   // a blank page first, so that the helpers are in before the game's own scripts
   open.url = (file) => 'file://' + require('./lib').ROOT + '/' + file + mode.query;
-  for (const game of [xfire, ironclad, underworks, warhead, longshot, touch]) {
+  for (const game of [xfire, ironclad, underworks, warhead, longshot, baxhand, touch]) {
     try { await game({ ok, open }); }
     catch (e) { ok(game.name + ': no exception', false, e.message.split('\n')[0]); }
   }

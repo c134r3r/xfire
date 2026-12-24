@@ -38,9 +38,9 @@ const Input = {
 const PAPER = ['#ffb3d3', '#c5e88f', '#ffc98a', '#8fe3da'];
 const stand = (id, who, x = 0, y = 0, face = -1) => ({ id, who, st: MUTANTS[who], face, side: -face, p: [x, y], v: [0, 0], z: 0, vz: 0, state: '', t: 0, dur: 1, swing: null, holding: false, charge: 0, cramp: 0, long: 0, soot: 0, hand: 1, in: {} });
 // a camera in front of a figure so that it fills a panel of the given shape
-function portrait(a, asp, { close = 1, side = 0.35, color, up = 0 } = {}) {
+function portrait(a, asp, { close = 1, side = 0.35, color, up = 0, room = 1 } = {}) {     // room: more air above and beside, the feet stay at the edge
   const P = a.P, M = a.rig.M, s = M.scale, lying = Math.abs(a.lie) > 0.6, H = M.top * s, D = 6, mid = lying ? 0.3 : H * lerp(0.74, 0.46, close) + up, hh = lying ? 1.25 : H * lerp(0.34, 0.52, close), w = lying ? 1.3 : lerp(0.75, 1.3, close) * s;
-  const at = [P.p[0], P.p[1], P.z + mid], eye = lying ? [at[0] + 0.8, at[1] + P.face * 4, 4.4] : [at[0] + side * D * 0.3, at[1] + P.face * D, at[2] + 0.3]; return { eye, at, fov: 2 * Math.atan(Math.max(hh, w / asp) / D) / DEG, color };
+  const at = [P.p[0], P.p[1], P.z + mid + hh * (room - 1)], eye = lying ? [at[0] + 0.8, at[1] + P.face * 4, 4.4] : [at[0] + side * D * 0.3, at[1] + P.face * D, at[2] + 0.3]; return { eye, at, fov: 2 * Math.atan(Math.max(hh, w / asp) * room / D) / DEG, color };
 }
 
 const UI = {
@@ -84,7 +84,7 @@ const UI = {
   },
   pause(on) { if (on === this.paused || (on && !this.playing())) return; this.paused = on; Input.clear(); if (on) { showFx(); this.open('pauseScreen'); if (Snd.ac) Snd.ac.suspend(); } else { this.open(null); clock.reset(); if (Snd.ac) Snd.ac.resume(); } },
   over(w) {
-    const m = this.match, S = Game.stats, P = Game.players, won = w === 0, two = m.mode === 'two', cup = m.mode === 'cup', last = cup && m.round === 2; let title = two ? P[w].st.name + ' wins' : won ? 'You win!' : 'You lose!', note = pick(TAUNTS[P[w].who][0]), next = 'Rematch';
+    const m = this.match, S = Game.stats, P = Game.players, won = w === 0, two = m.mode === 'two', cup = m.mode === 'cup', last = cup && m.round === 2; let title = two ? P[w].st.name + ' wins' : won ? 'You win!' : 'You lose!', note = deal(TAUNTS[P[w].who][0]), next = 'Rematch';
     if (cup) { if (won && last) { const c = store.get('cups', {}); c[P[0].who] = (c[P[0].who] || 0) + 1; store.set('cups', c); store.set('cup', null); title = 'The cup is yours!'; note = 'One golden hubcap, only slightly radioactive.'; next = 'Another cup'; } else if (won) { store.set('cup', { who: P[0].who, round: m.round + 1 }); title = 'Round ' + (m.round + 1) + ' won!'; const f = ORDER.filter((q) => q !== P[0].who)[m.round + 1]; note = 'Next: ' + MUTANTS[f].name + ', and ' + (m.round ? 'nuclear' : 'mean') + '.'; next = 'Next round'; } else { note = 'The cup is patient. ' + P[1].st.name + ' waits.'; next = 'Try again'; } }
     this.next = () => { if (cup) this.cup(P[0].who, won ? (last ? 0 : m.round + 1) : m.round); else this.go(m); }; $('overTitle').textContent = title; $('overNote').textContent = note; $('nextBtn').textContent = next; $('overScreen').style.setProperty('--c', P[w].st.color);
     const row = (n, a, b) => `<tr><td>${a}</td><th>${n}</th><td>${b}</td></tr>`; $('overStats').innerHTML = `<tr class="names"><td>${P[0].st.name.replace('&', '&amp;')}</td><th></th><td>${P[1].st.name.replace('&', '&amp;')}</td></tr>` + row('Games', ...Game.games) + row('Points', ...S.points) + row('Perfect hits', ...S.perfect) + row('Fastest ball', S.fastest[0] + ' km/h', S.fastest[1] + ' km/h') + row('Falls', ...S.falls) + `<tr class="both"><td colspan="3">Longest rally ${S.longest}, explosions ${S.booms}</td></tr>`;
@@ -95,13 +95,15 @@ const UI = {
 
 // ---------- the first match explains itself ----------
 const Hints = {
-  LIST: [['serve', 2], ['hold', 3], ['special', 2], ['boom', 1]], left: store.get('hints', {}), now: '', t: 0, text: '',
-  start() { this.now = ''; $('hint').classList.add('hidden'); },
+  LIST: [['serve', 2], ['hold', 3], ['special', 2], ['boom', 1]], left: store.get('hints', {}), now: '', t: 0, text: '', seen: {},
+  start() { this.now = ''; this.seen = {}; $('hint').classList.add('hidden'); },
   done(k) { this.left[k] = (this.left[k] || 0) + 1; store.set('hints', this.left); if (this.now === k) this.now = ''; },
   due(k) { return (this.left[k] || 0) < this.LIST.find((l) => l[0] === k)[1]; },
   init() { const me = (P) => !Game.demo && !P.brain; Game.on('toss', (P) => { if (me(P)) this.done('serve'); }); Game.on('hit', (P, b, h) => { if (me(P) && !h.serve && h.charge > 0.5) this.done('hold'); }); Game.on('arm', (P) => { if (me(P)) this.done('special'); }); Game.on('boom', () => { if (!Game.demo) this.done('boom'); }); },
   draw(dt) {
     const P = Game.players[0], b = UI.hitKey(0); let k = ''; if (UI.playing() && P && !P.brain && UI.match.mode !== 'two') { if (P.state === 'frozen') k = 'frozen'; else if (Game.phase === 'serve' && Game.server === 0 && this.due('serve')) k = 'serve'; else if (Game.phase === 'rally') k = Game.balls.some((q) => q.kind === 'bomb' && !q.dead) && this.due('boom') ? 'boom' : P.rage >= 1 && !P.armed && this.due('special') ? 'special' : this.due('hold') ? 'hold' : ''; }
+    // a few seconds a match are enough, it stands over the court; ice and bomb are a danger of the moment and stay
+    if (k && k !== 'frozen' && k !== 'boom') { if ((this.seen[k] || 0) >= 7) k = ''; else if (k === this.now) this.seen[k] = (this.seen[k] || 0) + dt; }
     this.t -= dt; if (k !== this.now && (k || this.t <= 0)) { this.now = k; this.t = k === 'frozen' ? 0.1 : 1.2; if (k) $('hint').innerHTML = { frozen: `Hammer <span class="key">${b}</span> to break the ice!`, serve: `Hold <span class="key">${b}</span> to charge, let go to serve. Steer left or right to aim.`, hold: `Stand beside the marker, hold <span class="key">${b}</span>, let go when the ring closes. Longer means harder.`, special: `You are furious! <span class="key">${this.device()}</span> and your next hit is special.`, boom: 'That is a bomb. Whoever has it when the fuse is through loses the point.' }[k]; $('hint').classList.toggle('hidden', !k); }
   },
   device() { return UI.device === 'touch' ? 'SPECIAL' : UI.specialKey(0); }
@@ -120,7 +122,7 @@ const Show = {
   // the face that belongs to the point: whoever got hurt, else whoever won it
   closeUp(w) {
     const L = UI.actors[other(w)], W = UI.actors[w], hurt = L.P.state === 'down' || L.P.state === 'air' || L.P.state === 'slip' || L.P.state === 'ouch' || L.P.soot > 0.5, a = hurt ? L : W, P = a.P, up = innerHeight > innerWidth, right = P.p[0] < 0; a.gaze = [P.p[0], P.p[1] + P.face * 6, 1.6];
-    Snd.ui('page'); const rect = up ? [right ? 0.36 : 0.04, P.id ? 0.42 : 0.16, 0.6, 0.27] : [right ? 0.68 : 0.04, 0.2, 0.28, 0.5], t = pick(TAUNTS[P.who][hurt ? 1 : 0]); Snd.voice(t, { pitch: { gertie: 95, hank: 150, twins: 170, spitney: 270 }[P.who], vol: 0.2, pan: right ? 0.4 : -0.4 });
+    Snd.ui('page'); const rect = up ? [right ? 0.36 : 0.04, P.id ? 0.42 : 0.16, 0.6, 0.27] : [right ? 0.68 : 0.04, 0.2, 0.28, 0.5], t = deal(TAUNTS[P.who][hurt ? 1 : 0]); Snd.voice(t, { pitch: { gertie: 95, hank: 150, twins: 170, spitney: 270 }[P.who], vol: 0.2, pan: right ? 0.4 : -0.4 });
     UI.panel = { t: 0, a, hurt, home: rect, rect, poly: right ? [0, 0.09, 0.93, 1] : [0.07, 0, 1, 0.91], edge: 8, from: right ? 1 : -1, text: t, list: [a], color: hex3(PAPER[ORDER.indexOf(P.who)]) };
   },
   panel(dt) { const p = UI.panel; if (!p) return []; p.t += dt; const k = easeOut(p.t / 0.22), [x, y, w, h] = p.home; p.rect = [x + p.from * (1 - k) * 0.45, y, w, h]; const cam = portrait(p.a, w * innerWidth / (h * innerHeight), { close: p.hurt ? 1 : 0.15, side: p.from * -0.4, color: p.color }); p.cam = p.eye ? { ...cam, eye: mix3(p.eye, cam.eye, 0.15), at: mix3(p.at, cam.at, 0.2) } : cam; p.eye = p.cam.eye; p.at = p.cam.at; return [p]; }
@@ -172,7 +174,7 @@ function picture(dt) {
   if (UI.screen === 'pickScreen') { View.bare = true; list = UI.gallery; panels = UI.gallery.map((a, i) => { const r = $('card' + i).querySelector('.art').getBoundingClientRect(); a.update(dt, null); a.gaze = [a.P.p[0] + Math.sin(View.t * 0.6 + i) * 2, -6, 1.6]; return { rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.08, 0.92, 1], edge: 7, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[i]), side: i === UI.focus ? 0 : 0.35 }) }; }); Comic.quiet = 1; }
   else {
     between.in(clock.alpha); for (const a of list) a.update(dt, Game); Fx.step(dt); if (Game.demo) cam = Show.menuCam(); else { cam = View.playCam(dt); if (Game.phase === 'intro') { UI.intro += dt; panels = Show.versus(UI.intro); if (UI.intro < 2.3 && panels.length) cam = null; } else { UI.vs = 0; panels = Show.panel(dt); } }
-    if (UI.screen === 'overScreen') { const r = $('overArt').getBoundingClientRect(), a = UI.actors[Game.winner]; if (r.width > 40) panels = [{ rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.07, 0.93, 1], edge: 9, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[ORDER.indexOf(a.who)]), up: 0.15 }) }]; }
+    if (UI.screen === 'overScreen') { const r = $('overArt').getBoundingClientRect(), a = UI.actors[Game.winner]; if (r.width > 40) panels = [{ rect: [r.left / innerWidth, r.top / innerHeight, r.width / innerWidth, r.height / innerHeight], poly: [0, 0.07, 0.93, 1], edge: 9, list: [a], cam: portrait(a, r.width / r.height, { color: hex3(PAPER[ORDER.indexOf(a.who)]), up: 0.15, room: 1.35 }) }]; }
   }
   document.body.classList.toggle('vs', UI.vs > 0); View.render(dt, { list, cam, panels }); if (UI.screen !== 'pickScreen') between.out(); Comic.panels = panels; Comic.draw(dt); Hud.draw(); Hints.draw(dt);
 }
@@ -187,4 +189,4 @@ const fonts = document.fonts ? Promise.race([Promise.all([document.fonts.load('4
 UI.options(); Hud.init(); UI.open('menuScreen');
 fonts.then(() => { Comic.init(); View.onstop = fail; if (!View.init($('game'))) { fail(); return; } Fx.init(); Hints.init(); UI.menu(); document.body.classList.add('ready'); requestAnimationFrame(frame); });
 // for the checks in tools/collection-tests
-window.__baxhand = { Game, View, UI, Comic, Hud, Hints, Input, Fx, Snd, Music, Show, Actor, MUTANTS, ORDER, KINDS, LEVELS, HECKLES, TAUNTS, MODEL, COURT, Flight, TICK, picture, store };
+window.__baxhand = { Game, View, UI, Comic, Hud, Hints, Input, Fx, Snd, Music, Show, Actor, MUTANTS, ORDER, KINDS, LEVELS, HECKLES, TAUNTS, deal, MODEL, COURT, Flight, TICK, picture, store };

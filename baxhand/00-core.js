@@ -13,6 +13,15 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 const easeOut = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));   // a follows b, the same at any frame rate
 const pick = (arr, r = Math.random) => arr[(r() * arr.length) | 0];
+// like pick, but every line of a list comes once before any comes again, also not twice in a row over the turn.
+// For words only: the rules keep to Game.rng
+const bags = new Map();
+function deal(list) {
+  let b = bags.get(list); if (!b) bags.set(list, b = { left: [], last: undefined });
+  if (!b.left.length) b.left = list.slice();
+  let i = (Math.random() * b.left.length) | 0; if (b.left.length > 1 && b.left[i] === b.last) i = (i + 1) % b.left.length;
+  return (b.last = b.left.splice(i, 1)[0]);
+}
 
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
