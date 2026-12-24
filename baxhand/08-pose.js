@@ -77,6 +77,8 @@ class Actor {
   update(dt, G) {
     this.cold = damp(this.cold, this.P.state === 'frozen' ? 1 : 0, this.P.state === 'frozen' ? 30 : 9, dt); if (this.cold < 0.01) this.cold = 0;
     if (this.P.state === 'frozen' && this.q) { this.freeze(dt); return; }
+    // no time, no movement: a paused picture asks with 0, and a speed over no time is not a number - it stays in the springs
+    if (!(dt > 0)) { if (this.q) return; dt = 1 / 60; }
     const n = clamp(Math.ceil(dt * 75), 1, 7); for (let i = 0; i < n; i++) this.move(dt / n, G);
     this.finish();
   }

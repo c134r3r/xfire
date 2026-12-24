@@ -114,6 +114,9 @@ suite(async ({ ok, open, mode }) => {
   // ---------- pause ----------
   await page.evaluate(() => { T.match(['twins', 'spitney']); __baxhand.View.on = true; }); await page.keyboard.press('KeyP'); s = await now(); const t0 = await page.evaluate(() => __baxhand.Game.t); await page.waitForTimeout(400);
   ok('P stops the match, Resume is chosen', s.screen === 'pauseScreen' && s.focus === 'resumeBtn' && t0 === await page.evaluate(() => __baxhand.Game.t), s);
+  // a paused picture is drawn with no time passed; the figures must come through it whole
+  const whole_ = await page.evaluate(() => { const { UI, View, picture } = __baxhand; picture(0); picture(0); return UI.actors.map((a) => a.rig.out.every(Number.isFinite) && a.acc.every(Number.isFinite)); });
+  ok('pause: nobody falls apart', whole_.length === 2 && whole_.every(Boolean), whole_);
   await page.click('#musicBtn'); await page.click('#musicBtn'); await page.waitForTimeout(150); ok('paused means silent, even after a click', await page.evaluate(() => __baxhand.Snd.ac.state === 'suspended')); await page.focus('#resumeBtn');
   await page.keyboard.press('Enter'); await page.waitForTimeout(300); ok('Enter resumes and does not swing', await page.evaluate(() => !__baxhand.UI.paused && !__baxhand.UI.screen && !__baxhand.Game.players[0].holding && !__baxhand.Game.players[0].swing)); await page.evaluate(() => { __baxhand.View.on = false; });
 
@@ -134,6 +137,11 @@ suite(async ({ ok, open, mode }) => {
   for (const [w, h] of [[390, 844], [844, 390]]) {
     const phone = await open('baxhand.html', { viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); await until(phone, () => !!window.__baxhand && __baxhand.View.on && __baxhand.View.t > 0); await hold(phone);
     const out = await phone.evaluate(() => { const bad = []; const look = (id) => { for (const e of document.getElementById(id).querySelectorAll('button,a,h1,h2')) { const r = e.getBoundingClientRect(); if (e.offsetParent && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)) bad.push(id + ' ' + (e.id || e.textContent)); } }; look('menuScreen'); __baxhand.UI.choose('quick'); T.see(); look('pickScreen'); T.match(['hank', 'gertie']); T.see(); __baxhand.UI.pause(true); look('pauseScreen'); __baxhand.UI.pause(false); return bad; }); ok(`touch ${w}x${h}: nothing sticks out`, out.length === 0, out);
+    // the first match explains itself: beside the other one, never over him, and not for ever
+    const hint = await phone.evaluate(() => { const { Game, View, picture } = __baxhand, el = document.getElementById('hint'), see = (n) => { View.on = true; for (let i = 0; i < n; i++) picture(0.1); View.on = false; };
+      T.match(['hank', 'gertie']); see(20); const r = el.getBoundingClientRect(), F = Game.players[1], head = View.project([F.p[0], F.p[1], 2.4]), feet = View.project([F.p[0], F.p[1], 0]), P = Game.players[0], own = View.project([P.p[0], P.p[1], 0]);
+      const over = !(r.right < head[0] - 20 || r.left > head[0] + 20 || r.bottom < head[1] || r.top > feet[1]), shown = !el.classList.contains('hidden'); see(70); return { shown, over, mine: own[0] > r.left && own[0] < r.right && own[1] > r.top && own[1] < r.bottom, after: !el.classList.contains('hidden'), r: [r.left, r.top, r.right, r.bottom].map(Math.round), head: head.map(Math.round), own: own.map(Math.round) }; });
+    ok(`touch ${w}x${h}: the hint leaves both in sight and goes away`, hint.shown && !hint.over && !hint.mine && !hint.after, hint);
     await phone.evaluate(() => { const at = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true })), st = document.getElementById('stick'); at(st, 'pointerdown', 90, innerHeight - 100, 5); at(st, 'pointermove', 140, innerHeight - 100, 5); at(document.getElementById('tHit'), 'pointerdown', 1, 1, 6); });
     const moved = await phone.evaluate(() => { const { Game } = __baxhand; Game.phase = 'rally'; Game.balls = []; const x = Game.players[0].p[0]; T.run(0.4); return { dx: Game.players[0].p[0] - x, hold: Game.players[0].holding }; }); ok(`touch ${w}x${h}: stick runs, button charges`, moved.dx > 0.2 && moved.hold, moved); await phone.close();
   }
