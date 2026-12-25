@@ -5,52 +5,24 @@
 // once per resize in table units; 07b-scene.js warps it into the 3D
 // view and builds the raised parts on top of it. The centre art is the XFire
 // key art (assets/keyart.bundle.js); the cannon's turret comes from the baked
-// Ironclad sprite pack (assets/sprites/ironclad.bundle.js). Without either
+// Ironclad sprites (assets/sprites/warhead.bundle.js). Without either
 // the table still works, the art is just left out.
 // ============================================================
 const Art = {
   pack: {}, ready: false, sheets: new Map(),
-  load(done) {
-    const A = window.IRONCLAD_ASSETS;
-    if (!A) { this.ready = true; done(); return; }
-    let left = 0;
-    const fin = () => { if (--left === 0) { this.ready = true; done(); } };
-    for (const n of ['turret190', 'turret135']) {
-      const e = A[n];
-      if (!e) continue;
-      const p = { cell: e.cell, dirs: e.dirs, color: new Image(), mask: new Image() };
-      left += 2;
-      p.color.onload = p.mask.onload = fin;
-      p.color.onerror = p.mask.onerror = fin;
-      p.color.src = e.color; p.mask.src = e.mask;
-      this.pack[n] = p;
-    }
-    if (!left) { this.ready = true; done(); }
+  async load(done) {
+    const A = window.WARHEAD_PARTS || {};
+    await Promise.all(Object.entries(A).map(async ([n, e]) => { if (await Sheet.load(e)) this.pack[n] = e; }));
+    this.ready = true; done();
   },
-  packImg(n) { const p = this.pack[n]; return p && p.color.complete && p.color.naturalWidth ? p.color : null; },
-  // one direction of a pack sprite, paint mask tinted with `color`
+  // one direction of a pack sprite as a full cell, paint mask tinted with `color`
   cell(n, dir, color) {
     const key = n + '|' + dir + '|' + color;
     if (this.sheets.has(key)) return this.sheets.get(key);
-    const p = this.pack[n];
-    if (!p || !p.color.naturalWidth) return null;
-    const c = p.cell * 2;
-    const out = mkCanvas(c, c), g = out.getContext('2d');
-    g.drawImage(p.color, dir * c, 0, c, c, 0, 0, c, c);
-    if (color && p.mask.naturalWidth) {
-      try {
-        const m = mkCanvas(c, c), mg = m.getContext('2d');
-        mg.drawImage(p.mask, dir * c, 0, c, c, 0, 0, c, c);
-        const d = mg.getImageData(0, 0, c, c), a = d.data;
-        for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i] > 6 ? a[i] : 0; a[i] = a[i + 1] = a[i + 2] = 0; }
-        mg.putImageData(d, 0, 0);
-        mg.globalCompositeOperation = 'source-in';
-        mg.fillStyle = color; mg.fillRect(0, 0, c, c);
-        g.globalCompositeOperation = 'multiply'; g.drawImage(m, 0, 0);
-        g.globalCompositeOperation = 'destination-in';
-        g.drawImage(p.color, dir * c, 0, c, c, 0, 0, c, c);
-      } catch { /* tainted canvas: keep the untinted sprite */ }
-    }
+    const e = this.pack[n];
+    if (!e) return null;
+    const v = Sheet.cut(e, dir, color), out = mkCanvas(e.cell * 2, e.cell * 2);
+    out.getContext('2d').drawImage(v, v.ox, v.oy);
     this.sheets.set(key, out);
     return out;
   }

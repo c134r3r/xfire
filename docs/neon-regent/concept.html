@@ -87,6 +87,7 @@ canvas { display: block; border-radius: 6px; box-shadow: 0 0 0 1px rgba(63,232,2
   </div>
 </div>
 <script src="../../assets/sprites/ironclad.bundle.js"></script>
+<script src="../../shared/sheet.js"></script>
 <script>
 'use strict';
 // ------------------------------------------------------------------
@@ -139,33 +140,24 @@ function coneSprite(color) {   // Scheinwerferkegel, Spitze links-mittig, öffne
 // Ironclad-Spritepack (16 Ansichten + Lackmaske) - Code aus ironclad.html
 // ------------------------------------------------------------------
 const PACK = { ready: false, src: {}, sheets: new Map() }, PACK_OUT = 2;
-function grayToAlpha(img) { const c = mk(img.width, img.height), g = c.getContext('2d'); g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i] > 6 ? a[i] : 0; a[i] = a[i + 1] = a[i + 2] = 0; }
-  g.putImageData(d, 0, 0); return c; }
 function loadPack(cb) {
   const A = window.IRONCLAD_ASSETS; if (!A) { cb(); return; }
-  let left = 0; const done = () => { if (--left > 0) return;
-    for (const e of Object.values(PACK.src)) { e.mask = grayToAlpha(e.maskImg); e.shadow = e.shadowImg ? grayToAlpha(e.shadowImg) : null; }
-    PACK.ready = true; cb(); };
-  const img = (u) => { if (!u) return null; left++; const i = new Image(); i.onload = done; i.src = u; return i; };
-  for (const n in A) PACK.src[n] = { ...A[n], colorImg: img(A[n].color), maskImg: img(A[n].mask), shadowImg: img(A[n].shadow) };
+  Promise.all(Object.values(A).map(Sheet.load)).then((ok) => { PACK.src = A; PACK.ready = ok.every(Boolean); cb(); });
 }
 function packSheet(name, color) {
   if (!PACK.ready) return null; const e = PACK.src[name]; if (!e) return null;
   const key = name + '|' + color; let ps = PACK.sheets.get(key); if (ps) return ps;
-  const sheet = mk(e.colorImg.width, e.colorImg.height), g = sheet.getContext('2d'); g.drawImage(e.colorImg, 0, 0);
-  if (color) { const t = mk(sheet.width, sheet.height), tg = t.getContext('2d'); tg.drawImage(e.mask, 0, 0);
-    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, t.width, t.height);
-    g.globalCompositeOperation = 'multiply'; g.drawImage(t, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(e.colorImg, 0, 0); g.globalCompositeOperation = 'source-over'; }
-  ps = { key, sheet, shadow: e.shadow, cell: e.cell * PACK_OUT, dirs: e.dirs, ref: e.ref }; PACK.sheets.set(key, ps); return ps;
+  const own = [], shades = e.shades || (e.shades = []);
+  ps = { cell: e.cell * PACK_OUT, dirs: e.dirs, ref: e.ref,
+    view: (layer, d) => layer === 'sheet' ? own[d] || (own[d] = Sheet.cut(e, d, color)) : e.shadow ? shades[d] || (shades[d] = Sheet.shade(e.shadow, d)) : null };
+  PACK.sheets.set(key, ps); return ps;
 }
 function drawPack(g, ps, layer, x, y, ang, size, alpha = 1) {
-  const img = ps[layer]; if (!img) return;
   const step = TAU / ps.dirs, d0 = Math.round(ang / step), d = ((d0 % ps.dirs) + ps.dirs) % ps.dirs, rest = ang - d0 * step;
+  const img = ps.view(layer, d); if (!img) return;
   const c = ps.cell, k = size / ps.ref / PACK_OUT;
   g.save(); g.translate(x, y); g.rotate(rest); g.scale(k, k); if (alpha !== 1) g.globalAlpha *= alpha;
-  g.drawImage(img, d * c, 0, c, c, -c / 2, -c / 2, c, c); g.restore();
+  g.drawImage(img, img.ox - c / 2, img.oy - c / 2); g.restore();
 }
 
 // ------------------------------------------------------------------

@@ -58,13 +58,17 @@ NEON REGENT stands on its own; the other games and the launcher share:
   ten: first half the pace on a fast display, then less quality.
 - **`shared/painter.js`** - a stand-in for the 2D canvas that draws the same calls on the
   GPU (XFIRE): nothing is copied per frame, pictures are uploaded while the map loads.
+- **`shared/sheet.js`** - reads the baked sprite sheets of XFIRE, IRONCLAD, WARHEAD and
+  DUSTLINE: every cell cut to its visible part, packed tightly, stored as AVIF. A cell is
+  cut out and painted in its team's colour when it is first drawn, so sprites nobody sees
+  cost no memory. Needs Chrome 85, Firefox 93 or Safari 16.4; older browsers get the drawn art
+  (XFIRE, IRONCLAD), plain markers (DUSTLINE battles) or no turrets (WARHEAD).
 - **`shared/ui.css`** - fonts (Barlow), colours, buttons, plates, keys. Menus opt in
   with `class="ui"`, readouts over a running game with `class="hud-ui"`; `--accent`
   sets a game's colour.
 - **`shared/util.js`** - `clamp`, `lerp`, `rand`, `randi`, `mkCanvas`, `rgba`, `shade` for
   IRONCLAD, UNDERWORKS, WARHEAD and DUSTLINE; load it before the game's scripts.
-- **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE),
-  **`assets/sprites/ironclad.bundle.js`** (IRONCLAD, WARHEAD), **`assets/keyart.webp`**
+- **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
 
 Every game but LONGSHOT and BAXHAND (3D scenes; they say so in their menus) still runs without
@@ -86,8 +90,10 @@ renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
 XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT and BAXHAND, each without and with WebGL (keyboard use
 without only):
-`node tools/collection-tests/run.mjs`. Main-thread cost per frame:
-`node tools/collection-tests/frame-cost.js <game>.html`. Lint with DUSTLINE's rules:
+`node tools/collection-tests/run.mjs`. Main-thread and processor time per frame:
+`node tools/collection-tests/frame-cost.js <game>.html`. Bytes, seconds and memory until a
+game is ready: `node tools/collection-tests/load-cost.js [game]`. Both take
+`ROOT=/another/checkout` to compare with an older version. Lint with DUSTLINE's rules:
 `node tools/collection-tests/lint.js` (how to get ESLint is in its header). Pacing on
 made-up displays from 50 to 240 Hz: `node tools/collection-tests/pace.js`.
 
@@ -113,6 +119,7 @@ hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
   roles it draws); everything else in the Collection stays at 2x. Rebake:
   `BAKE_OUT=4 BAKE_DIR=assets/sprites-hq node tools/asset-baker/bake.mjs --only <role>`
   per role (about 15 min for all), then `python3 tools/asset-baker/pack-hq.py`.
+  The packer keeps only the frames DUSTLINE draws (`SHOWN` in it).
   Cells are cached up to 160 MB and shrunk through pre-filtered mips.
 - **Field battle**: three squads - infantry (volley on SPACE), raiders that
   run down infantry and guns, artillery aimed with the mouse. Some regions
@@ -408,8 +415,8 @@ units, buildings and the interface are the same in both.
 `assets/sprites/` holds a pre-rendered sprite pack: every unit (16
 directions, walk/stride frames), every turret and every building of all
 three factions, rendered from real 3D models with three.js. Each sheet
-comes with a team mask, so one render is tinted for any player color at
-load time. The game loads the pack during the loading screen and falls
+comes with a team mask, so one render is tinted for any player color when
+it is first drawn. The game loads the pack during the loading screen and falls
 back to the procedural sprites for anything missing; *Skirmish Setup →
 Graphics* switches between the two.
 
@@ -451,7 +458,7 @@ Rebuild the pack after changing a model:
 cd tools/asset-baker && npm install        # three.js
 node tools/asset-baker/bake.mjs            # all sheets (~20 min); --only tank, --faction evolved
 node tools/asset-baker/bake.mjs --ironclad # top-down sheets for ironclad.html
-python3 tools/asset-baker/pack.py          # WebP sheets + bundles
+python3 tools/asset-baker/pack.py          # trimmed AVIF sheets in bundles (numpy, Pillow 11.3+); add a faction or ironclad for one
 node tools/asset-baker/preview.mjs out.png tank:survivors b:hq:survivors   # look at a model while working on it
 ```
 
@@ -890,14 +897,14 @@ screen.
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
 - `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),
-  frame-cost measurement
+  frame-cost and load-cost measurement
 - `xfire.html` / `styles.css` — XFire UI shell, menus, HUD, sidebar
 - `constants.js` — factions, unit/building stats, weapon tables, tech tree
 - `spriteGenerator.js` — procedural isometric sprite factory (16-direction
   units with team colors, animated buildings, sidebar icons)
 - `terrain.js` — terrain painter, water, props, rock-wall sprites
 - `render.js` — battlefield renderer, particles and effects, overlays
-- `assets/sprites/` — baked 3D sprite pack (WebP sheets + bundles)
+- `assets/sprites/` — baked 3D sprite pack, one bundle per faction, IRONCLAD's vehicles, WARHEAD's turrets
 - `tools/asset-baker/` — 3D models and the offline renderer for the pack
 - `sfx.js` — sound design: baked SFX bank, spatial mix, radio voices, announcer
 - `warhead.html` + `warhead/` — WARHEAD pinball (table, physics, rules, specials, display, art, 3D view)

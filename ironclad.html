@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#120c0a">
 <title>IRONCLAD - Desert Assault</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23120c0a'/><text x='50' y='72' font-size='64' fill='%23ff7a2e' text-anchor='middle' font-weight='900' font-family='Arial Black'>I</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20261224b">
+<link rel="stylesheet" href="shared/ui.css?v=20261225a">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -523,9 +523,10 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
   </div>
 </div>
 
-<script src="assets/sprites/ironclad.bundle.js?v=20261111a"></script>
-<script src="shared/forge.js?v=20261224b"></script>
-<script src="shared/util.js?v=20261224b"></script>
+<script src="assets/sprites/ironclad.bundle.js?v=20261225a"></script>
+<script src="shared/forge.js?v=20261225a"></script>
+<script src="shared/util.js?v=20261225a"></script>
+<script src="shared/sheet.js?v=20261225a"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1409,41 +1410,19 @@ function droneSprite() {
 // A vehicle is drawn from the nearest view and turned by the few
 // degrees that remain, so light and shadow stay put while it rotates.
 // Without the bundle everything falls back to the canvas art above.
+// Each view is cut out and painted when it is first needed (shared/sheet.js).
 const PACK = { ready: false, src: {}, sheets: new Map() };
 const PACK_OUT = 2;
-function grayToAlpha(img) {
-  const c = mkCanvas(img.width, img.height), g = c.getContext('2d');
-  g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i] > 6 ? a[i] : 0; a[i] = a[i + 1] = a[i + 2] = 0; }
-  g.putImageData(d, 0, 0);
-  return c;
-}
-function loadPack() {
+async function loadPack() {
   const A = window.IRONCLAD_ASSETS;
   if (!A) return;
-  let left = 0, failed = false;
-  const done = () => {
-    if (--left > 0 || failed) return;
-    for (const e of Object.values(PACK.src)) {
-      e.mask = grayToAlpha(e.maskImg);
-      e.shadow = e.shadowImg ? grayToAlpha(e.shadowImg) : null;
-    }
-    PACK.ready = true;
-    if (game.state === 'menu') buildDesert();   // redraw the set-dressing wrecks
-  };
-  const img = (url) => {
-    if (!url) return null;
-    left++;
-    const i = new Image();
-    i.onload = done;
-    i.onerror = () => { failed = true; };
-    i.src = url;
-    return i;
-  };
-  for (const n in A) PACK.src[n] = { ...A[n], colorImg: img(A[n].color), maskImg: img(A[n].mask), shadowImg: img(A[n].shadow) };
+  const ok = await Promise.all(Object.values(A).map(Sheet.load));
+  if (!ok.every(Boolean)) return;
+  PACK.src = A;
+  PACK.ready = true;
+  if (game.state === 'menu') buildDesert();   // redraw the set-dressing wrecks
 }
-// sheet with the paint mask tinted in the vehicle's color
+// the views of a vehicle in one colour: view(layer, direction), layer 'sheet' or 'shadow'
 function packSheet(name, color) {
   if (!PACK.ready) return null;
   const e = PACK.src[name];
@@ -1451,21 +1430,11 @@ function packSheet(name, color) {
   const key = name + '|' + color;
   let ps = PACK.sheets.get(key);
   if (ps) return ps;
-  const sheet = mkCanvas(e.colorImg.width, e.colorImg.height), g = sheet.getContext('2d');
-  g.drawImage(e.colorImg, 0, 0);
-  if (color) {
-    const t = mkCanvas(sheet.width, sheet.height), tg = t.getContext('2d');
-    tg.drawImage(e.mask, 0, 0);
-    tg.globalCompositeOperation = 'source-in';
-    tg.fillStyle = color;
-    tg.fillRect(0, 0, t.width, t.height);
-    g.globalCompositeOperation = 'multiply';
-    g.drawImage(t, 0, 0);
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(e.colorImg, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-  }
-  ps = { key, sheet, shadow: e.shadow, cell: e.cell * PACK_OUT, dirs: e.dirs, ref: e.ref };
+  const own = [], shades = e.shades || (e.shades = []);   // one shadow for all colours
+  ps = {
+    key, cell: e.cell * PACK_OUT, dirs: e.dirs, ref: e.ref,
+    view: (layer, d) => layer === 'sheet' ? own[d] || (own[d] = Sheet.cut(e, d, color)) : e.shadow ? shades[d] || (shades[d] = Sheet.shade(e.shadow, d)) : null
+  };
   PACK.sheets.set(key, ps);
   return ps;
 }
@@ -1475,16 +1444,16 @@ function packDir(ps, ang) {
 }
 // draw one layer ('sheet' or 'shadow') of a pack sprite at world x,y
 function drawPack(g, ps, layer, x, y, ang, size, alpha = 1) {
-  const img = ps[layer];
-  if (!img) return;
   const [d, rest] = packDir(ps, ps.dirs > 1 ? ang : 0);
+  const img = ps.view(layer, d);
+  if (!img) return;
   const c = ps.cell, k = size / ps.ref / PACK_OUT;
   g.save();
   g.translate(x, y);
   g.rotate(ps.dirs > 1 ? rest : ang);
   g.scale(k, k);
   if (alpha !== 1) g.globalAlpha *= alpha;
-  g.drawImage(img, d * c, 0, c, c, -c / 2, -c / 2, c, c);
+  g.drawImage(img, img.ox - c / 2, img.oy - c / 2);
   g.restore();
 }
 // same view filled with one color (hit flash, boost ghost, burnt husk)
@@ -1493,12 +1462,14 @@ function drawPackTint(g, ps, color, x, y, ang, size, alpha = 1) {
   const c = ps.cell, k = size / ps.ref / PACK_OUT;
   let t = SPR.get('pt|' + ps.key + '|' + d + '|' + color);
   if (!t) {
-    t = mkCanvas(c, c);
+    const v = ps.view('sheet', d);
+    t = mkCanvas(v.width, v.height);
+    t.ox = v.ox; t.oy = v.oy;
     const tg = t.getContext('2d');
-    tg.drawImage(ps.sheet, d * c, 0, c, c, 0, 0, c, c);
+    tg.drawImage(v, 0, 0);
     tg.globalCompositeOperation = 'source-atop';
     tg.fillStyle = color;
-    tg.fillRect(0, 0, c, c);
+    tg.fillRect(0, 0, t.width, t.height);
     SPR.set('pt|' + ps.key + '|' + d + '|' + color, t);
   }
   g.save();
@@ -1506,7 +1477,7 @@ function drawPackTint(g, ps, color, x, y, ang, size, alpha = 1) {
   g.rotate(rest);
   g.scale(k, k);
   if (alpha !== 1) g.globalAlpha *= alpha;
-  g.drawImage(t, -c / 2, -c / 2);
+  g.drawImage(t, t.ox - c / 2, t.oy - c / 2);
   g.restore();
 }
 function turretPackName(size, barrel) {

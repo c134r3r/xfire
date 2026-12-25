@@ -4850,15 +4850,9 @@ window.requestMobileImmersion = function requestMobileImmersion() {
         if (!audioUnlocked) {
             audioUnlocked = true;
             const introMusic = document.getElementById('introMusic');
-            const bgMusic = document.getElementById('backgroundMusic');
-
-            // Play appropriate music based on current game state
             if (game.status === 'MENU' && introMusic) {
                 introMusic.volume = 0.3;
                 introMusic.play().catch(e => console.log('Intro music error:', e));
-            } else if (game.status === 'PLAYING' && bgMusic) {
-                bgMusic.volume = 0.3;
-                bgMusic.play().catch(e => console.log('Background music error:', e));
             }
 
             // Remove listeners after first unlock
@@ -4937,14 +4931,8 @@ function goToMainMenu() {
     document.getElementById('gameContainer').classList.remove('game-active');
     document.getElementById('footer').classList.remove('game-active');
 
-    // Stop background music and play intro music
-    const bgMusic = document.getElementById('backgroundMusic');
+    // Back to the menu music
     const introMusic = document.getElementById('introMusic');
-
-    if (bgMusic) {
-        bgMusic.pause();
-        bgMusic.currentTime = 0;
-    }
 
     if (typeof MusicEngine !== 'undefined') MusicEngine.stop();
 
@@ -5037,17 +5025,14 @@ function startGame() {
     // Resize canvas now that it's visible
     setTimeout(resizeCanvas, 0);
 
-    // Stop intro music and play background music
+    // Stop intro music; the soundtrack in battle is procedural
     const introMusic = document.getElementById('introMusic');
-    const bgMusic = document.getElementById('backgroundMusic');
 
     if (introMusic) {
         introMusic.pause();
         introMusic.currentTime = 0;
     }
 
-    // In-game soundtrack is fully procedural now
-    if (bgMusic) bgMusic.pause();
     SoundManager.resume();
     if (typeof MusicEngine !== 'undefined') MusicEngine.start();
 }
@@ -5540,9 +5525,7 @@ function showLoadingScreen() {
         const loadingText = document.getElementById('loadingText');
         const goButton = document.getElementById('goButton');
         const introMusic = document.getElementById('introMusic');
-        let progress = 0;
-        const duration = 2000; // 2 seconds
-        // decode the 3D asset pack while the bar fills
+        // decode the 3D asset pack while the bar fills; how long it takes is not known ahead
         let packDone = false;
         IsoSprites.loadPack().then(n => {
             packDone = true;
@@ -5550,23 +5533,15 @@ function showLoadingScreen() {
         }).catch(() => { packDone = true; });
         const startTime = Date.now();
 
-        // Start preloading intro music
-        if (introMusic) {
-            introMusic.load();
-        }
+        // Start preloading intro music (load() on top would fetch it a second time)
+        if (introMusic) introMusic.preload = 'auto';
 
         // Animate loading bar
         function updateLoadingBar() {
-            const elapsed = Date.now() - startTime;
-            progress = Math.min((elapsed / duration) * 100, 100);
+            const progress = packDone ? 100 : 95 * (1 - Math.exp((startTime - Date.now()) / 400));
+            if (loadingBar) loadingBar.style.width = progress + '%';
 
-            if (loadingBar) {
-                loadingBar.style.width = progress + '%';
-            }
-
-            if (progress < 100 || !packDone) {
-                progress = Math.min(progress, 99);
-                if (loadingBar) loadingBar.style.width = progress + '%';
+            if (!packDone) {
                 requestAnimationFrame(updateLoadingBar);
             } else {
                 // Loading complete - show GO button

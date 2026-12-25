@@ -515,7 +515,7 @@ const BattleView = {
       // fallen infantry fade into the dust
       g.globalAlpha = clamp(1 - u.dead / 6, 0, 1) * 0.8;
       const c = Sprites.wreck(role, u.fac, (dir + 4) % 16);
-      if (c) { g.save(); g.translate(u.x, u.y); g.scale(1, 0.45); g.drawImage(c, -c.ax * s, -c.ay * s * 0.5, c.w * s, c.h * s); g.restore(); }
+      if (c) { g.save(); g.translate(u.x, u.y); g.scale(1, 0.45); g.drawImage(c, -c.ax * s, (c.top - c.ay) * 0.5 * s, c.w * s, c.h * s); g.restore(); }
       g.globalAlpha = 1;
       return;
     }
