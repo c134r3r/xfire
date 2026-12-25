@@ -295,7 +295,7 @@ function targets() {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { samples = 0; targets(); return; }
   } else depth(S.sceneF, w, h, 0);
   if (q.mir) { S.mw = Math.round(w * q.mir); S.mh = Math.round(h * q.mir); S.mir = kt(K.mkTex(S.mw, S.mh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR_MIPMAP_LINEAR)); gl.generateMipmap(gl.TEXTURE_2D); S.mirF = kf(K.fbo(S.mir)); depth(S.mirF, S.mw, S.mh, 0); }
-  S.mip = []; let mw = w >> 1, mh = h >> 1; for (let i = 0; i < 6 - q.b && Math.min(mw, mh) > 6; i++) { const t = kt(K.hdr(mw, mh)); S.mip.push({ t, f: kf(K.fbo(t)), w: mw, h: mh }); mw >>= 1; mh >>= 1; }
+  S.mip = []; let mw = w >> 1, mh = h >> 1; for (let i = 0; i < 6 - q.b && Math.min(mw, mh) > 6; i++) { const t = kt(K.glow(mw, mh)); S.mip.push({ t, f: kf(K.fbo(t)), w: mw, h: mh }); mw >>= 1; mh >>= 1; }
 }
 // the part of the window the picture covers; the camera is the one of P()
 function layoutGL(r) {
