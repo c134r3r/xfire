@@ -233,7 +233,7 @@ async function baxhand({ ok }) {
     await page.goto(root + 'comix.html');
     await page.evaluate(() => { document.querySelector('.page').id = 'shelf'; });
     await walk(page, ok, 'COMIX start page', 'shelf');
-    ok('COMIX: Enter on the game, once', (await press(page, '#baxhand')) === 1);
+    ok('COMIX: Enter on the games, once each', (await press(page, '#baxhand')) === 1 && (await press(page, '#baxfire')) === 1);
     ok('COMIX: Enter on the way back, once', (await press(page, '#back')) === 1);
 
     await page.goto(game);
@@ -269,6 +269,47 @@ async function baxhand({ ok }) {
   } finally { await browser.close(); }
 }
 
+async function baxfire({ ok }) {
+  const browser = await chromium.launch({ args: GL_ARGS });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on('pageerror', (e) => ok('BAXFIRE: page error', false, e.message.split('\n')[0]));
+    await page.addInitScript(PAGE);
+    await page.goto('file://' + require('./lib').ROOT + '/baxfire.html?forge=1&flevel=2&fpx=0.06');
+    await until(page, () => !!window.__baxfire && __baxfire.View.on && __baxfire.View.t > 0);
+    // count the races started (the one behind the menu is not one)
+    await page.evaluate(() => { const { Race } = __baxfire; window.__starts = 0; Race.on('start', () => { if (!Race.demo && !Race.o.lesson) window.__starts++; }); });
+    const inert = (on) => page.evaluate((on) => ['menuScreen', 'pickScreen', 'pauseScreen', 'overScreen', 'licenceScreen'].every((s) => document.getElementById(s).inert === (s !== on)), on);
+    const starts = () => page.evaluate(() => window.__starts);
+    await walk(page, ok, 'BAXFIRE menu', 'menuScreen');
+    ok('BAXFIRE: only the menu is in reach', await inert('menuScreen'));
+    ok('BAXFIRE: Enter on the link follows it', (await press(page, '#menuScreen a.btn')) === 1 && (await starts()) === 0);
+    ok('BAXFIRE: Enter starts the lesson once', (await press(page, '#learnBtn')) === 1 && (await page.evaluate(() => __baxfire.Lesson.on && !__baxfire.UI.screen)));
+    await page.evaluate(() => { __baxfire.Lesson.stop(); __baxfire.UI.licence(); });
+    await walk(page, ok, 'BAXFIRE licence', 'licenceScreen');
+    ok('BAXFIRE: Enter opens the four once', (await press(page, '#licRace')) === 1 && (await shown(page, 'pickScreen')));
+    await walk(page, ok, 'BAXFIRE choice', 'pickScreen');
+    ok('BAXFIRE: only the choice is in reach', await inert('pickScreen'));
+    ok('BAXFIRE: Enter takes a mutant, one race starts', (await press(page, '#card1')) === 1 && (await starts()) === 1);
+    await page.keyboard.press('p');
+    await walk(page, ok, 'BAXFIRE pause', 'pauseScreen');
+    ok('BAXFIRE: only the pause is in reach', await inert('pauseScreen'));
+    for (const id of ['soundBtn', 'musicBtn', 'fxBtn']) {
+      const before = await text(page, id);
+      ok(`BAXFIRE: Enter on ${id} switches once, Space once more`, (await press(page, '#' + id)) === 1 && (await text(page, id)) !== before && (await press(page, '#' + id, 'Space')) === 1 && (await shown(page, 'pauseScreen')));
+    }
+    ok('BAXFIRE: Enter resumes once, and uses nothing', (await press(page, '#resumeBtn')) === 1 && (await page.evaluate(() => !__baxfire.UI.paused && !__baxfire.Race.me().in.item && !__baxfire.Race.me().in.fire)));
+    // the player over the line, without driving there
+    await page.evaluate(() => { const { Race, Road } = __baxfire; Race.phase = 'race'; Race.me().prog = Race.laps * Road.L + 1; });
+    await until(page, () => __baxfire.UI.screen === 'overScreen', null, 180000);
+    await walk(page, ok, 'BAXFIRE end', 'overScreen');
+    ok('BAXFIRE: only the end screen is in reach', await inert('overScreen'));
+    ok('BAXFIRE: Enter starts one more race', (await press(page, '#nextBtn')) === 1 && (await starts()) === 2);
+    await page.keyboard.press('p');
+    ok('BAXFIRE: Enter gives up, the menu is back', (await press(page, '#quitBtn')) === 1 && (await shown(page, 'menuScreen')) && (await inert('menuScreen')));
+  } finally { await browser.close(); }
+}
+
 // a touch device with a keyboard: the on-screen buttons are out of reach behind the pause menu
 async function touch({ ok, open }) {
   const games = [
@@ -295,7 +336,7 @@ async function touch({ ok, open }) {
 suite(async ({ ok, open, mode }) => {
   // a blank page first, so that the helpers are in before the game's own scripts
   open.url = (file) => 'file://' + require('./lib').ROOT + '/' + file + mode.query;
-  for (const game of [xfire, ironclad, underworks, warhead, longshot, baxhand, touch]) {
+  for (const game of [xfire, ironclad, underworks, warhead, longshot, baxhand, baxfire, touch]) {
     try { await game({ ok, open }); }
     catch (e) { ok(game.name + ': no exception', false, e.message.split('\n')[0]); }
   }

@@ -24,6 +24,7 @@ const READY = {
   'dustline.html': () => !document.getElementById('newBtn').disabled,
   'longshot.html': () => document.readyState === 'complete' && !!window.__longshot,
   'baxhand.html': () => window.__baxhand && document.readyState === 'complete',
+  'baxfire.html': () => window.__baxfire && document.body.classList.contains('ready') && document.readyState === 'complete',
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webm': 'audio/webm', '.m4a': 'audio/mp4' };
 
@@ -48,11 +49,11 @@ function serve() {
 const rss = (pids, k) => pids.reduce((s, p) => s + field(p, k), 0);
 
 (async () => {
-  const web = await serve(), games = process.argv[2] ? [process.argv[2].replace(/(\.html)?$/, '.html')] : Object.keys(READY).filter((g) => g !== 'index.html' && g !== 'longshot.html' && g !== 'baxhand.html');
+  const web = await serve(), games = process.argv[2] ? [process.argv[2].replace(/(\.html)?$/, '.html')] : Object.keys(READY).filter((g) => g !== 'index.html' && g !== 'longshot.html' && g !== 'baxhand.html' && g !== 'baxfire.html');
   if (!READY[games[0]]) throw new Error('no such game: ' + games[0]);
   for (const g of games) {
     sent = 0; byFile = {};
-    const gl = /longshot|baxhand/.test(g), q = gl ? '?forge=1&flevel=0&fpx=0.3' : '?forge=0';
+    const gl = /longshot|baxhand|baxfire/.test(g), q = gl ? '?forge=1&flevel=0&fpx=0.3' : '?forge=0';
     const server = await chromium.launchServer({ args: gl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [] });
     const b = await chromium.connect(server.wsEndpoint()), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
     p.on('pageerror', (e) => console.log('PAGEERR', g, e.message.split('\n')[0]));

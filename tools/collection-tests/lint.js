@@ -9,7 +9,9 @@ const path = require('path');
 const { Linter } = require('eslint');
 const base = require('../dustline-tests/eslint.config.js')[0];
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../..');
-const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'baxhand.html'];
+const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'baxhand.html', 'baxfire.html'];
+// BAXFIRE borrows BAXHAND's mutants. The court, the stands and the crates in the same file are not used there
+const BORROWED = { 'baxfire.html': /^baxhand\/07-models\.js:.*('(COURT|netTop)' is not defined|never used)/ };
 
 // what these pages use of the browser beyond DUSTLINE's list
 const more = ['Audio', 'sessionStorage', 'getComputedStyle', 'matchMedia', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'addEventListener',
@@ -42,6 +44,7 @@ for (const page of PAGES) {
   for (const msg of new Linter().verify(code, config)) {
     const p = parts.filter((x) => x.from <= msg.line).pop(), where = `${p.file}:${p.line + msg.line - p.from}`;
     const text = `${where}  ${msg.severity === 2 ? 'error' : 'warning'}  ${msg.message} (${msg.ruleId})`;
+    if (BORROWED[page] && BORROWED[page].test(text)) continue;
     // a shared helper one page does not use is fine; unused on every page is not
     if (msg.ruleId === 'no-unused-vars' && p.file.startsWith('shared/')) sharedUnused.set(text, (sharedUnused.get(text) || new Set()).add(page));
     else found.set(text, page);

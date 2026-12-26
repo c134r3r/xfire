@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ff4d2e">
+<title>BAXFIRE - Four mutants, one road</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23ffd23a'/><path d='M50 8c26 22 32 40 18 66 8-4 12-12 12-20 10 24-6 40-30 40S10 78 20 54c0 8 4 14 10 18C24 46 44 38 50 8z' fill='%23ff4d2e' stroke='%2320141c' stroke-width='6'/></svg>">
+<!--
+  BAXFIRE - the second issue of XFIRE Collection: COMIX Edition. Four mutants in four cars that are
+  too small for them, one road through the desert, crates full of trouble.
+  Plain scripts in baxfire/, no build step; works from file:// too. Needs WebGL 2.
+  Shapes and mutants come from BAXHAND (baxhand/06-mesh.js, 07-models.js).
+-->
+<link rel="stylesheet" href="shared/comix.css?v=20261226a">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: var(--paper); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.hidden { display: none !important; }
+#game, #letters { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#letters { pointer-events: none; z-index: 5; }
+.playing:not(.touch) #game { cursor: none; }
+.overlay { position: fixed; inset: 0; z-index: 100; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+[data-device="touch"] .kb, body:not([data-device="touch"]) .tc { display: none; }
+
+#menuScreen { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: clamp(10px, 2.2vh, 22px); padding-left: max(5vw, 24px); }
+#menuScreen .foot { background: var(--white); border: 3px solid var(--ink); padding: 9px 15px 11px; line-height: 1.9; max-width: 560px; }
+#menuScreen .row .btn:not(.small) { font-size: 36px; min-height: 64px; padding: 4px 34px 0; }
+#noGl { background: var(--white); border: 3px solid var(--red); padding: 8px 14px; max-width: 46ch; }
+#record { font: 400 22px var(--loud); letter-spacing: 0.03em; background: var(--yellow); border: 3px solid var(--ink); padding: 3px 12px 1px; } #record:empty { display: none; }
+#wait { font: 400 30px var(--loud); letter-spacing: 0.03em; } .ready #wait { display: none; } body:not(.ready) #menuScreen .row { display: none; }
+
+#pickScreen { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 18px); justify-content: center; }
+#pickScreen .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: min(1240px, 100%); flex: 1 1 auto; max-height: 430px; min-height: 0; }
+#pickScreen .card { position: relative; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; min-height: 0; -webkit-tap-highlight-color: transparent; }
+#pickScreen .card .art { flex: 1 1 auto; min-height: 0; width: 100%; }
+#pickScreen .card .name { align-self: center; margin-top: -22px; background: var(--white); border: 3px solid var(--ink); padding: 4px 14px 2px; font: 400 clamp(18px, 2vw, 27px)/1.1 var(--loud); letter-spacing: 0.03em; box-shadow: 4px 4px 0 var(--ink); transform: rotate(-2deg); position: relative; white-space: nowrap; }
+#pickScreen .card.look .name { background: var(--c); }
+#pickScreen .card:focus-visible { outline: 0; } #pickScreen .card:focus-visible .name { outline: 4px solid var(--teal); outline-offset: 2px; }
+#bio { display: grid; grid-template-columns: 1fr 250px; gap: 26px; width: min(860px, 100%); background: var(--white); border: 4px solid var(--ink); border-left: 14px solid var(--c, var(--yellow)); box-shadow: 6px 6px 0 var(--ink); padding: 12px 20px 13px; }
+#bio h3 { font: 400 26px/1.1 var(--loud); letter-spacing: 0.03em; } #bio h3 small { font: 700 16px var(--say); letter-spacing: 0; margin-left: 6px; }
+.stat { display: flex; justify-content: space-between; align-items: center; font: 400 18px/1.45 var(--loud); letter-spacing: 0.03em; } .stat b { display: flex; gap: 4px; } .stat i { width: 19px; height: 12px; border: 2px solid var(--ink); transform: skewX(-12deg); } .stat i.on { background: var(--c); }
+#pickScreen .foot { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: center; } #pickScreen .foot > div { display: inline-flex; gap: 9px; align-items: center; font: 400 20px var(--loud); letter-spacing: 0.03em; }
+
+#pauseScreen { display: flex; align-items: center; justify-content: center; background: rgba(32, 20, 28, 0.45); }
+#pauseScreen .sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 14px; }
+#pauseScreen .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px 16px; } #pauseScreen .btns .wide { grid-column: 1 / -1; } .how { line-height: 1.95; } #fxNote { font-size: 14px; }
+
+#overScreen { display: flex; align-items: center; justify-content: center; }
+#overScreen .page { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 22px; align-items: center; width: min(1080px, 100%); max-height: 100%; } #overArt { height: min(430px, 64vh); }
+#overScreen .sheet { border-top: 14px solid var(--c); display: grid; gap: 12px; } #overScreen .head { font-size: clamp(40px, 8vh, 76px); color: var(--c); }
+#overStats { width: 100%; border-collapse: collapse; } #overStats td, #overStats th { font: 400 23px/1.45 var(--loud); letter-spacing: 0.02em; text-align: left; white-space: nowrap; } #overStats td:first-child { width: 34px; } #overStats td:last-child { text-align: right; } #overStats tr + tr { border-top: 2px dashed rgba(32, 20, 28, 0.25); } #overStats .me { background: var(--yellow); } #overStats .me td:first-child { padding-left: 8px; } #overStats .me td:last-child { padding-right: 8px; } #overStats .sum td { font: 700 15px/1.6 var(--say); white-space: normal; text-align: left; }
+
+#hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#place { position: absolute; left: max(16px, env(safe-area-inset-left)); top: max(20px, env(safe-area-inset-top)); font: 400 clamp(64px, 13vh, 116px)/0.95 var(--loud); color: var(--c, var(--yellow)); -webkit-text-stroke: 13px var(--ink); paint-order: stroke fill; transform: rotate(-4deg); transform-origin: 0 50%; } #place.hop { animation: hop 0.3s; } @keyframes hop { 40% { transform: rotate(-4deg) scale(1.35); } }
+.tag { position: absolute; left: max(18px, env(safe-area-inset-left)); top: calc(clamp(64px, 13vh, 116px) + 26px + env(safe-area-inset-top)); display: flex; gap: 7px; } .tag span { background: var(--white); border: 3px solid var(--ink); padding: 3px 11px 0; font: 400 22px/1.25 var(--loud); letter-spacing: 0.03em; transform: skewX(-6deg); font-variant-numeric: tabular-nums; } .tag #lap { background: var(--ink); color: var(--yellow); }
+#map { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: clamp(104px, 23vh, 190px); }
+#slotBox { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); width: clamp(66px, 12.5vh, 104px); aspect-ratio: 1; transform: translateX(-50%) rotate(2deg); background: var(--dots), var(--white); border: 5px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); } #slot { width: 100%; height: 100%; display: block; } #slotBox:has(.full) { background: var(--dots), var(--yellow); }
+#wrong { position: absolute; left: 50%; top: 30%; transform: translateX(-50%) rotate(-3deg); background: var(--red); color: var(--white); border: 5px solid var(--ink); padding: 6px 24px 2px; font: 400 clamp(30px, 6vh, 52px)/1.1 var(--loud); letter-spacing: 0.03em; white-space: nowrap; }
+#hint { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(92vw, 760px); text-align: center; background: var(--yellow); border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); padding: 8px 18px 9px; font-size: clamp(15px, 2.3vh, 21px); }
+
+/* the controls on one page, drawn the way they look on the screen */
+.controls { display: grid; gap: 7px; } .sheet .controls { padding-bottom: 6px; } #hint .t-btn { display: inline-grid; vertical-align: middle; margin: 0 3px; width: 34px; height: 34px; font-size: 12px; } #menuScreen .controls { padding: 11px 16px 12px; line-height: 1.25; } .ctl { display: grid; grid-template-columns: 104px 62px minmax(0, 1fr); gap: 12px; align-items: center; } .ctl .c { display: flex; justify-content: center; } .ctl b { font: 400 22px/1.1 var(--loud); letter-spacing: 0.03em; }
+.t-pad { position: relative; display: block; width: 66px; height: 32px; border-radius: 16px; border: 3px solid var(--ink); background: rgba(243, 182, 92, 0.55); } .t-pad b { position: absolute; left: 19px; top: 1px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--ink); background: var(--white); } .t-down b { top: 12px; }
+.t-btn { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--ink); background: var(--yellow); font: 400 14px/1 var(--loud); letter-spacing: 0.02em; } .t-item { background: var(--pink); width: 34px; height: 34px; }
+#licenceScreen { display: flex; align-items: center; justify-content: center; } #licenceScreen .sheet { width: min(600px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 14px; }
+
+/* the lesson: one card, one thing */
+#teach { position: fixed; z-index: 30; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(800px, calc(100vw - 24px)); display: grid; grid-template-columns: 172px minmax(0, 1fr) auto; gap: 16px; align-items: center; background: var(--dots), var(--white); border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 12px 16px; pointer-events: none; }
+#teach h2 { font: 400 clamp(30px, 5vh, 42px)/1 var(--loud); letter-spacing: 0.03em; color: var(--red); } #teach p { font-size: clamp(17px, 2.4vh, 21px); line-height: 1.3; margin-top: 5px; } #teach.done { background: #8ff0c8; } #teach.done h2 { color: var(--ink); } #teach.nudge { animation: nudge 0.35s; } @keyframes nudge { 25% { transform: translateX(calc(-50% - 9px)); } 75% { transform: translateX(calc(-50% + 9px)); } }
+#teachPic { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 76px; } #teachPic .key { font-size: 30px; line-height: 38px; padding: 1px 15px; border-width: 4px; border-bottom-width: 8px; } #teachPic .t-pad { width: 124px; height: 58px; border-radius: 29px; border-width: 4px; } #teachPic .t-pad b { width: 44px; height: 44px; left: 36px; top: 3px; border-width: 4px; } #teachPic .t-btn { width: 76px; height: 76px; font-size: 25px; border-width: 4px; box-shadow: 3px 4px 0 var(--ink); }
+#teachPic.both { flex-wrap: wrap; } #teachPic.both .t-pad { width: 78px; height: 44px; } #teachPic.both .t-pad b { width: 30px; height: 30px; left: 20px; top: 3px; animation: lean 2.4s infinite; } @keyframes lean { 0%, 92%, 100% { transform: none; } 10%, 82% { transform: translateX(17px); } } #teachPic.both .t-btn { width: 66px; height: 66px; font-size: 22px; } #teachPic.both .key { font-size: 22px; line-height: 30px; padding: 1px 10px; } #teachPic.both .key:first-child { animation: none; }
+.do-steer .t-pad b { animation: wag 1.8s infinite ease-in-out; } @keyframes wag { 0%, 100% { transform: none; } 25% { transform: translateX(-31px); } 75% { transform: translateX(31px); } } .do-steer .key { animation: press 1.8s infinite; } .do-steer .key + .key { animation-delay: 0.9s; } @keyframes press { 0%, 40%, 100% { transform: none; background: var(--white); } 10%, 30% { transform: translateY(4px); background: var(--yellow); } }
+.do-tap .t-btn, .do-tap .key { animation: tap 1.1s infinite; } @keyframes tap { 0%, 22%, 100% { transform: none; } 8%, 14% { transform: scale(0.84); background: var(--red); } } .do-hold .t-btn, .do-hold .key { animation: hold 2.4s infinite; } @keyframes hold { 0%, 92%, 100% { transform: none; box-shadow: 0 0 0 0 var(--red); } 10%, 82% { transform: scale(0.88); background: var(--red); } 82% { box-shadow: 0 0 0 9px var(--red); } }
+.do-let .t-btn, .do-let .key { animation: let 2.2s infinite; } @keyframes let { 0%, 100% { transform: none; box-shadow: 0 0 0 0 var(--red); } 8% { transform: scale(0.88); background: var(--red); } 60% { transform: scale(0.88); background: var(--red); box-shadow: 0 0 0 9px var(--red); } 66% { transform: scale(1.16); background: #8ff0c8; box-shadow: 0 0 0 12px #8ff0c8; } 84% { transform: none; background: #8ff0c8; box-shadow: 0 0 0 0 #8ff0c8; } }
+#teach .end { display: grid; justify-items: end; gap: 10px; } #teachDots { display: flex; gap: 5px; } #teachDots i { width: 13px; height: 13px; border: 2.5px solid var(--ink); background: var(--white); transform: rotate(45deg); } #teachDots .on { background: var(--teal); } #teachDots .at { background: var(--red); } #teachSkip { pointer-events: auto; border: 3px solid var(--ink); background: var(--white); font: 400 18px/1 var(--loud); letter-spacing: 0.03em; min-height: 40px; padding: 3px 14px 0; color: var(--ink); cursor: pointer; }
+.lesson #place, .lesson .tag, .lesson #map, .lesson #tPause, body:not(.playing) #teach { display: none; } .lesson #slotBox { top: auto; bottom: 22px; }
+.lesson .pads button, .lesson #knob { opacity: 0.22; } .lesson[data-teach="steer"] #knob, .lesson[data-teach="slide"] #tFire, .lesson[data-teach="item"] #tItem, .lesson.teach-both #knob { opacity: 1; } .lesson[data-teach="slide"] #tFire, .lesson[data-teach="item"] #tItem { animation: look 0.9s infinite alternate; } .lesson[data-teach="steer"] #knob:not(.on) { animation: look 0.9s infinite alternate; } @keyframes look { to { box-shadow: 4px 5px 0 var(--ink), 0 0 0 14px rgba(255, 77, 46, 0.55); } } .lesson .pads button.down { animation: none !important; }
+
+/* the button says what it wants next */
+#tFire.go { background: #2fd18c !important; font-size: 33px; } #tFire.steer { font-size: 33px; }
+.pads { display: none; } .touch.playing .pads, .playing[data-device="touch"] .pads { display: block; } .touch.playing #slotBox, .playing[data-device="touch"] #slotBox { display: none; }
+#stick { position: fixed; left: 0; top: 24%; bottom: 0; width: 52%; z-index: 20; touch-action: none; }
+#knob { position: fixed; z-index: 21; width: 148px; height: 92px; margin: -46px 0 0 -74px; border-radius: 46px; border: 4px solid var(--ink); background: rgba(255, 253, 246, 0.35); pointer-events: none; opacity: 0.6; left: 102px; top: calc(100% - 92px); } #knob.on { opacity: 0.95; } #knob i { position: absolute; left: 42px; top: 14px; width: 56px; height: 56px; border-radius: 50%; background: var(--white); border: 4px solid var(--ink); }
+.pads button { position: fixed; z-index: 22; border: 4px solid var(--ink); border-radius: 50%; font: 400 27px var(--loud); letter-spacing: 0.03em; color: var(--ink); background: var(--yellow); box-shadow: 4px 5px 0 var(--ink); touch-action: none; opacity: 0.92; } .pads button.down { transform: translate(3px, 4px); box-shadow: 1px 1px 0 var(--ink); background: var(--red); color: var(--white); }
+#tFire { width: 122px; height: 122px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); font-size: 38px; } #tItem { width: 88px; height: 88px; right: calc(118px + env(safe-area-inset-right)); bottom: calc(128px + env(safe-area-inset-bottom)); background: var(--white); } #tItem.full { background: var(--pink); } #tItem canvas { width: 100%; height: 100%; display: block; pointer-events: none; } #tPause { width: 46px; height: 46px; left: 50%; margin-left: -23px; top: calc(10px + env(safe-area-inset-top)); font-size: 20px; background: var(--white); }
+
+@media (max-width: 760px), (orientation: portrait) {
+  #pickScreen .cards { grid-template-columns: 1fr 1fr; max-height: none; } #bio { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; } #bio .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } .stat i { width: 11px; } #pickScreen .foot { gap: 8px 12px; }
+  #overScreen .page { grid-template-columns: 1fr; gap: 0; } #overArt { height: 25vh; } #overStats td, #overStats th { font-size: 20px; }
+  #menuScreen { justify-content: flex-end; padding-left: 20px; } #menuScreen .title { font-size: clamp(56px, 24vw, 130px); } #place { font-size: 74px; } .tag { top: calc(92px + env(safe-area-inset-top)); } #map { width: 112px; }
+  #teach { grid-template-columns: 112px minmax(0, 1fr); gap: 10px 14px; padding: 10px 12px; } #teach .end { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; } .ctl { grid-template-columns: 74px 52px minmax(0, 1fr); gap: 10px; font-size: 15px; } .ctl b { font-size: 20px; } #teachPic .t-pad { width: 104px; } #teachPic .t-pad b { left: 26px; }
+  #hint { bottom: calc(236px + env(safe-area-inset-bottom)); width: 92vw; max-width: 480px; font-size: 15px; padding: 5px 12px 6px; }
+}
+@media (max-height: 560px) and (orientation: landscape) { #tFire.go, #tFire.steer { font-size: 27px; } #teach { width: min(620px, 74vw); padding: 7px 12px; } #teachPic { min-height: 56px; } #teachPic .t-btn { width: 56px; height: 56px; font-size: 19px; } .controls { gap: 3px; } .ctl { font-size: 14px; } .ctl b { font-size: 18px; } .t-btn { width: 32px; height: 32px; font-size: 11px; } #menuScreen .controls { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(430px, 50vw); padding: 6px 10px 9px; } #menuScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #menuScreen .row .btn:not(.small) { font-size: 28px; min-height: 52px; padding: 2px 22px 0; } #pauseScreen .sheet { width: min(800px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; } #pauseScreen .head, #fxNote { grid-column: 1 / -1; } #pauseScreen .btns { gap: 9px 12px; grid-template-columns: 1fr 1fr; } #pauseScreen .btns .btn { padding: 2px 6px 0; font-size: 19px; } #pauseScreen .controls { align-content: center; } #pauseScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #bio { grid-template-columns: 1fr 200px; font-size: 14px; line-height: 1.25; padding: 6px 14px; } #bio h3 { font-size: 20px; } .stat { font-size: 15px; line-height: 1.2; } #menuScreen .foot { line-height: 1.6; padding: 5px 12px; } #pickScreen { gap: 6px; } #pickScreen .head { display: none; } #pauseScreen .btn { min-height: 40px; } #overStats td, #overStats th { font-size: 17px; line-height: 1.3; } #overScreen .sheet { gap: 6px; } .touch.playing #hint { left: 50%; bottom: 8px; max-width: 42vw; font-size: 14px; padding: 4px 10px 5px; } #tFire { width: 100px; height: 100px; font-size: 32px; } #tItem { width: 76px; height: 76px; right: calc(116px + env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="letters"></canvas>
+
+<div id="hud" class="cx hidden">
+  <div id="place"></div><div class="tag"><span id="lap"></span><span id="clock"></span></div>
+  <div id="slotBox"><canvas id="slot" width="160" height="160"></canvas></div><canvas id="map"></canvas>
+  <div id="wrong" class="hidden">Wrong way!</div><div id="hint" class="hidden"></div>
+</div>
+
+<div class="pads">
+  <div id="stick"></div><div id="knob"><i></i></div>
+  <button id="tFire" tabindex="-1">Slide</button><button id="tItem" tabindex="-1" aria-label="Use what was in the crate"><canvas id="tIcon" width="140" height="140"></canvas></button><button id="tPause" tabindex="-1" aria-label="Pause">II</button>
+</div>
+
+<div class="overlay cx" id="menuScreen">
+  <h1 class="title">Ba<em>xfire</em></h1>
+  <p class="cap">Four mutants, one road, no brakes to speak of.</p>
+  <p id="noGl" class="hidden"></p>
+  <p id="wait">Pumping up the tyres ...</p>
+  <div class="row"><button class="btn" id="learnBtn" data-first>Driving lesson</button><button class="btn small second" id="raceBtn">Race</button></div>
+  <div class="foot controls"></div>
+  <div id="record"></div>
+  <a class="btn small second" href="comix.html">Zurück zur COMIX Edition</a>
+</div>
+
+<div class="overlay cx hidden" id="pickScreen">
+  <h2 class="head">Who drives?</h2>
+  <div class="cards">
+    <button class="card" id="card0"><span class="art" id="art0"></span><span class="name"></span></button>
+    <button class="card" id="card1"><span class="art" id="art1"></span><span class="name"></span></button>
+    <button class="card" id="card2"><span class="art" id="art2"></span><span class="name"></span></button>
+    <button class="card" id="card3"><span class="art" id="art3"></span><span class="name"></span></button>
+  </div>
+  <div id="bio"></div>
+  <div class="foot">
+    <div id="levelRow" role="group" aria-label="The others">The others <span class="choice"><button value="0">Rusty</button><button value="1">Mean</button><button value="2">Nuclear</button></span></div>
+    <div id="lapRow" role="group" aria-label="Laps">Laps <span class="choice"><button value="1">1</button><button value="3">3</button><button value="5">5</button></span></div>
+    <div><button class="btn small second" id="pickBack">Back</button><button class="btn small" id="goBtn">Start</button></div>
+  </div>
+</div>
+
+<div class="overlay cx hidden" id="pauseScreen">
+  <div class="sheet">
+    <h2 class="head">Pit stop</h2>
+    <div class="btns">
+      <button class="btn wide" id="resumeBtn" data-first>Resume</button>
+      <button class="btn small second" id="soundBtn">Sound: on</button><button class="btn small second" id="musicBtn">Music: on</button>
+      <button class="btn small second" id="fxBtn">Effects: auto</button><button class="btn small second" id="againBtn">Start again</button>
+      <button class="btn small second wide" id="quitBtn">Give up and leave</button>
+    </div>
+    <div class="controls"></div>
+    <div id="fxNote"></div>
+  </div>
+</div>
+
+<div class="overlay cx hidden" id="overScreen">
+  <div class="page">
+    <div id="overArt"></div>
+    <div class="sheet">
+      <h2 class="head" id="overTitle"></h2>
+      <p id="overNote"></p>
+      <table id="overStats"></table>
+      <div class="row"><button class="btn" id="nextBtn" data-first>Again</button><button class="btn small second" id="otherBtn">Other car</button><button class="btn small second" id="overMenuBtn">Menu</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay cx hidden" id="licenceScreen">
+  <div class="sheet">
+    <h2 class="head">Licence granted</h2>
+    <p>Slightly singed, but valid wherever there is no police.</p>
+    <div class="controls"></div>
+    <div class="row"><button class="btn" id="licRace" data-first>Race</button><button class="btn small second" id="licAgain">Once more</button><button class="btn small second" id="licMenu">Menu</button></div>
+  </div>
+</div>
+
+<div id="teach" class="cx hidden">
+  <div id="teachPic" aria-hidden="true"></div>
+  <div class="words" aria-live="polite"><h2 id="teachTitle"></h2><p id="teachText"></p></div>
+  <div class="end"><span id="teachDots" aria-hidden="true"></span><button id="teachSkip" tabindex="-1">Skip</button></div>
+</div>
+
+<script src="shared/forge.js?v=20261226a"></script>
+<script src="shared/util.js?v=20261226a"></script>
+<script src="baxfire/00-core.js?v=20261226a"></script>
+<script src="baxfire/01-data.js?v=20261226a"></script>
+<script src="baxfire/02-track.js?v=20261226a"></script>
+<script src="baxfire/02b-props.js?v=20261226a"></script>
+<script src="baxfire/03-race.js?v=20261226a"></script>
+<script src="baxfire/04-ai.js?v=20261226a"></script>
+<script src="baxfire/05-audio.js?v=20261226a"></script>
+<script src="baxhand/06-mesh.js?v=20261226a"></script>
+<script src="baxhand/07-models.js?v=20261226a"></script>
+<script src="baxfire/06-cars.js?v=20261226a"></script>
+<script src="baxfire/07-world.js?v=20261226a"></script>
+<script src="baxfire/08-gl.js?v=20261226a"></script>
+<script src="baxfire/09-comic.js?v=20261226a"></script>
+<script src="baxfire/09b-lesson.js?v=20261226a"></script>
+<script src="baxfire/10-main.js?v=20261226a"></script>
+</body>
+</html>
