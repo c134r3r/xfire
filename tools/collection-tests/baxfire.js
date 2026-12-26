@@ -31,7 +31,7 @@ suite(async ({ ok, open, mode }) => {
   const page = await open('baxfire.html');
   if (!mode.gl) {
     await until(page, () => !document.getElementById('noGl').classList.contains('hidden'));
-    ok('without WebGL: says so, only the way back is left', await page.evaluate(() => /needs it/.test(document.getElementById('noGl').textContent) && [...document.querySelectorAll('#menuScreen button, #menuScreen a')].filter((e) => e.offsetParent).map((e) => e.getAttribute('href')).join() === 'comix.html')); return;
+    ok('without WebGL: says so, only the way back is left', await page.evaluate(() => /needs it/.test(document.getElementById('noGl').textContent) && !document.getElementById('wait').offsetParent && [...document.querySelectorAll('#menuScreen button, #menuScreen a')].filter((e) => e.offsetParent).map((e) => e.getAttribute('href')).join() === 'comix.html')); return;
   }
   const ready = (p) => until(p, () => !!window.__baxfire && __baxfire.View.on && __baxfire.View.t > 0); await ready(page);
 
