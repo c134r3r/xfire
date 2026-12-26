@@ -21,6 +21,8 @@ class Brain {
     if (Math.abs(a) > 1 && sp > 20) I.brake = true;
     // too fast for what comes next, and not sliding through it: off the gas for a moment
     if (!c.side && !c.air) { let k = 0; for (let d = 4; d < 30; d += 5) k = Math.max(k, Math.abs(Road.curve[Math.floor(Road.mod(c.s + d)) % Road.N])); if (k > 0.02 && sp > c.st.turn * (0.82 + 0.1 * l.wits) / k) I.brake = true; }
+    // the potato makes faster than the bends allow: back to the usual speed before one
+    if (!c.air && sp > c.st.speed * c.pace * 1.02 && c.push <= 0 && Race.bombs.length && Race.tater(c)) { let k = 0; for (let d = 8; d < 60; d += 6) k = Math.max(k, Math.abs(Road.curve[Math.floor(Road.mod(c.s + d)) % Road.N])); if (k > 0.016) I.brake = true; }
     // stuck behind something: back out
     if (sp < 4 && Race.t > 2 && c.tumble <= 0 && c.spin <= 0) this.keep += dt; else this.keep = Math.max(0, this.keep - dt * 2); if (this.keep > 0.7) { I.brake = true; I.x = -I.x; if (this.keep > 1.5) this.keep = 0; }
     if (c.item && r() < dt * (0.35 + l.wits)) this.item();
@@ -35,7 +37,7 @@ class Brain {
     for (const o of Race.solids) { if (o.off > 0 || o.soft || o.s === undefined || Math.abs(o.lat) > c.w + 2) continue; const d = ahead(o); if (d > 0 && d < 45 && Math.abs(o.lat - want) < o.r + 2.4) want = o.lat + (o.lat > 0 ? -1 : 1) * (o.r + 3); }
     for (const o of Race.cars) { const d = ahead(o); if (o !== c && d > 2 && d < 14 && Race.speed(o) < sp - 1 && Math.abs(o.lat - want) < 2.8) want = o.lat + (o.lat > 0 ? -3.4 : 3.4); }
     // whoever has the potato wants somebody to give it to
-    if (Race.bombs.some((q) => q.on === c && q.fly <= 0) && r() < l.wits) { const v = Race.cars.filter((o) => o !== c && Math.abs(ahead(o)) < 26).sort((a, b) => Math.abs(ahead(a)) - Math.abs(ahead(b)))[0]; if (v) want = v.lat; }
+    const hot = Race.tater(c); if (hot && r() < l.wits) { const v = Race.cars.filter((o) => o !== c && !o.fin && !(o === hot.last && hot.back > 0) && ahead(o) > -12 && ahead(o) < 40).sort((a, b) => Math.abs(ahead(a)) - Math.abs(ahead(b)))[0]; if (v) want = v.lat; }
     this.want = clamp(want, -W, W);
   }
   item() {

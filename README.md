@@ -843,7 +843,7 @@ works from `file://`. Open work: `docs/baxdrive-todo.md` (German).
   it fills up: let go on green (0.86 to 1.2 s) for a **baxfire**, a big push; earlier or later a small one, after 1.6 s it bangs
   and the engine chokes. Steering the other way takes the slide through an S and keeps the pressure. Held from the 1 of the countdown: a hot start.
 - **Crates:** moonshine (fast, hardly straight), leftovers (a puddle behind you), baxball (finds whoever is in front) and the hot
-  potato (lands on the car ahead; bump into somebody and it is theirs). The further back, the better the contents.
+  potato (lands on the car ahead, 7 s of fuse; whoever has it is faster and hands it over by touching somebody, an arrow shows who is nearest). The further back, the better the contents.
 - **Tracks:** chosen after the mutant, each with its own look, tune and best lap.
 
   | Track | What it is |

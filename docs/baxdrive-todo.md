@@ -12,6 +12,7 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 | Immer vier Wagen, die vier Mutanten aus BAXHAND | Vorgabe. Wer nicht gewählt wird, fährt als Gegner |
 | Gas ist immer an, ein Knopf trägt das Spiel: tippen hüpft, halten und lenken driftet, auf Grün loslassen schiebt an | Regel der Edition. Kein eigener Gas- oder Driftknopf |
 | Zeiten des Knopfs in `FIRE`: Schub ab 0,42 s, Grün 0,86 bis 1,2 s, Knall ab 1,6 s | Zu früh und zu spät sollen sich verschieden anfühlen und sichtbar sein |
+| Wer die Bombe hat, gibt sie durch Berühren weiter (`TATER`, `Race.hand`): Stoßstange an Stoßstange zählt, der Träger ist 22 % schneller, zurück geht sie erst nach 1,6 s | Vorgabe vom 26.12.2026. Vorher wurde ein gezielt fahrender Spieler nur 28 % der Bomben los, jetzt 65 % |
 | Halten ohne Lenken tut nichts, sagt aber "Steer!" | Genau hier blieb die Steuerung vorher unklar |
 | Gegenlenken wechselt im Drift die Seite, der Druck bleibt (`SLIDE.flip`) | Sonst fliegt jeder Drift in der S-Kurve in den Sand |
 | Stufe "rusty" hält den Wagen auf der Straße (`Race.guide` und `hem` in `drive`) | Driften muss sich ab dem ersten Rennen lohnen, nicht erst nach Übung |
@@ -33,17 +34,17 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 - Bild geändert: Bildschirmfotos in 1280x720, 844x390 und 390x844 ansehen (`node tools/collection-tests/screenshots.js baxdrive`).
 - Vor dem Commit `node tools/bump-version.mjs`.
 
-Gemessen am 26.12.2026 (24 Rennen je Stufe, erdachte Spieler je 12). Zeiten für rusty, mean, nuclear; Vorteil des Driftens gegen nur Lenken
+Gemessen am 26.12.2026 (24 Rennen je Stufe, erdachte Spieler je 60, Ungenauigkeit beim Driften rund 1 s). Zeiten für rusty, mean, nuclear; Vorteil des Driftens gegen nur Lenken
 auf rusty und mean:
 
 | Strecke | Rennen in s | Abstand Erster zu Letztem in s | Driften spart in s |
 | --- | --- | --- | --- |
-| The Dunes | 89, 82, 77 | 5,5 bis 8,3 | 6,2 und 1,2 |
-| Coal Hole | 96, 88, 82 | 6,7 bis 7,7 | 4,9 und 3,9 |
-| Neon Nowhere | 82, 75, 72 | 6,6 bis 8,1 | 1,4 und 2,6 |
-| Low Tide | 116, 104, 100 | 7,4 bis 10,2 | 5,2 und 5,3 |
+| The Dunes | 89, 82, 77 | 5,5 bis 8,3 | 3,4 und 0,4 |
+| Coal Hole | 96, 88, 82 | 6,7 bis 7,7 | 4,2 und 3,6 |
+| Neon Nowhere | 82, 75, 72 | 6,6 bis 8,1 | 3,2 und 1,8 |
+| Low Tide | 116, 104, 100 | 7,4 bis 10,2 | 6,5 und 4,6 |
 
-Niemand gewinnt mehr als 13 von 24. In der Stadt lohnt Driften auf "rusty" am wenigsten: die Ecken sind kurz.
+Niemand gewinnt mehr als 13 von 24.
 
 Eine neue Strecke: Eintrag in `TRACKS` (die Startgerade bei x = 0 bleibt), eine Funktion gleichen Namens in `Props`, Look in `T.look`, Boden als
 `uWorld` in `08-gl.js`, Lied in `Music.TUNES`, Bild `assets/comix/track-<id>.webp` (640 x 360, aus dem Spiel). Engster Radius 25 m.
@@ -71,7 +72,7 @@ Eine neue Strecke: Eintrag in `TRACKS` (die Startgerade bei x = 0 bleibt), eine 
 
 ## Funde
 
-Noch keine.
+- In den Dünen lohnt Driften auf "mean" kaum (0,4 s je Rennen, war schon vor der Bombenregel so). Auf den anderen Strecken 1,8 bis 4,6 s.
 
 ## Braucht eine Entscheidung
 
