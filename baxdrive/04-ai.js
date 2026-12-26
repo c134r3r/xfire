@@ -13,7 +13,7 @@ class Brain {
     // keep the race together: nobody runs away, nobody is left behind
     c.pace = l.pace * (me && me !== c ? 1 + clamp((me.prog - c.prog) / 160, -1, 1) * l.elastic * (me.prog > c.prog ? 1 : 1.6) : 1) * (c.fin ? 1 : [1, 0.995, 1.005, 1][c.id]);
     if ((this.think1 -= dt) <= 0) { this.think1 = 0.35 + r() * 0.3; this.plan(sp); }
-    this.lane = damp(this.lane, this.want, 1.8, dt); const look = 9 + sp * 0.36, t = Road.at(c.s + look, this.lane), a = wrap(Math.atan2(t.y - c.p[1], t.x - c.p[0]) - c.yaw); I.x = clamp(-a * 2.6, -1, 1);
+    this.lane = damp(this.lane, this.want, 1.8, dt); const look = 9 + sp * 0.36, t = Road.ahead(c, look, this.lane), a = wrap(Math.atan2(t.y - c.p[1], t.x - c.p[0]) - c.yaw); I.x = clamp(-a * 2.6, -1, 1);
     // bends: the sum of the curve over the next metres says whether a slide pays
     let bend = 0; for (let k = 4; k < 44; k += 4) bend += Road.curve[Math.floor(Road.mod(c.s + k)) % Road.N] * 4; this.wait -= dt;
     if (I.fire) { const over = c.hold >= this.let || c.hold < 0 || (c.side && Math.abs(bend) < 0.14 && c.hold > FIRE.some) || Math.abs(c.lat) > c.w + 2; if (over) { I.fire = false; this.wait = 0.25 + r() * 0.5; } else if (c.side && Math.sign(c.side) !== Math.sign(a) && Math.abs(a) > 0.5) I.fire = false; }

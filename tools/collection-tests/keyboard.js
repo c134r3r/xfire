@@ -279,7 +279,7 @@ async function baxdrive({ ok }) {
     await until(page, () => !!window.__baxdrive && __baxdrive.View.on && __baxdrive.View.t > 0);
     // count the races started (the one behind the menu is not one)
     await page.evaluate(() => { const { Race } = __baxdrive; window.__starts = 0; Race.on('start', () => { if (!Race.demo && !Race.o.lesson) window.__starts++; }); });
-    const inert = (on) => page.evaluate((on) => ['menuScreen', 'pickScreen', 'pauseScreen', 'overScreen', 'licenceScreen'].every((s) => document.getElementById(s).inert === (s !== on)), on);
+    const inert = (on) => page.evaluate((on) => ['menuScreen', 'pickScreen', 'trackScreen', 'pauseScreen', 'overScreen', 'licenceScreen'].every((s) => document.getElementById(s).inert === (s !== on)), on);
     const starts = () => page.evaluate(() => window.__starts);
     await walk(page, ok, 'BAXDrive menu', 'menuScreen');
     ok('BAXDrive: only the menu is in reach', await inert('menuScreen'));
@@ -290,7 +290,10 @@ async function baxdrive({ ok }) {
     ok('BAXDrive: Enter opens the four once', (await press(page, '#licRace')) === 1 && (await shown(page, 'pickScreen')));
     await walk(page, ok, 'BAXDrive choice', 'pickScreen');
     ok('BAXDrive: only the choice is in reach', await inert('pickScreen'));
-    ok('BAXDrive: Enter takes a mutant, one race starts', (await press(page, '#card1')) === 1 && (await starts()) === 1);
+    ok('BAXDrive: Enter takes a mutant and opens the tracks once', (await press(page, '#card1')) === 1 && (await starts()) === 0 && (await shown(page, 'trackScreen')));
+    await walk(page, ok, 'BAXDrive tracks', 'trackScreen');
+    ok('BAXDrive: only the tracks are in reach', await inert('trackScreen'));
+    ok('BAXDrive: Enter takes a track, one race starts there', (await press(page, '#track1')) === 1 && (await starts()) === 1 && (await page.evaluate(() => __baxdrive.Road.T.id === 'coal')));
     await page.keyboard.press('p');
     await walk(page, ok, 'BAXDrive pause', 'pauseScreen');
     ok('BAXDrive: only the pause is in reach', await inert('pauseScreen'));
