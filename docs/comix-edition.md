@@ -1,7 +1,7 @@
 # XFIRE Collection: COMIX Edition
 
 Ableger der Collection: dieselbe Wüste, dieselben Mutanten, aber bunt, laut und albern.
-Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launcher. Spiele: BAXHAND (Tennis) und BAXDrive (Rennen).
+Die Spiele stehen im Launcher (`index.html`) neben den anderen, hochkant darunter. Eigene Startseite: `comix.html`, erreichbar über das gelbe Schild "Comix Edition" an ihrer Reihe. Spiele: BAXHAND (Tennis) und BAXDrive (Rennen).
 
 ## Was ein Spiel zur Edition macht
 
@@ -20,6 +20,7 @@ Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launche
 - Titelbilder in `assets/comix/`, aus dem Spiel aufgenommen (1600 x 900).
 - Klang: echte Aufnahmen (nur CC0, Public Domain oder selbst aufgenommen) über berechnetem Bass und Glitzer, mehrere Takes je Geräusch,
   nie zweimal derselbe nacheinander. Herkunft in `assets/comix/sound/QUELLEN.md`, gepackt mit `tools/sound-packer/pack-comix.py`.
-- Jedes Spiel führt mit "Zurück zur COMIX Edition" auf `comix.html`, diese mit "Zurück zur XFIRE Collection" auf `index.html`.
-- Ein neues Heft: Fläche in `comix.html` nach dem Muster von `#baxdrive` (Klasse `game`), Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
+- Jedes Spiel führt mit "Zurück zur XFIRE Collection" auf `index.html`, `comix.html` ebenso.
+- Ein neues Heft: Kachel in `index.html` (`#comix`, `--n` erhöhen, Zeile in `GAMES` mit `"e": 1`), Bilder `assets/collection/<spiel>.webp` (1600 x 900, links Platz
+  für Text) und `-s.webp` (480 x 270). Fläche in `comix.html` nach dem Muster von `#baxdrive` (Klasse `game`), Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
   eigene Prüfung in `tools/collection-tests/run.mjs`.
