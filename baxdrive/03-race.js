@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - the rules: driving, the fire button, crates and what is in them, places and laps
+// BAXDrive - the rules: driving, the fire button, crates and what is in them, places and laps
 // Runs in steps of 1/60 s without a picture; tells the rest what happens through Race.on().
 // Everybody always has the foot down. What a driver does is in car.in: x (steer, right is
 // positive), fire (hold and let go), item, brake.

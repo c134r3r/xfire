@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - how the other three drive. They use the same wheel and the same button as the
+// BAXDrive - how the other three drive. They use the same wheel and the same button as the
 // player: look ahead on the road, steer there, hold the button through bends and let go
 // more or less in time.
 // ============================================================

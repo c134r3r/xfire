@@ -9,9 +9,9 @@ const path = require('path');
 const { Linter } = require('eslint');
 const base = require('../dustline-tests/eslint.config.js')[0];
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../..');
-const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'baxhand.html', 'baxfire.html'];
-// BAXFIRE borrows BAXHAND's mutants. The court, the stands and the crates in the same file are not used there
-const BORROWED = { 'baxfire.html': /^baxhand\/07-models\.js:.*('(COURT|netTop)' is not defined|never used)/ };
+const PAGES = ['index.html', 'xfire.html', 'ironclad.html', 'underworks.html', 'warhead.html', 'comix.html', 'baxhand.html', 'baxdrive.html'];
+// BAXDrive borrows BAXHAND's mutants. The court, the stands and the crates in the same file are not used there
+const BORROWED = { 'baxdrive.html': /^baxhand\/07-models\.js:.*('(COURT|netTop)' is not defined|never used)/ };
 
 // what these pages use of the browser beyond DUSTLINE's list
 const more = ['Audio', 'sessionStorage', 'getComputedStyle', 'matchMedia', 'devicePixelRatio', 'innerWidth', 'innerHeight', 'addEventListener',

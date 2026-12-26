@@ -39,7 +39,7 @@ A yellow tag in the top right corner leads to the spin-off, the COMIX Edition (a
 ## COMIX Edition (`comix.html`)
 
 The same wasteland, brighter and sillier: printed dots, ink lines, slapstick. The start page is a comic page,
-one panel per game: BAXHAND and BAXFIRE. Look: `shared/comix.css` (instead of `shared/ui.css`), pictures: `assets/comix/`.
+one panel per game: BAXHAND and BAXDrive. Look: `shared/comix.css` (instead of `shared/ui.css`), pictures: `assets/comix/`.
 What makes a game part of the edition: `docs/comix-edition.md` (German).
 
 ## Shared by the games (`shared/`)
@@ -71,7 +71,7 @@ NEON REGENT stands on its own; the other games and the launcher share:
 - **`assets/sprites-hq/desert-props.bundle.js`** (XFIRE, DUSTLINE), **`assets/keyart.webp`**
   (XFIRE, WARHEAD).
 
-Every game but LONGSHOT, BAXHAND and BAXFIRE (3D scenes; they say so in their menus) still runs without
+Every game but LONGSHOT, BAXHAND and BAXDrive (3D scenes; they say so in their menus) still runs without
 WebGL2: it then draws its plain canvas picture. The
 renderer picks its quality by itself, remembers it, and switches off where even the
 lowest step is too slow. Shaders, close-up textures and unit pictures are prepared
@@ -88,7 +88,7 @@ and GPU time, quality level and graphics card (`shared/perf.js`).
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
-XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT, BAXHAND and BAXFIRE, each without and with WebGL (keyboard use
+XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT, BAXHAND and BAXDrive, each without and with WebGL (keyboard use
 without only):
 `node tools/collection-tests/run.mjs`. Main-thread and processor time per frame:
 `node tools/collection-tests/frame-cost.js <game>.html`. Bytes, seconds and memory until a
@@ -831,10 +831,10 @@ Sound: 112 recordings (all CC0) in 54 groups under synthesized bass and sparkle.
 `assets/comix/sound/` (`QUELLEN.md`), packed into `assets/comix/baxhand.sound.js` by `python3 tools/sound-packer/pack-comix.py`
 (numpy, ffmpeg; refuses anything without a source and a free licence). Listen to them one by one: `tools/sound-packer/hoeren-comix.html`.
 
-## BAXFIRE (`baxfire.html`) — COMIX Edition, in development
+## BAXDrive (`baxdrive.html`) — COMIX Edition, in development
 
 Arcade racing for BAXHAND's four mutants: always four cars, one road through the desert, 1 to 5 laps. Needs WebGL 2;
-works from `file://`. Open work: `docs/baxfire-todo.md` (German).
+works from `file://`. Open work: `docs/baxdrive-todo.md` (German).
 
 - **Driving lesson:** alone on the road, six steps (steer, hop, slide, let go, crate, use). A step ends when it has been
   done; the control it is about lights up, and the moment to let go comes in slow motion. Offered first until it is done or a lap is driven.
@@ -860,7 +860,7 @@ Files in load order: `00-core` helpers, `01-data` (drivers, items, levels, timin
 `03-race` (rules), `04-ai` (up to here all runs without a picture), `05-audio` (all synthesized), `06-cars`, `07-world`, `08-gl` (renderer),
 `09-comic` (figures, effects, sound words, readouts), `09b-lesson`, `10-main` (input, menus, cameras, loop). The mutants come from
 `baxhand/06-mesh.js` and `baxhand/07-models.js`: change them there and both games change.
-`node tools/collection-tests/baxfire-balance.js [races]` lets the opponents and three made-up people drive.
+`node tools/collection-tests/baxdrive-balance.js [races]` lets the opponents and three made-up people drive.
 
 ## NEON REGENT (`neonregent.html`) — in development
 
@@ -942,7 +942,7 @@ screen.
 - `longshot.html` + `longshot/` — LONGSHOT sniper (ballistics, city, bodies, mutants, vehicles, rules, crates and barrels, meshes, 3D view, readouts)
 - `comix.html` + `assets/comix/` + `shared/comix.css` — start page and look of the COMIX Edition
 - `baxhand.html` + `baxhand/` — BAXHAND tennis (data, ball flight, rules, opponents, sound, meshes, figures, 3D view, effects, comic lettering, menus)
-- `baxfire.html` + `baxfire/` — BAXFIRE racing (data, road, rules, opponents, sound, cars, world, 3D view, comic lettering, driving lesson, menus)
+- `baxdrive.html` + `baxdrive/` — BAXDrive racing (data, road, rules, opponents, sound, cars, world, 3D view, comic lettering, driving lesson, menus)
 - `assets/comix/sound/` + `tools/sound-packer/pack-comix.py` — BAXHAND recordings, their sources and the packer
 - `audio.js` — procedural soundtrack
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,

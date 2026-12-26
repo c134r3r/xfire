@@ -1,12 +1,12 @@
 'use strict';
-// BAXFIRE's rules driven by themselves, without browser and picture: the four opponents against each other on
+// BAXDrive's rules driven by themselves, without browser and picture: the four opponents against each other on
 // every level, then three made-up people against them (one who does nothing, one who only steers, one who also slides).
-//   node tools/collection-tests/baxfire-balance.js [races per level, default 24]
+//   node tools/collection-tests/baxdrive-balance.js [races per level, default 24]
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../..'), N = +process.argv[2] || 24;
-const FILES = ['shared/util.js', 'baxfire/00-core.js', 'baxfire/01-data.js', 'baxfire/02-track.js', 'baxfire/02b-props.js', 'baxfire/03-race.js', 'baxfire/04-ai.js'];
+const FILES = ['shared/util.js', 'baxdrive/00-core.js', 'baxdrive/01-data.js', 'baxdrive/02-track.js', 'baxdrive/02b-props.js', 'baxdrive/03-race.js', 'baxdrive/04-ai.js'];
 const ctx = vm.createContext({ console, localStorage: { getItem: () => null, setItem() {} } });
 vm.runInContext(FILES.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^'use strict';/, '')).join('\n;\n') + '\n;this.X = { Race, Road, FIELD, LEVELS, FIRE };', ctx);
 const { Race, Road, FIELD, LEVELS, FIRE } = ctx.X, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;

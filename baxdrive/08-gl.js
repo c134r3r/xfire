@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - the picture: BAXHAND's printed comic (flat colours, one shadow tone, dots where
+// BAXDrive - the picture: BAXHAND's printed comic (flat colours, one shadow tone, dots where
 // light turns, ink where groups meet), taken for a drive. Differences: a world far bigger than
 // the shadow map, which therefore travels with the player, haze in the distance, scenery in
 // blocks that are only drawn when they are in sight, and a road that knows its own paint.

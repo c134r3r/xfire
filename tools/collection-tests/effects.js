@@ -112,23 +112,23 @@ suite(async ({ ok, open }) => {
   ok('baxhand: off after a reload, lowest quality, still playable', bhLow.button === 'Effects: off' && bhLow.level === 2 && bhLow.on, bhLow);
   await bh.context().close();
 
-  // BAXFIRE the same way
+  // BAXDrive the same way
   const bf = await open(null);
-  await bf.goto('file://' + ROOT + '/baxfire.html?fpx=0.06');
+  await bf.goto('file://' + ROOT + '/baxdrive.html?fpx=0.06');
   await bf.evaluate(() => localStorage.setItem('xfire-forge', 'on'));
   const bfPause = async () => {
     await bf.reload();
-    await until(bf, () => !!window.__baxfire && __baxfire.View.on && document.body.classList.contains('ready'));
+    await until(bf, () => !!window.__baxdrive && __baxdrive.View.on && document.body.classList.contains('ready'));
     await bf.click('#raceBtn'); await bf.click('#card0');
     await bf.keyboard.press('p');
     await bf.waitForSelector('#fxBtn', { state: 'visible' });
   };
   await bfPause();
-  ok('baxfire: the choice "on" is shown', (await bf.textContent('#fxBtn')) === 'Effects: on' && /next start/.test(await bf.textContent('#fxNote')));
+  ok('baxdrive: the choice "on" is shown', (await bf.textContent('#fxBtn')) === 'Effects: on' && /next start/.test(await bf.textContent('#fxNote')));
   await bf.click('#fxBtn');
   await bfPause();
-  const bfLow = await bf.evaluate(() => ({ button: document.getElementById('fxBtn').textContent, level: __baxfire.View.level, on: __baxfire.View.on }));
-  ok('baxfire: off after a reload, lowest quality, still playable', bfLow.button === 'Effects: off' && bfLow.level === 2 && bfLow.on, bfLow);
+  const bfLow = await bf.evaluate(() => ({ button: document.getElementById('fxBtn').textContent, level: __baxdrive.View.level, on: __baxdrive.View.on }));
+  ok('baxdrive: off after a reload, lowest quality, still playable', bfLow.button === 'Effects: off' && bfLow.level === 2 && bfLow.on, bfLow);
   await bf.context().close();
 
   const page = await open(null);
