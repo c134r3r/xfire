@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - the road through the wasteland
+// BAXDrive - the road through the wasteland
 // A closed line with a height and a width for every metre. Everything asks Road.at (a place on
 // the line) or Road.find (which place on the line is next to me?); Road.ground is the height of
 // the world, road or sand. No picture in here.

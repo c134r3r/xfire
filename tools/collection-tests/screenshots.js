@@ -1,10 +1,10 @@
 'use strict';
-// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT, BAXHAND and BAXFIRE (menu, game,
+// Pictures of the launcher and of XFIRE, IRONCLAD, UNDERWORKS, WARHEAD, LONGSHOT, BAXHAND and BAXDrive (menu, game,
 // pause, end) in the common window sizes, into tools/collection-tests/out/ - to be
 // looked at. It also lists buttons that are not wholly in view and, on the touch
 // sizes, buttons lower than 40 px.
-//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead longshot baxhand baxfire]
-// LONGSHOT, BAXHAND and BAXFIRE have no picture without WebGL: they always get the software renderer.
+//   node tools/collection-tests/screenshots.js [launcher xfire ironclad underworks warhead longshot baxhand baxdrive]
+// LONGSHOT, BAXHAND and BAXDrive have no picture without WebGL: they always get the software renderer.
 //   SIZES=844x390,1280x720   only these sizes
 //   MODE=webgl               with the GPU graphics (software renderer, slow)
 const fs = require('fs');
@@ -18,7 +18,7 @@ const GL = process.env.MODE === 'webgl';
 const QUERY = GL ? '?forge=1&flevel=0&fpx=0.6' : '?forge=0';
 const wait = (p, ms) => p.waitForTimeout(ms);
 const click = (p, id) => p.evaluate((id) => document.getElementById(id).click(), id);
-const NEEDS_GL = ['longshot', 'baxhand', 'baxfire'];
+const NEEDS_GL = ['longshot', 'baxhand', 'baxdrive'];
 
 // each game: walks through its screens and calls shot(name) on each one
 const GAMES = {
@@ -165,13 +165,13 @@ const GAMES = {
     await p.evaluate(() => { const { Game, UI } = __baxhand; UI.pause(false); Game.ready(); Game.games = [1, 0]; Game.pts = [3, 0]; Game.phase = 'rally'; Game.point(0, 'miss', Game.balls[0]); T.run(8, () => UI.screen === 'overScreen'); T.run(1); });
     await see(); await shot('end');
   },
-  async baxfire(p, shot) {
-    await p.goto('file://' + ROOT + '/baxfire.html?forge=1&flevel=1&fpx=1.2');
-    await until(p, () => !!window.__baxfire && __baxfire.View.on && __baxfire.View.t > 0, null, 180000);
+  async baxdrive(p, shot) {
+    await p.goto('file://' + ROOT + '/baxdrive.html?forge=1&flevel=1&fpx=1.2');
+    await until(p, () => !!window.__baxdrive && __baxdrive.View.on && __baxdrive.View.t > 0, null, 180000);
     await p.evaluate(() => {
-      const { Race, View, UI, Lesson, Brain, picture } = __baxfire; View.on = false;
+      const { Race, View, UI, Lesson, Brain, picture } = __baxdrive; View.on = false;
       window.T = {
-        run(sec, stop) { for (let i = 0; i < sec * 60; i++) { Race.tick(); if (i % 4 === 0) { for (const d of UI.dolls) d.update(1 / 15); if (!Race.demo) __baxfire.Show.chase(1 / 15); } if (stop && stop()) break; } __baxfire.Comic.clear(); T.see(); },
+        run(sec, stop) { for (let i = 0; i < sec * 60; i++) { Race.tick(); if (i % 4 === 0) { for (const d of UI.dolls) d.update(1 / 15); if (!Race.demo) __baxdrive.Show.chase(1 / 15); } if (stop && stop()) break; } __baxdrive.Comic.clear(); T.see(); },
         see() { for (let i = 0; i < 4; i++) picture(1 / 60); },
         go(f) { View.on = true; f(); View.on = false; },
         lesson(i) { T.go(() => UI.learn()); Lesson.i = i; Lesson.show(); T.run(1.2); },
@@ -183,12 +183,12 @@ const GAMES = {
     const step = async (name, f, arg) => { await p.evaluate(f, arg); await wait(p, 150); await shot(name); };
     await step('menu', () => T.see());
     await step('lesson', () => T.lesson(0)); await step('letgo', () => { T.lesson(3); T.slide(1); });
-    await step('licence', () => { __baxfire.Lesson.stop(); __baxfire.UI.licence(); T.see(); });
-    await step('pick', () => { __baxfire.UI.choose(); T.see(); });
-    await step('grid', () => { T.go(() => __baxfire.UI.go('spitney')); T.run(2.4); });
-    await step('race', () => { T.race(); T.run(9); }); await step('boost', () => { __baxfire.Race.fire(__baxfire.Race.me(), 2); T.run(0.15); });
-    await step('pause', () => { __baxfire.UI.pause(true); T.see(); });
-    await step('end', () => { __baxfire.UI.pause(false); T.run(200, () => __baxfire.UI.screen === 'overScreen'); T.see(); });
+    await step('licence', () => { __baxdrive.Lesson.stop(); __baxdrive.UI.licence(); T.see(); });
+    await step('pick', () => { __baxdrive.UI.choose(); T.see(); });
+    await step('grid', () => { T.go(() => __baxdrive.UI.go('spitney')); T.run(2.4); });
+    await step('race', () => { T.race(); T.run(9); }); await step('boost', () => { __baxdrive.Race.fire(__baxdrive.Race.me(), 2); T.run(0.15); });
+    await step('pause', () => { __baxdrive.UI.pause(true); T.see(); });
+    await step('end', () => { __baxdrive.UI.pause(false); T.run(200, () => __baxdrive.UI.screen === 'overScreen'); T.see(); });
   },
   async warhead(p, shot, file) {
     await p.goto(file('warhead'));

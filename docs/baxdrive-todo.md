@@ -1,4 +1,4 @@
-# BAXFIRE: offene Fleißarbeiten
+# BAXDrive: offene Fleißarbeiten
 
 Das Spiel steht und ist von der Fahrstunde bis zum Endbild spielbar. Jeder Punkt hier ist ohne Rückfragen machbar und
 steht für sich. Reihenfolge einhalten, pro Punkt ein Commit, hier abhaken. Fällt ein Fehler auf, der nicht zum
@@ -8,6 +8,7 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 
 | Entscheidung | Warum |
 | --- | --- |
+| Das Spiel heißt BAXDrive, der Schub aus dem Auspuff heißt "baxfire" | Name vom 26.12.2026. Der Schub ist das Wortspiel mit "backfire" und kein alter Titel |
 | Immer vier Wagen, die vier Mutanten aus BAXHAND | Vorgabe. Wer nicht gewählt wird, fährt als Gegner |
 | Gas ist immer an, ein Knopf trägt das Spiel: tippen hüpft, halten und lenken driftet, auf Grün loslassen schiebt an | Regel der Edition. Kein eigener Gas- oder Driftknopf |
 | Zeiten des Knopfs in `FIRE`: Schub ab 0,42 s, Grün 0,86 bis 1,2 s, Knall ab 1,6 s | Zu früh und zu spät sollen sich verschieden anfühlen und sichtbar sein |
@@ -21,12 +22,12 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 
 ## Grundlagen
 
-- Kein Build-Schritt, keine neuen Abhängigkeiten. Skripte teilen sich einen Scope, Ladereihenfolge in `baxfire.html`.
+- Kein Build-Schritt, keine neuen Abhängigkeiten. Skripte teilen sich einen Scope, Ladereihenfolge in `baxdrive.html`.
   Texte im Spiel und Kommentare Englisch und knapp.
-- Ohne Grafikkarte testen: `baxfire.html?forge=1&flevel=2&fpx=0.3`. Schleife anhalten und Zeit von Hand schieben, so wie
-  `hold()` und `T` in `tools/collection-tests/baxfire.js`. Alles Nötige liegt in `window.__baxfire`.
-- Nach jedem Punkt grün: `node tools/collection-tests/baxfire.js`, bei Regeln auch `node tools/collection-tests/baxfire-balance.js`.
-- Bild geändert: Bildschirmfotos in 1280x720, 844x390 und 390x844 ansehen (`node tools/collection-tests/screenshots.js baxfire`).
+- Ohne Grafikkarte testen: `baxdrive.html?forge=1&flevel=2&fpx=0.3`. Schleife anhalten und Zeit von Hand schieben, so wie
+  `hold()` und `T` in `tools/collection-tests/baxdrive.js`. Alles Nötige liegt in `window.__baxdrive`.
+- Nach jedem Punkt grün: `node tools/collection-tests/baxdrive.js`, bei Regeln auch `node tools/collection-tests/baxdrive-balance.js`.
+- Bild geändert: Bildschirmfotos in 1280x720, 844x390 und 390x844 ansehen (`node tools/collection-tests/screenshots.js baxdrive`).
 - Vor dem Commit `node tools/bump-version.mjs`.
 
 Gemessen am 26.12.2026 (24 Rennen je Stufe, erdachte Spieler je 12): Rennen dauern 89, 82 und 77 s, zwischen Erstem und Letztem

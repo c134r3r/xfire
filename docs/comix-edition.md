@@ -1,7 +1,7 @@
 # XFIRE Collection: COMIX Edition
 
 Ableger der Collection: dieselbe Wüste, dieselben Mutanten, aber bunt, laut und albern.
-Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launcher. Spiele: BAXHAND (Tennis) und BAXFIRE (Rennen).
+Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launcher. Spiele: BAXHAND (Tennis) und BAXDrive (Rennen).
 
 ## Was ein Spiel zur Edition macht
 
@@ -21,5 +21,5 @@ Startseite `comix.html`, erreichbar über "Comix Edition" oben rechts im Launche
 - Klang: echte Aufnahmen (nur CC0, Public Domain oder selbst aufgenommen) über berechnetem Bass und Glitzer, mehrere Takes je Geräusch,
   nie zweimal derselbe nacheinander. Herkunft in `assets/comix/sound/QUELLEN.md`, gepackt mit `tools/sound-packer/pack-comix.py`.
 - Jedes Spiel führt mit "Zurück zur COMIX Edition" auf `comix.html`, diese mit "Zurück zur XFIRE Collection" auf `index.html`.
-- Ein neues Heft: Fläche in `comix.html` nach dem Muster von `#baxfire` (Klasse `game`), Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
+- Ein neues Heft: Fläche in `comix.html` nach dem Muster von `#baxdrive` (Klasse `game`), Seite in `tools/bump-version.mjs` und `tools/collection-tests/lint.js` eintragen,
   eigene Prüfung in `tools/collection-tests/run.mjs`.

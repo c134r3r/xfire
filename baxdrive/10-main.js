@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - input, menus, cameras, main loop
+// BAXDrive - input, menus, cameras, main loop
 // ============================================================
 const $ = (id) => document.getElementById(id);
 const clock = Forge.ticker(60, 5);
@@ -129,10 +129,10 @@ function picture(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const ms = lastT ? now - lastT : 16.7, dt = Math.min(0.1, ms / 1000); lastT = now; if (!View.on) return; Input.poll(); if (UI.paused) { if (UI.dirty) { UI.dirty = false; picture(0); } return; } UI.dirty = false; View.tune(ms); let n = clock.advance(ms); const k = Lesson.scale(); if (k < 1) { Lesson.acc += n * k; n = Math.floor(Lesson.acc); Lesson.acc -= n; } else Lesson.acc = 0; if (UI.playing()) Lesson.step(dt); if (UI.screen !== 'pickScreen') for (; n > 0; n--) { between.keep(); Input.feed(); Race.tick(); } Snd.step(dt, eyeAt); picture(dt);
 }
-function fail() { for (const id of ['raceBtn', 'learnBtn', 'wait']) $(id).classList.add('hidden'); $('noGl').textContent = View.why + ' BAXFIRE needs it.'; $('noGl').classList.remove('hidden'); UI.paused = false; Race.phase = 'menu'; UI.open('menuScreen'); }
+function fail() { for (const id of ['raceBtn', 'learnBtn', 'wait']) $(id).classList.add('hidden'); $('noGl').textContent = View.why + ' BAXDrive needs it.'; $('noGl').classList.remove('hidden'); UI.paused = false; Race.phase = 'menu'; UI.open('menuScreen'); }
 // signs and number plates are lettered, so the fonts come first - but nobody waits long for them
 const fonts = document.fonts ? Promise.race([Promise.all([document.fonts.load('40px Bangers'), document.fonts.load('700 20px "Comic Neue"')]), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}) : Promise.resolve();
 UI.options(); UI.controls(); UI.first(); UI.open('menuScreen');
 fonts.then(() => new Promise((r) => setTimeout(r, 30))).then(() => { Comic.init(); View.onstop = fail; if (!View.init($('game'))) { fail(); return; } Fx.init(); Hints.init(); Lesson.init(); Hud.init(); document.body.classList.add('ready'); UI.menu(); requestAnimationFrame(frame); });
 // for the checks in tools/collection-tests
-window.__baxfire = { Race, View, UI, Comic, Hud, Hints, Lesson, Input, Snd, Music, Show, Doll, Road, Props, Brain, DRIVERS, FIELD, ITEMS, LEVELS, FIRE, picture, store };
+window.__baxdrive = { Race, View, UI, Comic, Hud, Hints, Lesson, Input, Snd, Music, Show, Doll, Road, Props, Brain, DRIVERS, FIELD, ITEMS, LEVELS, FIRE, picture, store };

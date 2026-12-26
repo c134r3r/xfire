@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - what the wasteland looks like: sand, road, everything from Props.list, the stands,
+// BAXDrive - what the wasteland looks like: sand, road, everything from Props.list, the stands,
 // crates and the things that come out of them, and the atlas with everything that is lettered.
 // Scenery is built once in world coordinates, in blocks (so that what lies behind the camera is
 // not drawn). crowd bodies (folk), balls and rubbish are BAXHAND's.
@@ -66,7 +66,7 @@ function pictures() {
   const put = (X, Y, W, Q, draw) => { x.save(); x.beginPath(); x.rect(X, Y, W, Q); x.clip(); x.translate(X, Y); draw(W, Q); x.restore(); return R(X, Y, W, Q); };
   const text = (s, X, Y, px, fill, line = INK, w = 8, max, f = 'Bangers') => { x.font = `${px}px ${f}, "Barlow Condensed", Impact, sans-serif`; x.lineJoin = 'round'; if (line) { x.lineWidth = w; x.strokeStyle = line; x.strokeText(s, X, Y, max); } x.fillStyle = fill; x.fillText(s, X, Y, max); };
   Object.keys(CARS).forEach((k, i) => { const L = [0, i * 128, 512, 128], q = [512, i * 128, 512, 128], n = [1024 + i * 192, 0, 192, 120]; carPaint(x, k, L, -1); carPaint(x, k, q, 1); carPaint(x, k, n, 0); A.car[k] = [R(...L), R(...q), R(...n)]; });
-  A.banner = put(1024, 128, 1024, 128, (W, Q) => { for (let i = 0; i < 34; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) & 1 ? '#fff4dc' : INK; x.fillRect(i * 32, j * 32, 32, 32); } x.fillStyle = '#ff4d2e'; x.beginPath(); x.moveTo(190, 0); x.lineTo(850, 0); x.lineTo(830, Q); x.lineTo(170, Q); x.fill(); text('BAXFIRE', W / 2, Q / 2 + 6, 128, '#ffe45c', INK, 18); });
+  A.banner = put(1024, 128, 1024, 128, (W, Q) => { for (let i = 0; i < 34; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) & 1 ? '#fff4dc' : INK; x.fillRect(i * 32, j * 32, 32, 32); } x.fillStyle = '#ff4d2e'; x.beginPath(); x.moveTo(190, 0); x.lineTo(850, 0); x.lineTo(830, Q); x.lineTo(170, Q); x.fill(); text('BAXDRIVE', W / 2, Q / 2 + 6, 128, '#ffe45c', INK, 18); });
   const ad = (i, bg, a, b, fill) => A.ads.push(put(1024 + (i & 1) * 512, 256 + (i >> 1) * 240, 512, 238, (W, Q) => { x.fillStyle = bg; x.fillRect(0, 0, W, Q); x.fillStyle = 'rgba(32,20,28,.14)'; for (let p = 0; p < W; p += 16) for (let q = Q * 0.5; q < Q; q += 16) { x.beginPath(); x.arc(p + (q / 16 & 1) * 8, q, 2 + (q - Q * 0.5) / 26, 0, 7); x.fill(); } text(a, W / 2, 98, 116, fill, INK, 18, W - 40); text(b, W / 2, 196, 40, INK, null, 0, W - 40, '700 40px "Comic Neue"'.slice(9)); }));
   ad(0, '#ffd23a', 'RAT ON A STICK', 'now with stick', '#ffffff'); ad(1, '#19b5b0', 'NO BRAKES?', 'no problem. Ask at the crater', '#fff4dc'); ad(2, '#ff6fae', "GERTIE'S DINER", 'eat here, regret elsewhere', '#ffe45c'); ad(3, '#8f63dc', 'SPEED LIMIT: YES', 'signed, nobody', '#ffffff');
   A.arrow = put(0, 520, 512, 176, (W, Q) => { x.fillStyle = '#ff4d2e'; x.fillRect(0, 0, W, Q); x.fillStyle = '#fff4dc'; for (let i = 0; i < 4; i++) { const X = 40 + i * 122; x.beginPath(); x.moveTo(X, 14); x.lineTo(X + 48, 14); x.lineTo(X + 104, Q / 2); x.lineTo(X + 48, Q - 14); x.lineTo(X, Q - 14); x.lineTo(X + 56, Q / 2); x.fill(); } });

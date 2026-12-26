@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - constants and helpers
+// BAXDrive - constants and helpers
 // World units are metres: x and y on the ground, z up. A yaw of 0 looks along +x and grows
 // to the left. Cars: +x is the nose, +y the left side. clamp, lerp, rand come from shared/util.js.
 // The helpers are the ones of BAXHAND, because its shapes and mutants are used here too.
@@ -62,6 +62,6 @@ function mulberry(a) {
 }
 
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('baxfire.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('baxfire.' + k, JSON.stringify(v)); } catch { /* private mode */ } }
+  get(k, d) { try { const v = localStorage.getItem('baxdrive.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('baxdrive.' + k, JSON.stringify(v)); } catch { /* private mode */ } }
 };

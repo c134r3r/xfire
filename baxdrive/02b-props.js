@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================
-// BAXFIRE - what stands beside the road: where, how big, how hard. The shapes are in 07-world.js.
+// BAXDrive - what stands beside the road: where, how big, how hard. The shapes are in 07-world.js.
 // k: kind, x y z, yaw, size. The same list gives the rules their obstacles (Race.solids:
 // circle r, height h, soft: is knocked away).
 // ============================================================
