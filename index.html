@@ -12,11 +12,12 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%231a1210'/><text x='50' y='70' font-size='60' fill='%23ff7a2e' text-anchor='middle' font-weight='bold'>X</text></svg>">
 <!--
   THE XFIRE COLLECTION - the start page. The chosen game fills the screen with a picture
-  straight out of the game; the strip below holds all of them. Every game's menu leads
-  back here (no direct links between games). Works from file:// too: the pictures then
+  straight out of the game; the strip below holds all of them: the Collection, and next to it
+  (upright: below it) the COMIX Edition. Every game's menu leads back here (no direct links
+  between games). A new game: a tile and a line in GAMES, one of the COMIX Edition with "e": 1. Works from file:// too: the pictures then
   fade instead of burning (shared/stage.js needs http to read them).
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261226c">
+<link rel="stylesheet" href="shared/ui.css?v=20261226d">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--ink); }
@@ -34,11 +35,11 @@ body { overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: 
 .stage::after { content: ''; position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(14, 9, 7, 0.95) 0%, rgba(14, 9, 7, 0.8) 26%, rgba(14, 9, 7, 0.32) 46%, rgba(14, 9, 7, 0) 62%), linear-gradient(0deg, rgba(14, 9, 7, 0.96) 0%, rgba(14, 9, 7, 0.72) 20%, rgba(14, 9, 7, 0) 40%); }
 
-header { position: relative; display: flex; align-items: center; gap: 16px; margin: 0; padding: clamp(16px, 3.4vh, 36px) var(--pad) 0; font: 600 clamp(17px, 2.5vh, 24px)/1 var(--hd); color: var(--text); }
+header { position: relative; display: flex; align-items: center; gap: 16px; margin: 0; padding: clamp(16px, 3.4vh, 36px) var(--pad) 0; font: 600 clamp(17px, 2.5vh, 24px)/1 var(--hd); color: var(--text); text-shadow: 0 1px 7px rgba(0, 0, 0, 0.85); }
 header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
-/* the way to the spin-off, in its own handwriting (shared/comix.css) */
+/* the spin-off in its own handwriting (shared/comix.css): its name leads to its own page */
 @font-face { font-family: "Bangers"; font-weight: 400; font-display: swap; src: url("assets/fonts/bangers-latin-400-normal.woff2") format("woff2"); }
-.edition { margin-left: auto; padding: 0.3em 0.8em 0.22em; background: #ffd23a; color: #20141c; border: 3px solid #20141c; box-shadow: 0 0 0 3px #fff4dc, 7px 7px 0 0 rgba(0, 0, 0, 0.55); font: 400 clamp(17px, 2.7vh, 26px)/1 "Bangers", var(--hd); letter-spacing: 0.04em; text-decoration: none; white-space: nowrap; transform: rotate(-2.5deg); transition: transform 0.12s; }
+.edition { display: grid; place-items: center; padding: 0.3em 0.8em 0.22em; background: #ffd23a; color: #20141c; border: 3px solid #20141c; box-shadow: 0 0 0 3px #fff4dc, 7px 7px 0 0 rgba(0, 0, 0, 0.55); font: 400 clamp(17px, 2.7vh, 26px)/1 "Bangers", var(--hd); letter-spacing: 0.04em; text-decoration: none; white-space: nowrap; transform: rotate(-2.5deg); transition: transform 0.12s; }
 .edition:hover, .edition:focus-visible { transform: rotate(-2.5deg) scale(1.07); } .edition:focus-visible { outline: 3px solid #19b5b0; outline-offset: 5px; }
 
 /* the chosen game */
@@ -56,8 +57,10 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 .in > *:nth-child(2) { animation-delay: 0.04s; } .in > *:nth-child(3) { animation-delay: 0.08s; } .in > *:nth-child(4), .in > *:nth-child(5) { animation-delay: 0.12s; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
-/* all games */
-.strip { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(8px, 1vw, 18px); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
+/* all games: two groups in one line, every tile as wide as the next (--n: how many a group holds) */
+.strip { position: relative; display: flex; --g: clamp(8px, 1vw, 18px); gap: calc(var(--g) * 2.4); padding: 0 var(--pad) clamp(16px, 3.4vh, 36px); }
+.group { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--g); flex: var(--n) 1 calc((var(--n) - 1) * var(--g)); min-width: 0; }
+.group .edition { position: absolute; left: -4px; bottom: calc(100% + clamp(12px, 1.9vh, 18px)); font-size: clamp(16px, 2.4vh, 23px); }
 .tile { cursor: pointer; position: relative; display: block; min-width: 0; color: var(--muted); text-decoration: none; outline: 0; }
 .tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--plate-3); clip-path: var(--cut); opacity: 0.62; transition: opacity 0.2s, transform 0.3s var(--ease); }
 .tile::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1; background: var(--c); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.35s var(--ease); }
@@ -70,6 +73,9 @@ header img { display: block; height: clamp(30px, 5vh, 50px); width: auto; }
 .tile:focus-visible img { box-shadow: none; outline: 3px solid #fff3e0; outline-offset: -3px; }
 
 .tile .badge { position: absolute; left: 0; top: 0; z-index: 1; max-width: 100%; padding: 2px 7px 3px; font: 600 clamp(11px, 1.6vh, 14px)/1.2 var(--hd); color: #1c0e05; background: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the COMIX Edition: a drawn frame instead of the cut corner */
+.comix .tile img { clip-path: none; border: 3px solid #20141c; outline: 3px solid #fff4dc; opacity: 0.8; } .comix .tile::before { display: none; } .comix .tile:hover img, .comix .tile.sel img { opacity: 1; } .comix .tile.sel img { outline-color: var(--c); } .comix .tile:focus-visible img { outline: 3px solid var(--c); outline-offset: 0; box-shadow: 0 0 0 6px #fff3e0; }
+.comix .tile .nm { margin-top: 9px; font-family: "Bangers", var(--hd); font-weight: 400; letter-spacing: 0.035em; } .page.drawn .lead .genre { display: table; margin-bottom: 10px; padding: 3px 10px 4px; background: #ffd23a; color: #20141c; border: 3px solid #20141c; box-shadow: 3px 3px 0 #20141c; font-size: clamp(15px, 2.1vh, 19px); } .page.drawn .lead .title { font-family: "Bangers", var(--hd); font-weight: 400; letter-spacing: 0.01em; margin-left: 0; }
 /* locked: shown, but neither a link nor selectable */
 .tile.off { cursor: default; filter: grayscale(1); opacity: 0.45; }
 
@@ -82,18 +88,19 @@ body.launch .fade { opacity: 1; }
   .lead .title { font-size: 66px; }
   .lead .text { font-size: 15px; line-height: 1.4; margin-top: 8px; max-width: 46ch; min-height: 0; }
   .tile img { aspect-ratio: 16 / 7; }
-  .tile .nm { margin-top: 5px; font-size: 16px; }
+  .tile .nm { margin-top: 5px; font-size: clamp(13px, 1.75vw, 16px); } .comix .tile .nm { margin-top: 6px; }
 }
-/* upright: picture on top, text below it, games in two rows */
+/* upright: picture on top, text below it, games in rows of four, the COMIX Edition below the others */
 @media (orientation: portrait) {
-  .stage { bottom: 38%; }
-  .stage::after { background: linear-gradient(0deg, #100b09 0%, rgba(16, 11, 9, 0.9) 30%, rgba(16, 11, 9, 0.62) 46%, rgba(16, 11, 9, 0) 74%), linear-gradient(180deg, rgba(16, 11, 9, 0.6) 0%, rgba(16, 11, 9, 0) 20%); }
+  .stage { bottom: 42%; }
+  .stage::after { background: linear-gradient(0deg, #100b09 0%, rgba(16, 11, 9, 0.92) 30%, rgba(16, 11, 9, 0.72) 52%, rgba(16, 11, 9, 0) 82%), linear-gradient(180deg, rgba(16, 11, 9, 0.72) 0%, rgba(16, 11, 9, 0) 24%); }
   .lead { align-self: end; padding-bottom: 22px; }
   .lead .title { font-size: clamp(60px, 19vw, 150px); }
-  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; padding-bottom: 20px; }
+  .strip { display: grid; gap: 15px; padding-bottom: 20px; } .group { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; }
+  .group .edition { position: static; grid-column: span 2; align-self: start; aspect-ratio: 3.35; padding: 0.2em 0.3em 0; margin: 2px 4px 0 3px; font-size: clamp(22px, 6.9vw, 58px); }
   .tile .nm { font-size: 17px; margin-top: 6px; }
 }
-@media (max-width: 480px) { header { gap: 9px; font-size: 16px; } header img { height: 27px; } .edition { font-size: 16px; } }
+@media (max-width: 480px) { header { gap: 9px; font-size: 16px; } header img { height: 27px; } }
 @media (orientation: portrait) and (max-width: 440px) { .tile .gn, .tile .badge { white-space: normal; } .tile .badge { padding: 1px 4px 2px; } }
 @media (orientation: portrait) and (max-height: 700px) { .tile .gn, .lead .facts { display: none; } .lead .text { font-size: 15px; min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -102,7 +109,7 @@ body.launch .fade { opacity: 1; }
 <body>
 <div class="page ui" id="page" style="--accent:#ff8a3c">
   <div class="stage" id="stage" aria-hidden="true"></div>
-  <header><img src="assets/collection/xfire-logo.webp" alt="XFIRE" width="1092" height="234" decoding="async"><span>Collection</span><a class="edition" id="edition" href="comix.html">Comix Edition</a></header>
+  <header><img src="assets/collection/xfire-logo.webp" alt="XFIRE" width="1092" height="234" decoding="async"><span>Collection</span></header>
   <main class="lead in" id="lead">
     <p class="genre" id="genre">Real-time strategy</p>
     <h1 class="title" id="title">X<em>FIRE</em></h1>
@@ -111,6 +118,7 @@ body.launch .fade { opacity: 1; }
     <div class="actions"><a class="btn" id="play" href="xfire.html">Play</a></div>
   </main>
   <nav class="strip" id="strip" aria-label="Games">
+   <div class="group" id="classic" style="--n:8">
     <a class="tile" href="xfire.html" data-key="xfire" style="--c:#ff8a3c"><img src="assets/collection/xfire-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">XFIRE</span><span class="gn">Real-time strategy</span></a>
     <a class="tile" href="ironclad.html" data-key="ironclad" style="--c:#ff7a2e"><img src="assets/collection/ironclad-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Ironclad</span><span class="gn">Tank combat</span></a>
     <a class="tile" href="underworks.html" data-key="underworks" style="--c:#57e0c8"><img src="assets/collection/underworks-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Underworks</span><span class="gn">Run and gun</span></a>
@@ -119,12 +127,18 @@ body.launch .fade { opacity: 1; }
     <a class="tile" href="longshot.html" data-key="longshot" style="--c:#ff5a2a"><img src="assets/collection/longshot-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Longshot</span><span class="gn">Sniper</span></a>
     <div class="tile soon" tabindex="0" role="button" data-key="nodimension" style="--c:#ffc46b"><img src="assets/collection/nodimension-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">Coming soon</span><span class="nm">NoDimension</span><span class="gn">3D puzzle</span></div>
     <div class="tile off" data-key="neonregent" style="--c:#ff4fa3"><img src="assets/collection/neonregent-s.webp" alt="" width="480" height="270" decoding="async"><span class="badge">In development</span><span class="nm">Neon Regent</span><span class="gn">Open world</span></div>
+   </div>
+   <div class="group comix" id="comix" style="--n:2">
+    <a class="edition" id="edition" href="comix.html">Comix Edition</a>
+    <a class="tile" href="baxhand.html" data-key="baxhand" style="--c:#ffd23a"><img src="assets/collection/baxhand-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">Baxhand</span><span class="gn">Arcade tennis</span></a>
+    <a class="tile" href="baxdrive.html" data-key="baxdrive" style="--c:#ff6a4d"><img src="assets/collection/baxdrive-s.webp" alt="" width="480" height="270" decoding="async"><span class="nm">BAXDrive</span><span class="gn">Arcade racing</span></a>
+   </div>
   </nav>
 </div>
 <div class="fade"></div>
 
-<script src="shared/forge.js?v=20261226c"></script>
-<script src="shared/stage.js?v=20261226c"></script>
+<script src="shared/forge.js?v=20261226d"></script>
+<script src="shared/stage.js?v=20261226d"></script>
 <script>
 (function () {
   'use strict';
@@ -134,7 +148,9 @@ body.launch .fade { opacity: 1; }
     "warhead": {"t": ["WAR", "HEAD"], "g": "Pinball", "d": "Ramps, multiball and a cannon on a table that fights back: the sentry gun shoots at your ball.", "f": ["1 player", "Keyboard or touch"], "c": "#ffb03a", "x": 0.82, "y": 0.45},
     "dustline": {"t": ["DUST", "LINE"], "g": "Turn-based strategy", "d": "The war for the pipelines. Take the oil regions turn by turn and fight every clash out on the field.", "f": ["1 player"], "c": "#ff9438", "x": 0.58, "y": 0.45},
     "longshot": {"t": ["LONG", "SHOT"], "g": "Sniper", "d": "A rifle, a rocket launcher and a machine gun on a ridge, a burnt city below. Find the mutants with your eyes and kill them before they climb up to you.", "f": ["1 player", "Mouse, keyboard or touch"], "c": "#ff5a2a", "x": 0.8, "y": 0.5},
-    "nodimension": {"t": ["NO", "DIMENSION"], "g": "3D puzzle", "d": "Up is wherever you stand. Shift the stairs through impossible rooms and find the way out.", "f": ["1 player"], "c": "#ffc46b", "x": 0.66, "y": 0.45}};
+    "nodimension": {"t": ["NO", "DIMENSION"], "g": "3D puzzle", "d": "Up is wherever you stand. Shift the stairs through impossible rooms and find the way out.", "f": ["1 player"], "c": "#ffc46b", "x": 0.66, "y": 0.45},
+    "baxhand": {"e": 1, "t": ["BAX", "HAND"], "g": "Comix Edition: arcade tennis", "d": "Barbed wire instead of a net, bombs instead of new balls, and a crowd that has something to say about all of it.", "f": ["1 or 2 players", "Keyboard, controller or touch"], "c": "#ffd23a", "x": 0.68, "y": 0.45},
+    "baxdrive": {"e": 1, "t": ["BAX", "DRIVE"], "g": "Comix Edition: arcade racing", "d": "Four mutants, one road, moonshine in the tank. Hold the button to slide, let go on green.", "f": ["1 player", "Keyboard, controller or touch"], "c": "#ff6a4d", "x": 0.6, "y": 0.45}};
   const $ = (id) => document.getElementById(id), page = $('page'), stage = $('stage'), lead = $('lead'), play = $('play'), edition = $('edition');
   const tiles = [...document.querySelectorAll('.tile:not(.off)')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
@@ -156,7 +172,7 @@ body.launch .fade { opacity: 1; }
   let sel = -1, wait = 0;
   function show() {
     const k = tiles[sel].dataset.key, g = GAMES[k], t = tiles[sel].getBoundingClientRect(), s = stage.getBoundingClientRect();
-    page.style.setProperty('--accent', g.c);
+    page.style.setProperty('--accent', g.c); page.classList.toggle('drawn', !!g.e);
     $('genre').textContent = g.g; $('title').innerHTML = g.t[0] + '<em>' + g.t[1] + '</em>'; $('text').textContent = g.d; $('facts').textContent = g.f.join('  \u00a0 ');
     const href = tiles[sel].getAttribute('href');     // a teaser has none: nothing to start yet
     if (href) { play.href = href; play.removeAttribute('aria-disabled'); } else { play.removeAttribute('href'); play.setAttribute('aria-disabled', 'true'); }
@@ -172,18 +188,18 @@ body.launch .fade { opacity: 1; }
     sel = i; tiles[i].classList.add('sel'); tiles[i].setAttribute('aria-current', 'true');
     clearTimeout(wait); if (now) show(); else wait = setTimeout(show, 70);     // sweeping across the strip does not start six burns
   }
-  // the tile nearest in the pressed direction, whatever the layout
+  // the tile nearest in the pressed direction, whatever the layout; the name of the COMIX Edition is one of the stops
   function move(dx, dy) {
-    if (document.activeElement === edition) { if (dy > 0 || dx < 0) tiles[sel].focus({ preventScroll: true }); return; }
-    const a = tiles[sel].getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = -1, bd = 1e9;
-    tiles.forEach((t, i) => {
-      if (i === sel) return;
+    const named = document.activeElement === edition, from = named ? edition : tiles[sel], a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bd = 1e9;
+    if (named && dy > 0 && tiles[sel].getBoundingClientRect().top > ay) { tiles[sel].focus({ preventScroll: true }); return; }     // back down to where it came from
+    [...tiles, edition].forEach((t) => {
+      if (t === from) return;
       const b = t.getBoundingClientRect(), vx = b.left + b.width / 2 - ax, vy = b.top + b.height / 2 - ay, along = vx * dx + vy * dy;
       if (along <= 4) return;
       const d = along + Math.abs(vx * dy - vy * dx) * 2.2;
-      if (d < bd) { bd = d; best = i; }
+      if (d < bd) { bd = d; best = t; }
     });
-    if (best >= 0) select(best, true); else if (dy < 0) edition.focus({ preventScroll: true });     // above the strip: the COMIX Edition
+    if (best === edition) edition.focus({ preventScroll: true }); else if (best) select(tiles.indexOf(best), true);
   }
   function launch(i) {
     if (document.body.classList.contains('launch') || !tiles[i].getAttribute('href')) return;

@@ -31,7 +31,7 @@ suite(async ({ ok, open, mode }) => {
   const page = await open('baxdrive.html');
   if (!mode.gl) {
     await until(page, () => !document.getElementById('noGl').classList.contains('hidden'));
-    ok('without WebGL: says so, only the way back is left', await page.evaluate(() => /needs it/.test(document.getElementById('noGl').textContent) && !document.getElementById('wait').offsetParent && [...document.querySelectorAll('#menuScreen button, #menuScreen a')].filter((e) => e.offsetParent).map((e) => e.getAttribute('href')).join() === 'comix.html')); return;
+    ok('without WebGL: says so, only the way back is left', await page.evaluate(() => /needs it/.test(document.getElementById('noGl').textContent) && !document.getElementById('wait').offsetParent && [...document.querySelectorAll('#menuScreen button, #menuScreen a')].filter((e) => e.offsetParent).map((e) => e.getAttribute('href')).join() === 'index.html')); return;
   }
   const ready = (p) => until(p, () => !!window.__baxdrive && __baxdrive.View.on && __baxdrive.View.t > 0); await ready(page);
 

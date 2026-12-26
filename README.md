@@ -20,8 +20,9 @@ laptop/desktop play with mouse and keyboard.
 
 The start page: the chosen game fills the screen with a picture straight out of
 the game, with its title, a line about it and one Play button; the strip below
-holds all eight (two rows on a phone held upright). NoDimension is a teaser: it can be
-chosen to see its picture, but has nothing to start yet (picture: `tools/teaser/nodimension.py`). NEON REGENT is last, greyed out and locked:
+holds all of them: eight of the Collection and, in drawn frames beside them, the games of the COMIX Edition
+(on a phone held upright: rows of four, the COMIX Edition below). NoDimension is a teaser: it can be
+chosen to see its picture, but has nothing to start yet (picture: `tools/teaser/nodimension.py`). NEON REGENT is the last of the eight, greyed out and locked:
 it cannot be selected or started from here (`neonregent.html` still opens directly). Changing the game
 burns the new picture through the old one, starting at the tile you picked;
 fires in the pictures flicker, embers rise and the view leans with the pointer
@@ -34,7 +35,7 @@ links back here with a single **Zurück zur XFIRE Collection** button and does n
 link to the others directly. Pictures: `assets/collection/<game>.webp` (1600x900)
 and `<game>-s.webp` (480x270).
 
-A yellow tag in the top right corner leads to the spin-off, the COMIX Edition (arrow up from the tiles).
+The yellow tag at their tiles leads to the COMIX Edition's own page (arrow up from the tiles).
 
 ## COMIX Edition (`comix.html`)
 

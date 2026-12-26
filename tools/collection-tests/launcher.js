@@ -1,11 +1,12 @@
 'use strict';
-// Launcher: six playable tiles with all targets and pictures, a teaser and the locked one last, arrow keys, Enter, the last game
+// Launcher: six playable tiles with all targets and pictures, a teaser and the locked one last, the COMIX Edition beside them
+// with a name that leads to its own page and games that lead back here, arrow keys, Enter, the last game
 // stays chosen, tap-then-tap on touch, and over http the burning picture comes up.
 const fs = require('fs');
 const path = require('path');
 const { suite, serve, frames, until, ROOT } = require('./lib');
 
-const KEYS = ['xfire', 'ironclad', 'underworks', 'warhead', 'dustline', 'longshot'];
+const KEYS = ['xfire', 'ironclad', 'underworks', 'warhead', 'dustline', 'longshot'], COMIX = ['baxhand', 'baxdrive'];
 const state = (page) => page.evaluate(() => ({
   sel: document.querySelector('.tile.sel')?.dataset.key,
   title: document.getElementById('title').textContent.replace(/\s/g, ''),
@@ -15,13 +16,20 @@ const leftFor = async (page, file) => { await page.waitForURL((u) => u.pathname.
 
 suite(async ({ ok, open, mode }) => {
   const page = await open('index.html');
-  await until(page, () => document.querySelectorAll('.tile img').length === 8 && [...document.querySelectorAll('.tile img')].every((i) => i.complete && i.naturalWidth > 0));
+  await until(page, () => document.querySelectorAll('.tile img').length === 10 && [...document.querySelectorAll('.tile img')].every((i) => i.complete && i.naturalWidth > 0));
   const tiles = await page.evaluate(() => [...document.querySelectorAll('a.tile')].map((t) => ({ key: t.dataset.key, href: t.getAttribute('href'), img: t.querySelector('img').getAttribute('src') })));
-  ok('six playable tiles', tiles.length === 6 && KEYS.every((k, i) => tiles[i].key === k), tiles.map((t) => t.key));
+  ok('six playable tiles and those of the COMIX Edition', tiles.map((t) => t.key).join() === [...KEYS, ...COMIX].join(), tiles.map((t) => t.key));
+  const wide = await page.evaluate(() => { const w = [...document.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect()); return { spread: +(Math.max(...w.map((r) => r.width)) - Math.min(...w.map((r) => r.width))).toFixed(1), line: new Set(w.map((r) => Math.round(r.top))).size, fits: document.documentElement.scrollWidth <= innerWidth }; });
+  ok('all in one line, one as wide as the next', wide.spread < 1.5 && wide.line === 1 && wide.fits, wide);
+  // both start pages hold the same games, and each game leads back to this one
+  const shelf = [...fs.readFileSync(path.join(ROOT, 'comix.html'), 'utf8').matchAll(/class="panel game" id="(\w+)"/g)].map((m) => m[1]);
+  ok('the COMIX page has the same games', shelf.join() === COMIX.join(), shelf);
+  const home = COMIX.filter((k) => !/<a class="btn[^>]*href="index\.html"/.test(fs.readFileSync(path.join(ROOT, k + '.html'), 'utf8')));
+  ok('its games lead back to the launcher', !home.length, home);
   const missing = tiles.flatMap((t) => [t.href, t.img, `assets/collection/${t.key}.webp`]).filter((f) => !fs.existsSync(path.join(ROOT, f)));
   ok('every target and picture exists', missing.length === 0, missing);
 
-  const off = await page.evaluate(() => { const t = document.querySelector('.strip > :last-child'); return { key: t.dataset.key, link: !!t.closest('a') || !!t.querySelector('a'), focusable: t.tabIndex >= 0 }; });
+  const off = await page.evaluate(() => { const t = document.querySelector('#classic > :last-child'); return { key: t.dataset.key, link: !!t.closest('a') || !!t.querySelector('a'), focusable: t.tabIndex >= 0 }; });
   ok('Neon Regent is last, no link, not focusable', off.key === 'neonregent' && !off.link && !off.focusable, off);
   await page.click('.tile.off'); await page.hover('.tile.off'); await page.waitForTimeout(500);
   const after = { sel: (await state(page)).sel, file: new URL(page.url()).pathname.split('/').pop() };
@@ -51,6 +59,13 @@ suite(async ({ ok, open, mode }) => {
   s = await state(page);
   ok('arrow down: back to the games', s.sel === 'underworks', s);
 
+  // on to the COMIX Edition, past the locked one, and back
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await state(page);
+  ok('arrow right: past the locked one to BAXHAND', s.sel === 'baxhand' && s.title === 'BAXHAND' && s.play === 'baxhand.html', s);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await state(page);
+  ok('and to BAXDrive', s.sel === 'baxdrive' && s.play === 'baxdrive.html' && await page.evaluate(() => document.getElementById('page').classList.contains('drawn')), s);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(200);
+
   await page.keyboard.press('Enter');
   ok('Enter starts it', await leftFor(page, 'underworks.html'));
   await page.waitForURL((u) => u.pathname.endsWith('/underworks.html'));   // loaded: going back in the middle of a page change fails now and then
@@ -72,6 +87,13 @@ suite(async ({ ok, open, mode }) => {
   ok('first tap chooses, does not start', s.sel === 'warhead' && phone.url().includes('index.html'), s);
   await phone.tap('.tile[data-key="warhead"]');
   ok('second tap starts', await leftFor(phone, 'warhead.html'));
+
+  // upright: the COMIX Edition stands below the others, everything stays in view
+  const upright = await open('index.html', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  await until(upright, () => !!document.querySelector('.tile.sel'));
+  const low = await upright.evaluate(() => { const r = (e) => document.querySelector(e).getBoundingClientRect(); return { below: r('#comix').top >= r('#classic').bottom, inView: r('#comix').bottom <= innerHeight && r('#genre').top > r('header').bottom - 4, wide: document.documentElement.scrollWidth <= innerWidth }; });
+  ok('upright: the COMIX Edition below the others, all in view', low.below && low.inView && low.wide, low);
+  await upright.tap('.tile[data-key="baxdrive"]'); await upright.waitForTimeout(400); await upright.tap('#play'); ok('upright: BAXDrive starts', await leftFor(upright, 'baxdrive.html'));
 
   // over http: the picture on the GPU (without WebGL the plain pictures stay)
   const server = await serve();
