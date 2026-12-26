@@ -13,6 +13,7 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 | Gas ist immer an, ein Knopf trägt das Spiel: tippen hüpft, halten und lenken driftet, auf Grün loslassen schiebt an | Regel der Edition. Kein eigener Gas- oder Driftknopf |
 | Zeiten des Knopfs in `FIRE`: Schub ab 0,42 s, Grün 0,86 bis 1,2 s, Knall ab 1,6 s | Zu früh und zu spät sollen sich verschieden anfühlen und sichtbar sein |
 | Wer die Bombe hat, gibt sie durch Berühren weiter (`TATER`, `Race.hand`): Stoßstange an Stoßstange zählt, der Träger ist 22 % schneller, zurück geht sie erst nach 1,6 s | Vorgabe vom 26.12.2026. Vorher wurde ein gezielt fahrender Spieler nur 28 % der Bomben los, jetzt 65 % |
+| Geräuschwörter bleiben klein und kurz (`Comic.word`: ein Drittel kleiner, ab 0,5 s wieder weg). Groß (`big`) sind nur Countdown, Runde und Platz | Vorgabe vom 26.12.2026: sie verdeckten die Straße |
 | Halten ohne Lenken tut nichts, sagt aber "Steer!" | Genau hier blieb die Steuerung vorher unklar |
 | Gegenlenken wechselt im Drift die Seite, der Druck bleibt (`SLIDE.flip`) | Sonst fliegt jeder Drift in der S-Kurve in den Sand |
 | Stufe "rusty" hält den Wagen auf der Straße (`Race.guide` und `hem` in `drive`) | Driften muss sich ab dem ersten Rennen lohnen, nicht erst nach Übung |
