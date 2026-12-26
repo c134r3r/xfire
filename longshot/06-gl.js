@@ -326,7 +326,7 @@ void main(){ vec2 q=(v-.5)*uRes/uRad; float r=length(q); vec3 c;
     const rb = (fmt) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(L.ms, gl.getParameter(gl.MAX_SAMPLES)), fmt, W, H); return r; };
     const c = rb(gl.RGBA16F), z = rb(gl.DEPTH24_STENCIL8), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, z);
     this.rt = { f, c, d: z }; this.hdr = K.hdr(W, H); this.hf = K.fbo(this.hdr); this.blooms = [];
-    for (let i = 0, bw = W, bh = H; i < (L.bloom || 1); i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); const t = K.hdr(bw, bh); this.blooms.push({ t, f: K.fbo(t), w: bw, h: bh }); }
+    for (let i = 0, bw = W, bh = H; i < (L.bloom || 1); i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); const t = K.glow(bw, bh); this.blooms.push({ t, f: K.fbo(t), w: bw, h: bh }); }
   },
   shadow(again) {
     const gl = this.gl, K = this.K, S = Math.round(this.LV[this.level].sh * Math.min(1, Forge.testPx ? 0.5 : 1)); const same = this.sm && this.sm.S === S; if (same && !again) return;

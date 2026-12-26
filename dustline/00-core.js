@@ -69,35 +69,14 @@ const armySize = (a) => a.inf + a.veh + a.art;
 const armyPower = (a) => a.inf * 1 + a.veh * 2.3 + a.art * 3.1;
 
 // ---------- sprite pack ----------
-// Sheets: columns are 16 directions, rows are animation frames. The team
-// mask is tinted per side. Screen-angle -> sheet column: the pack is baked
-// for the isometric XFire camera, where column 14 faces screen-right.
+// Cells: 16 directions per animation frame (shared/sheet.js cuts them out and paints
+// them in the side's colour). Screen-angle -> column: the pack is baked for the isometric
+// XFire camera, where column 14 faces screen-right.
 const Sprites = {
-  entries: new Map(), cache: new Map(), cacheBytes: 0, CACHE_MAX: 160e6, loaded: false, OUT: 2,
+  entries: new Map(), cache: new Map(), cacheBytes: 0, CACHE_MAX: 160e6, loaded: false,
   async load() {
-    // 4 px per logical px where DUSTLINE's own HQ bake exists, else the shared 2x pack
-    const std = window.XFIRE_ASSETS || {}, hq = window.XFIRE_ASSETS_HQ || {};
-    const img = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-    const jobs = [], merged = {};
-    for (const src of [std, hq]) for (const fac of Object.keys(src)) merged[fac] = { ...(merged[fac] || {}), ...src[fac] };
-    for (const fac of Object.keys(merged)) for (const [key, e] of Object.entries(merged[fac])) {
-      if (!/^(unit\|(trooper|bike|artillery|buggy|tank)|building\|(hq|derrick|factory|bunker|tower|barracks|powerStation))\|/.test(key)) continue;
-      jobs.push((async () => {
-        const [color, mask] = await Promise.all([img(e.color), img(e.mask)]);
-        if (!color) return;
-        let maskA = null;
-        if (mask) {
-          maskA = mkCanvas(mask.width, mask.height);
-          const mc = maskA.getContext('2d');
-          mc.drawImage(mask, 0, 0);
-          const d = mc.getImageData(0, 0, mask.width, mask.height);
-          for (let i = 0; i < d.data.length; i += 4) { const v = d.data[i]; d.data[i + 3] = v > 8 ? v : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
-          mc.putImageData(d, 0, 0);
-        }
-        this.entries.set(key, { ...e, O: e.out || this.OUT, colorImg: color, maskA });
-      })());
-    }
-    await Promise.all(jobs);
+    const all = Object.values(window.XFIRE_ASSETS_HQ || {}).flatMap((f) => Object.entries(f));
+    await Promise.all(all.map(async ([key, e]) => { if (await Sheet.load(e)) this.entries.set(key, e); }));
     this.loaded = true;
   },
   dirFromAngle(a) { return ((Math.round(14 + a / TAU * 16) % 16) + 16) % 16; },
@@ -124,20 +103,9 @@ const Sprites = {
     const key = `${kind}|${role}|${fac}|${dir}|${frame}`;
     let c = this.lru(key);
     if (c) return c;
-    const O = e.O, cw = e.w * O, ch = e.h * O, sx = dir * cw, sy = frame * ch;
-    c = mkCanvas(cw, ch);
-    const cc = c.getContext('2d');
-    cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
-    if (e.maskA) {
-      const t = mkCanvas(cw, ch), tc = t.getContext('2d');
-      tc.drawImage(e.maskA, sx, sy, cw, ch, 0, 0, cw, ch);
-      tc.globalCompositeOperation = 'source-in';
-      tc.fillStyle = FACTIONS[fac].team; tc.fillRect(0, 0, cw, ch);
-      cc.globalCompositeOperation = 'multiply'; cc.drawImage(t, 0, 0);
-      cc.globalCompositeOperation = 'destination-in'; cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
-      cc.globalCompositeOperation = 'source-over';
-    }
-    c.w = e.w; c.h = e.h; c.ax = e.ax; c.ay = e.ay; c.frames = e.frames;
+    c = Sheet.cut(e, frame * e.dirs + dir, FACTIONS[fac].team);
+    const O = e.out;   // stored pixels per logical one
+    c.w = c.width / O; c.h = c.height / O; c.ax = e.ax - c.ox / O; c.ay = e.ay - c.oy / O; c.top = c.oy / O;
     this.put(key, c);
     return c;
   },
@@ -187,7 +155,7 @@ const Sprites = {
       for (let k = i; k < i + 3; k++) d[k] = (d[k] + (lum - d[k]) * grey) * light;
     }
     cc.putImageData(img, 0, 0);
-    c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay; c.frames = base.frames;
+    c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay;
     this.put(key, c);
     return c;
   },
@@ -202,7 +170,7 @@ const Sprites = {
     const cc = c.getContext('2d');
     cc.drawImage(base, 0, 0);
     cc.globalCompositeOperation = 'source-atop'; cc.fillStyle = 'rgba(26,18,13,0.76)'; cc.fillRect(0, 0, c.width, c.height);   // no ctx.filter: Safari has none
-    c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay;
+    c.w = base.w; c.h = base.h; c.ax = base.ax; c.ay = base.ay; c.top = base.top;
     this.put(key, c);
     return c;
   }

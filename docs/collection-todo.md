@@ -173,3 +173,6 @@ standen nicht im Punkt.
 | DUSTLINE in Safari: die noch erlaubten Weichzeichner beim Vorbereiten fehlen dort (`dustline/03-map.js`): kein Leuchtrand an den Gebietsgrenzen (`buildOwnership`, läuft bei jedem Besitzerwechsel), harter Kartenschatten, unverweichlichtes Höhenfeld. | offen |
 | WARHEAD: zwei Töne hießen `lock`; der Piepton des Geschützturms überschrieb den Jingle für "BALL LOCKED", der so nie zu hören war | in Punkt 11 behoben (Turm heißt jetzt `lockOn`); wer den Piepton beim Sperren lieber behält, streicht den Jingle |
 | Nach Punkt 12 nicht mehr verwendet: `assets/collection/xfire-logo.png` (432 KB; ersetzt durch `xfire-logo.webp`, 40 KB) und `assets/collection/dustline.jpg` (312 KB; ersetzt durch `dustline-menu.webp`, 192 KB, gleiche Größe 1600 x 1000) | gelöscht |
+| Seit den AVIF-Paketen (25.12.2026) nicht mehr verwendet: die 181 losen Blätter `assets/sprites/{survivors,evolved,series9,ironclad}/*.webp` (7,2 MB; im Spiel stecken nur die Bündel) | gelöscht |
+| `music/background.mp3` (5,1 MB) wurde bei jedem Start von XFIRE geladen, aber nie abgespielt (im Kampf spielt `audio.js`) | gelöscht |
+| WARHEAD: der Panzer im Konvoi auf der Anzeige sollte ein Bild sein, wurde aber nie geladen; es erscheinen schlichte Blöcke | Verhalten unverändert (Gestaltung) |

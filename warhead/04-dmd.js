@@ -196,12 +196,12 @@ const Scenes = {
   // a convoy of tanks rolling across with a title above
   convoy(title, sub) {
     return (t, d) => {
-      const A = window.IRONCLAD_ASSETS, img = Art.packImg('tank');
+      const img = Art.cell('tank', 8);   // not in the bundle so far: plain blocks roll by
       d.text(title, 64, 1, 1, 3);
       if (sub) d.text(sub, 64, 9, 1, 2);
       for (let i = 0; i < 3; i++) {
         const x = 140 - ((t * 1.6 + i * 46) % 190);
-        if (img && A) d.blit(d.spriteFrom(img, A.tank.cell * 2, 8, 22, 14), 22, 14, x, 17);
+        if (img) d.blit(d.spriteFrom(img, img.width, 0, 22, 14), 22, 14, x, 17);
         else d.fill(x, 21, 18, 8, 2);
       }
       for (let i = 0; i < 128; i += 4) d.px(i - (t % 4), 31, 1);

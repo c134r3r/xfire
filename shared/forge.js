@@ -23,7 +23,7 @@
 // ============================================================
 (function () {
 'use strict';
-const Forge = window.Forge = { VERSION: '20261224b' };
+const Forge = window.Forge = { VERSION: '20261225a' };
 // ?perf=1 shows refresh rate, late pictures, script and GPU time (shared/perf.js)
 if (/[?&]perf=1/.test(location.search) && document.currentScript) { const s = document.createElement('script'); s.src = document.currentScript.src.replace('forge.js', 'perf.js'); document.head.appendChild(s); }
 
@@ -190,7 +190,7 @@ uniform sampler2D uSrc,uL0,uL1,uNoi; uniform vec2 uView; uniform vec4 uM; unifor
 uniform vec3 uAmb,uSunC,uSunD,uFog; uniform vec4 uK; // uK: relief, rim, lit gain, keep-bright
 uniform vec4 uCloud; uniform vec2 uWind; uniform vec4 uSR;
 #ifdef GROUND
-uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil,uTar;
+uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS,uLod; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil,uTar;
 #endif
 float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
 vec3 hot(float t){ return vec3(1.,.32,.06)*t+vec3(.9,.7,.25)*max(0.,t-.8)+vec3(.4,.6,.9)*max(0.,t-2.); }
@@ -203,27 +203,42 @@ void main(){
   vec3 ld=l1.w>1e-4?l1.xyz/l1.w:vec3(0.,0.,1.); float dirn=clamp(length(ld),0.,1.);
   float cl=1.;
   if(uCloud.w>0.){ vec2 q=w*uCloud.z+uWind*uT*uCloud.x; cl=1.-uCloud.w*smoothstep(.44,.66,texture(uNoi,q).g*.62+texture(uNoi,q*2.3+.4).g*.38); }
+  vec2 su=uSR.z>0.?vec2((w.x-uSR.x)/uSR.z,1.-(w.y-uSR.y)/uSR.w):v;
+#ifdef PIXELATED
+  vec4 s=texture(uSrc,sharp(su,vec2(textureSize(uSrc,0))));
+#else
+  vec4 s=texture(uSrc,su);
+#endif
   vec3 g=vec3(0.);
 #ifdef GROUND
+  // Everything below that only some pixels need sits in a branch. In there the level of detail
+  // is given, not derived: Direct3D would otherwise work out both sides of every branch.
+  // uLod: log2 of texels per pixel for the three detail layers, and for the noise at scale 1.
+  #define NOI(q,k) textureLod(uNoi,q,uLod.w+log2(k))
+  #define DET(k,n) textureLod(uDet,vec3(w*uDetS[k],n),uLod[k])
+  #define DEC(x,y) textureLod(uDec,gu+vec2(x,y),0.).r
   vec2 gu=(w-uOw.xy)/uOw.zw; float inb=step(0.,gu.x)*step(0.,gu.y)*step(gu.x,1.)*step(gu.y,1.);
   vec4 t0=texture(uT0,gu), t1=texture(uT1,gu), t2=texture(uT2,gu); vec4 dc=texture(uDec,gu);
+#ifdef LAYER
+  if(inb>0.&&s.a<.999){   // off the map or covered: nothing to see
+#endif
   vec2 bn=t1.xy*2.-1.; vec3 N=vec3(bn,sqrt(max(.02,1.-dot(bn,bn))));
-  vec4 d0=texture(uDet,vec3(w*uDetS.x,0.)), d1=texture(uDet,vec3(w*uDetS.y,1.)), d2=texture(uDet,vec3(w*uDetS.z,2.));
+  vec4 d0=DET(0,0.), d1=vec4(0.), d2=vec4(0.);
   float gr=clamp(t2.a*.8+t2.g*.55,0.,1.);
-  gr*=smoothstep(.3,.75,d2.a+t2.g*.3);
+  if(t2.r>0.) d1=DET(1,1.);
+  if(gr>0.){ d2=DET(2,2.); gr*=smoothstep(.3,.75,d2.a+t2.g*.3); }
   vec4 det=mix(mix(d0,d2,gr),d1,t2.r);
   float liq=smoothstep(.45,.75,t2.b);
   N.xy+=(det.xy*2.-1.)*uDetS.w*(1.-liq)*(1.-.45*t2.g);
-  float hx=texture(uDec,gu+vec2(uDecPx.x,0.)).r-texture(uDec,gu-vec2(uDecPx.x,0.)).r, hy=texture(uDec,gu+vec2(0.,uDecPx.y)).r-texture(uDec,gu-vec2(0.,uDecPx.y)).r;
-  N.xy-=vec2(hx,hy)*.5*(1.-liq);
+  if(dc.g>0.) N.xy-=vec2(DEC(uDecPx.x,0.)-DEC(-uDecPx.x,0.),DEC(0.,uDecPx.y)-DEC(0.,-uDecPx.y))*.5*(1.-liq);
   vec3 alb=t0.rgb*t0.rgb; float dm=det.z-.45;
   alb*=1.+dm*(.75+.3*t2.r);
   float soot=clamp(dc.g*(.8+.5*d0.a),0.,1.); alb=mix(alb,uSoot,soot*.86);
   alb*=1.-clamp(dc.b,0.,1.)*.42;
   vec3 wv=vec3(0.);
-  if(liq>0.01){ vec2 q=w*.012; wv.xy=vec2(texture(uNoi,q+uT*vec2(.012,.005)).g-texture(uNoi,q*1.7-uT*vec2(.009,.011)).g, texture(uNoi,q.yx*1.3+uT*.01).g-.5)*.32; N=normalize(mix(N,vec3(wv.xy,1.),liq)); }
+  if(liq>0.01){ vec2 q=w*.012; wv.xy=vec2(NOI(q+uT*vec2(.012,.005),.012).g-NOI(q*1.7-uT*vec2(.009,.011),.0204).g, NOI(q.yx*1.3+uT*.01,.0156).g-.5)*.32; N=normalize(mix(N,vec3(wv.xy,1.),liq)); }
   float oil=uOil>0.?max(smoothstep(.5,.62,t2.g),liq*uTar)*(1.-smoothstep(.35,.8,soot)):0.;
-  if(oil>.01){ vec2 q=w*.016; wv.xy=vec2(texture(uNoi,q+uT*.006).g-.5,texture(uNoi,q.yx-uT*.005).g-.5)*.2; N=mix(N,vec3(wv.xy,1.),oil); }
+  if(oil>.01){ vec2 q=w*.016; wv.xy=vec2(NOI(q+uT*.006,.016).g-.5,NOI(q.yx-uT*.005,.016).g-.5)*.2; N=mix(N,vec3(wv.xy,1.),oil); }
   N=normalize(N);
   float cav=mix(1.,smoothstep(.1,.6,det.a),.35);
   float ndl=max(dot(N,uSunD),0.)*t1.z;
@@ -233,38 +248,38 @@ void main(){
   // wet and oily surfaces mirror the sky and the fires around them
   vec3 V=vec3(0.,.35,.94); float sp=pow(max(dot(reflect(-uSunD,N),V),0.),60.)*t1.z*cl; float wet=max(max(liq,oil),smoothstep(.03,.4,t2.b)*.4);
   g+=wet*(uSky*(1.-.78*oil)*(.16+.5*pow(1.-max(dot(N,V),0.),2.))+uSunC*sp*1.6+l0.rgb*pow(max(dot(N,normalize(ld+V)),0.),18.)*(1.4-.9*oil));
-  if(oil>.01){ float th=texture(uNoi,w*.0045+wv.xy*.5).g*3.+N.x*4.; g+=oil*(.5+.5*cos(6.283*(th+vec3(0.,.33,.67))))*(uSky+l0.rgb)*.05*uOil*smoothstep(.5,.7,texture(uNoi,w*.006+.3).g+N.y*1.5); }
-  g+=hot(clamp(dc.a,0.,4.)*smoothstep(.25,.85,texture(uNoi,w*.02).r+.25*sin(uT*3.+w.x*.1)))*1.5;
+  if(oil>.01){ float th=NOI(w*.0045+wv.xy*.5,.0045).g*3.+N.x*4.; g+=oil*(.5+.5*cos(6.283*(th+vec3(0.,.33,.67))))*(uSky+l0.rgb)*.05*uOil*smoothstep(.5,.7,NOI(w*.006+.3,.006).g+N.y*1.5); }
+  if(dc.a>0.) g+=hot(clamp(dc.a,0.,4.)*smoothstep(.25,.85,NOI(w*.02,.02).r+.25*sin(uT*3.+w.x*.1)))*1.5;
 #ifndef LITE
   // sand smoking across the ground with the wind
-  float bs=texture(uNoi,vec2(dot(w,uWind),dot(w,vec2(-uWind.y,uWind.x))*3.6)*.0011-vec2(uT*.055,0.)).g*texture(uNoi,w*.0019-uWind*uT*.04).g;
+  float bs=NOI(vec2(dot(w,uWind),dot(w,vec2(-uWind.y,uWind.x))*3.6)*.0011-vec2(uT*.055,0.),.0034).g;
+  if(bs>.3) bs*=NOI(w*.0019-uWind*uT*.04,.0019).g;
   g+=uSunC*uC_dust(bs)*cl*(1.-liq);
 #endif
+#ifdef LAYER
+  }
+#else
   g*=inb;
+#endif
   g=sqrt(max(g,0.));
 #endif
 #ifdef STAGE
   g=sqrt(max(stage(w,l0.rgb*uK.z,ld),0.));
 #endif
-  vec2 su=uSR.z>0.?vec2((w.x-uSR.x)/uSR.z,1.-(w.y-uSR.y)/uSR.w):v;
-#ifdef PIXELATED
-  vec4 s=texture(uSrc,sharp(su,vec2(textureSize(uSrc,0))));
-#else
-  vec4 s=texture(uSrc,su);
-#endif
+  #define SRC(d) textureLod(uSrc,su+(d),0.)
 #ifdef LAYER
   if(s.a>.004){
 #endif
   vec3 c=s.rgb; float a=max(s.a,.001);
-  vec2 e=uSrcPx; float lx=lum(texture(uSrc,su+vec2(e.x,0.)).rgb)-lum(texture(uSrc,su-vec2(e.x,0.)).rgb), ly=lum(texture(uSrc,su-vec2(0.,e.y)).rgb)-lum(texture(uSrc,su+vec2(0.,e.y)).rgb);
+  vec2 e=uSrcPx; float lx=lum(SRC(vec2(e.x,0.)).rgb)-lum(SRC(vec2(-e.x,0.)).rgb), ly=lum(SRC(vec2(0.,-e.y)).rgb)-lum(SRC(vec2(0.,e.y)).rgb);
   vec2 sd=uM.xy*ld.x+uM.zw*ld.y; float sl=length(sd); sd=sl>.001?sd/sl*min(1.,length(ld.xy)):vec2(0.);
   vec3 n=normalize(vec3(-vec2(lx,ly)*uK.x,1.)); float dl=max(dot(n,normalize(vec3(sd,.55+ld.z))),0.);
   float rim=0.;
 #ifdef LAYER
   #ifdef PIXELATED
-  rim=clamp(a-texture(uSrc,su+vec2(sd.x,-sd.y)*e*1.1).a,0.,1.)*uK.y;
+  rim=clamp(a-SRC(vec2(sd.x,-sd.y)*e*1.1).a,0.,1.)*uK.y;
 #else
-  rim=clamp(a-texture(uSrc,su+vec2(sd.x,-sd.y)*e*3.).a,0.,1.)*uK.y;
+  rim=clamp(a-SRC(vec2(sd.x,-sd.y)*e*3.).a,0.,1.)*uK.y;
 #endif
 #endif
   vec3 lit=uAmb*cl+l0.rgb*uK.z*(.35+.9*dl+rim*2.2);
@@ -276,7 +291,7 @@ void main(){
   g=c;
 #endif
   vec3 hdr=g*g;
-  hdr+=l0.rgb*uFog*(.55+.9*texture(uNoi,w*.0016+uWind*uT*.012).g);
+  if(uFog!=vec3(0.)) hdr+=l0.rgb*uFog*(.55+.9*texture(uNoi,w*.0016+uWind*uT*.012).g);
 #ifdef STAGE
   hdr=front(hdr,w,l0.rgb*uK.z);
 #endif
@@ -284,11 +299,13 @@ void main(){
 }`.replace('uC_dust(bs)', '(uSky*.25+.2)*smoothstep(.3,.52,bs)*.07');
 
 // ---- decal stamps: r relief, g soot, b pressed track, a heat ----
-const DECAL_VS = HEAD + `layout(location=0) in vec4 d0; layout(location=1) in vec4 d1; uniform vec4 uOw; out vec2 v; flat out vec4 D;
-void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; v=c; D=d1; float s=sin(d0.w),k=cos(d0.w); vec2 q=c*vec2(d0.z,d0.z*d1.y);
+const DECAL_VS = HEAD + `layout(location=0) in vec4 d0; layout(location=1) in vec4 d1; uniform vec4 uOw; uniform float uPad; out vec2 v; flat out vec4 D;
+void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; D=d1; float s=sin(d0.w),k=cos(d0.w); vec2 q=vec2(d0.z,d0.z*d1.y); v=c*(1.+uPad/max(abs(q),vec2(.01))); q*=v;
   vec2 w=d0.xy+vec2(q.x*k-q.y*s,q.x*s+q.y*k); vec2 t=(w-uOw.xy)/uOw.zw; gl_Position=vec4(t*2.-1.,0.,1.); }`;
 FS.decal = HEAD + NOISE + `in vec2 v; flat in vec4 D; out vec4 o; // D: kind, aspect, strength, seed
-void main(){ float r=length(v), a=atan(v.y,v.x); float k=abs(D.z), hot=step(0.,D.z); o=vec4(0.);
+// A trace of soot marks the stamp and two texels around it: where there is none, the scene shader need not look for edges
+void main(){ if(max(abs(v.x),abs(v.y))>1.){ o=vec4(0.,1e-5,0.,0.); return; }
+  float r=length(v), a=atan(v.y,v.x); float k=abs(D.z), hot=step(0.,D.z); o=vec4(0.);
   if(D.x<.5){ // crater: bowl, raised lip, thrown rays
     float n=fbm(vec2(cos(a),sin(a))*1.7+D.w*19.)*.5+fbm(v*4.+D.w*7.)*.3; float q=r*(1.25-n*.62);
     float bowl=-smoothstep(.42,.0,q)*3.4, lip=exp(-pow((q-.5)/.12,2.))*2.6*(.6+n);
@@ -300,6 +317,7 @@ void main(){ float r=length(v), a=atan(v.y,v.x); float k=abs(D.z), hot=step(0.,D
     float bar=smoothstep(.15,.5,abs(v.x)); float edge=smoothstep(1.,.75,abs(v.y))*smoothstep(1.,.7,abs(v.x)); o=vec4(-(.35+.5*(1.-bar))*edge*k,0.,edge*(.1+.1*(1.-bar))*k,0.);
   } else { // splat
     float n=fbm(vec2(cos(a),sin(a))*2.4+D.w*23.); o.b=smoothstep(1.,.75,r*(1.7-n*1.1))*k; o.g=o.b*.3; }
+  o.g+=1e-5;
 }`;
 
 // ---- particles ----
@@ -504,6 +522,14 @@ Forge.kit = function (gl) {
     return t;
   }
   const hdr = (w, h) => mkTex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+  // Light without alpha in half the memory, for what gets blurred anyway (bloom): many chips
+  // filter it twice as fast. Not every one can draw into it.
+  let slim = null;
+  function glow(w, h) {
+    const mk = (w, h) => mkTex(w, h, gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV);
+    if (slim === null) { const t = mk(4, 4); slim = true; try { gl.deleteFramebuffer(fbo(t)); } catch { slim = false; } gl.deleteTexture(t); }
+    return slim ? mk(w, h) : hdr(w, h);
+  }
   function fbo(...ts) {
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
@@ -515,7 +541,7 @@ Forge.kit = function (gl) {
   const bind = (f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); };
   const tri = () => { gl.bindVertexArray(emptyVAO); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
-  return { gl, prog, prewarm, use, get cur() { return cur; }, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri, QUAD_VS, HEAD, NOISE, FS,
+  return { gl, prog, prewarm, use, get cur() { return cur; }, f1, i1, f2, f3, f4, tex, mkTex, hdr, glow, fbo, bind, tri, QUAD_VS, HEAD, NOISE, FS,
     noise() { const t = mkTex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT); bind(fbo(t), 256, 256); gl.disable(gl.BLEND); use(prog('noise', QUAD_VS, FS.noise)); tri(); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); return t; } };
 };
 
@@ -576,7 +602,7 @@ Forge.create = function (opts) {
   gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
   const F = { canvas: cv, gl, on: true, dead: false, time: 0, level: Math.max(0, forceLevel), opts: o, stats: { lights: 0, parts: 0 } };
 
-  const K = Forge.kit(gl), { prog, prewarm, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, fbo, bind, tri } = K;
+  const K = Forge.kit(gl), { prog, prewarm, use, f1, i1, f2, f3, f4, tex, mkTex, hdr, glow, fbo, bind, tri } = K;
   F.prewarm = (key, vs, fs) => { if (!F.dead) K.prewarm(key, vs, fs); };
 
   // ---- instance buffers ----
@@ -629,7 +655,7 @@ Forge.create = function (opts) {
     T.a0 = keep(hdr(T.lw, T.lh)); T.a1 = keep(hdr(T.lw, T.lh)); T.lf = kf(fbo(T.a0, T.a1));
     T.b0 = keep(hdr(T.lw, T.lh)); T.b1 = keep(hdr(T.lw, T.lh)); T.lbf = kf(fbo(T.b0, T.b1));
     T.mip = []; let mw = w >> 1, mh = h >> 1;
-    for (let i = 0; i < o.bloomLevels - q.b && mw > 7 && mh > 7; i++) { const t = keep(hdr(mw, mh)); T.mip.push({ t, w: mw, h: mh, f: kf(fbo(t)) }); mw >>= 1; mh >>= 1; }
+    for (let i = 0; i < o.bloomLevels - q.b && mw > 7 && mh > 7; i++) { const t = keep(glow(mw, mh)); T.mip.push({ t, w: mw, h: mh, f: kf(fbo(t)) }); mw >>= 1; mh >>= 1; }
     F.pixels = [w, h];
   }
 
@@ -662,7 +688,15 @@ Forge.create = function (opts) {
   F.flash = function (x, y, z, r, rgb, k, life, shadow = 1) { if (flashes.length > 90) flashes.shift(); flashes.push({ x, y, z, r, rgb, k, t0: F.time, life, shadow }); };
 
   // ---- particles ----
-  let head = 0, dirtyFrom = -1, dirtyN = 0;
+  // a ring: tail is the oldest particle that can still be alive, ends says how long each one lives
+  const ends = new Float64Array(MAXP);
+  let head = 0, tail = 0, dirtyFrom = -1, dirtyN = 0;
+  function living(from, to) {
+    if (to <= from) return;
+    gl.bindVertexArray(partBuf.va); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf.b);
+    for (let i = 0; i < 5; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, PF * 4, (from * PF + i * 4) * 4);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+  }
   function put(d, i, kind, x, y, z, vx, vy, vz, life, s0, s1, drag, grav, seed, inten, spin, r, g, b, a, birth) {
     d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = birth; d[i + 4] = vx; d[i + 5] = vy; d[i + 6] = vz; d[i + 7] = life;
     d[i + 8] = s0; d[i + 9] = s1; d[i + 10] = drag; d[i + 11] = grav; d[i + 12] = kind; d[i + 13] = seed; d[i + 14] = inten; d[i + 15] = spin;
@@ -673,8 +707,8 @@ Forge.create = function (opts) {
     if (F.level > 1 && (kind === 1 || kind === 4) && Math.random() < .35) return;
     put(partBuf.data, head * PF, kind, x, y, z, vx, vy, vz, life, s0, s1, drag, grav, Math.random(), inten, spin, rgb[0], rgb[1], rgb[2], a, F.time + delay);
     if (dirtyFrom < 0) dirtyFrom = head;
-    dirtyN++; head = (head + 1) % MAXP;
-    F.lastBirth = F.time + delay + life;
+    ends[head] = F.time + delay + life;
+    dirtyN++; head = (head + 1) % MAXP; if (head === tail) tail = (tail + 1) % MAXP;
   };
   // drawn for this frame only
   F.beam = function (x1, y1, z1, x2, y2, z2, w, rgb, inten = 1, a = 1) {
@@ -881,7 +915,7 @@ Forge.create = function (opts) {
     G.cool += dt;
     if (decBuf.n) {
       bind(G.df, G.dw, G.dh); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
-      use(prog('decal', DECAL_VS, FS.decal)); f4('uOw', 0, 0, G.w, G.h);
+      use(prog('decal', DECAL_VS, FS.decal)); f4('uOw', 0, 0, G.w, G.h); f1('uPad', 2 * Math.max(G.w / G.dw, G.h / G.dh));
       gl.bindBuffer(gl.ARRAY_BUFFER, decBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, decBuf.data, 0, decBuf.n * DF);
       gl.bindVertexArray(decBuf.va); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, decBuf.n); decBuf.n = 0; G.hotUntil = F.time + 9;
     }
@@ -939,7 +973,9 @@ Forge.create = function (opts) {
       gl.bindVertexArray(lightBuf.va); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lightBuf.n);
     }
     gl.disable(gl.BLEND);
-    bind(T.lbf, T.lw, T.lh); use(prog('blur', QUAD_VS, FS.blur)); tex(0, 'uA', T.a0); tex(1, 'uB', T.a1); f2('uT', 1 / T.lw, 1 / T.lh); tri();
+    bind(T.lbf, T.lw, T.lh);
+    if (lightBuf.n) { use(prog('blur', QUAD_VS, FS.blur)); tex(0, 'uA', T.a0); tex(1, 'uB', T.a1); f2('uT', 1 / T.lw, 1 / T.lh); tri(); }
+    else gl.clear(gl.COLOR_BUFFER_BIT);
     lightBuf.n = 0;
 
     // ---- scene ----
@@ -951,7 +987,9 @@ Forge.create = function (opts) {
     if (o.stage) o.stage.bind(F, F.helpers);
     if (ground) {
       tex(4, 'uT0', G.t0); tex(5, 'uT1', G.t1); tex(6, 'uT2', G.t2); tex(7, 'uDec', G.dec); tex(8, 'uDet', detail, gl.TEXTURE_2D_ARRAY);
-      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail); f1('uTar', G.spec.tar ? 1 : 0); f1('uOil', +G.spec.oil || 0);   // how strongly the film on oil shimmers
+      f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail);
+      const fine = Math.log2(Math.max(Math.hypot(INV[0], INV[1]) * viewW / T.w, Math.hypot(INV[2], INV[3]) * viewH / T.h));   // world units per pixel
+      f4('uLod', ...[0, 1, 2].map((i) => fine + 9 + Math.log2(G.detail[i])), fine + 8); f1('uTar', G.spec.tar ? 1 : 0); f1('uOil', +G.spec.oil || 0);   // how strongly the film on oil shimmers
      
     }
     tri();
@@ -970,7 +1008,8 @@ Forge.create = function (opts) {
       }
       dirtyFrom = -1; dirtyN = 0;
     }
-    if (F.time < (F.lastBirth || -1) + 6) { gl.bindVertexArray(partBuf.va); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, MAXP); }
+    while (tail !== head && ends[tail] <= F.time) tail = (tail + 1) % MAXP;
+    if (tail <= head) living(tail, head); else { living(tail, MAXP); living(0, head); }
     if (immBuf.n) {
       gl.bindBuffer(gl.ARRAY_BUFFER, immBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, immBuf.data, 0, immBuf.n * PF);
       gl.bindVertexArray(immBuf.va); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, immBuf.n); immBuf.n = 0;
@@ -999,7 +1038,7 @@ Forge.create = function (opts) {
   F.skip = () => !F.dead && ladder.skip();   // true: leave this refresh out
   F.ladder = ladder;
   F.setLevel = (n) => { n = Math.max(0, Math.min(LV.length - 1, n)); if (n === F.level && T) return; F.level = n; dirty = true; if (F.onlevel) F.onlevel(n); };
-  F.reset = function () { flashes.length = shocks.length = heats.length = 0; lightBuf.n = immBuf.n = decBuf.n = 0; for (let i = 0; i < MAXP; i++) partBuf.data[i * PF + 3] = -1e6; dirtyFrom = 0; dirtyN = MAXP; head = 0; F.clearDecals(); };
+  F.reset = function () { flashes.length = shocks.length = heats.length = 0; lightBuf.n = immBuf.n = decBuf.n = 0; for (let i = 0; i < MAXP; i++) partBuf.data[i * PF + 3] = -1e6; dirtyFrom = 0; dirtyN = MAXP; head = tail = 0; F.clearDecals(); };
   F.prog = prog; F.helpers = { use, tex, f1, f2, f3, f4, i1, tri, bind, mkTex, fbo, hdr, noise, get detail() { return detail; }, get blank() { return blankTex; }, sync, get cur() { return K.cur; }, QUAD_VS, HEAD, NOISE, get occ() { return occ; } };
   Forge.last = F;
   if (o.painter && Forge.painter) F.paint = Forge.painter(F);   // shared/painter.js draws the layer, no 2D canvas to upload

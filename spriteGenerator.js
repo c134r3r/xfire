@@ -1493,53 +1493,16 @@ const IsoSprites = (() => {
     // ============================================
     // ASSET PACK (pre-rendered 3D sprite sheets)
     // Bundles from tools/asset-baker register sheets in
-    // window.XFIRE_ASSETS. Each sheet has columns = directions,
-    // rows = animation frames, plus a team mask: team-colored parts are
-    // tinted per player at load time. Anything missing falls back to
-    // the procedural sprites below.
+    // window.XFIRE_ASSETS (cells: frame * directions + direction, read
+    // by shared/sheet.js). Team-colored parts are painted per player
+    // when a cell is first drawn. Anything missing falls back to the
+    // procedural sprites below.
     // ============================================
     const Pack = { entries: new Map(), enabled: true, loaded: false };
 
-    function loadImage(src) {
-        return new Promise((resolve) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => resolve(null);
-            img.src = src;
-        });
-    }
-
     async function loadPack() {
-        const all = window.XFIRE_ASSETS || {};
-        const jobs = [];
-        for (const faction of Object.keys(all)) {
-            for (const [key, e] of Object.entries(all[faction])) {
-                jobs.push((async () => {
-                    const [color, mask] = await Promise.all([loadImage(e.color), loadImage(e.mask)]);
-                    if (!color) return;
-                    // mask: gray in RGB -> alpha channel, once per sheet
-                    let maskA = null;
-                    if (mask) {
-                        maskA = document.createElement('canvas');
-                        maskA.width = mask.width; maskA.height = mask.height;
-                        const mc = maskA.getContext('2d');
-                        mc.drawImage(mask, 0, 0);
-                        const d = mc.getImageData(0, 0, mask.width, mask.height);
-                        let any = false;
-                        for (let i = 0; i < d.data.length; i += 4) {
-                            const v = d.data[i];
-                            d.data[i + 3] = v > 8 ? v : 0;
-                            d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
-                            if (v > 8) any = true;
-                        }
-                        mc.putImageData(d, 0, 0);
-                        if (!any) maskA = null;
-                    }
-                    Pack.entries.set(key, { ...e, colorImg: color, maskA });
-                })());
-            }
-        }
-        await Promise.all(jobs);
+        const all = Object.values(window.XFIRE_ASSETS || {}).flatMap(f => Object.entries(f));
+        await Promise.all(all.map(async ([key, e]) => { if (await Sheet.load(e)) Pack.entries.set(key, e); }));
         Pack.loaded = true;
         // procedural sprites cached so far are replaced by the pack
         cache.clear();
@@ -1562,59 +1525,17 @@ const IsoSprites = (() => {
         iconCache.clear();
     }
 
-    // The part of a sheet's cell that is not empty, [x, y, w, h]; about a third of it on
-    // average. shared/painter.js only uploads and draws that part.
-    let scan = null;
-    function solidPart(e, sx, sy, cw, ch) {
-        const known = e.solid || (e.solid = new Map()), key = sx + ',' + sy;
-        if (known.has(key)) return known.get(key);
-        if (!scan) scan = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-        if (scan.canvas.width < cw) scan.canvas.width = cw;
-        if (scan.canvas.height < ch) scan.canvas.height = ch;
-        scan.globalCompositeOperation = 'copy';
-        scan.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
-        const a = new Uint32Array(scan.getImageData(0, 0, cw, ch).data.buffer), seen = (x, y) => a[y * cw + x] >>> 24 > 1;
-        const row = (y) => { for (let x = 0; x < cw; x++) if (seen(x, y)) return true; return false; };
-        let y0 = 0, y1 = ch - 1, x0 = 0, x1 = cw - 1;
-        while (y0 < y1 && !row(y0)) y0++;
-        while (y1 > y0 && !row(y1)) y1--;
-        const col = (x) => { for (let y = y0; y <= y1; y++) if (seen(x, y)) return true; return false; };
-        while (x0 < x1 && !col(x0)) x0++;
-        while (x1 > x0 && !col(x1)) x1--;
-        const part = [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
-        known.set(key, part);
-        return part;
-    }
-
+    // Only the visible part of a cell: anchor and logical size belong to
+    // that part, cellW / cellH to the whole cell (all units of a role
+    // share it, so pictures made from it keep one scale).
     function packCell(kind, role, faction, dir, frame, team) {
         if (!Pack.enabled) return null;
         const e = Pack.entries.get(`${kind}|${role}|${faction}`);
         if (!e) return null;
-        const cw = e.w * OUT, ch = e.h * OUT;
-        const sx = (dir % e.dirs) * cw, sy = Math.min(frame, e.frames - 1) * ch;
-        const c = document.createElement('canvas');
-        c.width = cw; c.height = ch;
-        c.logicalWidth = e.w; c.logicalHeight = e.h;
-        c.anchorX = e.ax; c.anchorY = e.ay;
-        // measured on first read: only shared/painter.js asks, the 2D canvas never does
-        Object.defineProperty(c, 'solid', { get: () => solidPart(e, sx, sy, cw, ch) });
-        const cc = c.getContext('2d');
-        cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
-        if (e.maskA && team) {
-            const t = document.createElement('canvas');
-            t.width = cw; t.height = ch;
-            const tc = t.getContext('2d');
-            tc.drawImage(e.maskA, sx, sy, cw, ch, 0, 0, cw, ch);
-            tc.globalCompositeOperation = 'source-in';
-            tc.fillStyle = team;
-            tc.fillRect(0, 0, cw, ch);
-            // team paint: shaded light-grey base x team color
-            cc.globalCompositeOperation = 'multiply';
-            cc.drawImage(t, 0, 0);
-            cc.globalCompositeOperation = 'destination-in';
-            cc.drawImage(e.colorImg, sx, sy, cw, ch, 0, 0, cw, ch);
-            cc.globalCompositeOperation = 'source-over';
-        }
+        const c = Sheet.cut(e, Math.min(frame, e.frames - 1) * e.dirs + dir % e.dirs, team);
+        c.logicalWidth = c.width / OUT; c.logicalHeight = c.height / OUT;
+        c.anchorX = e.ax - c.ox / OUT; c.anchorY = e.ay - c.oy / OUT;
+        c.cellW = e.w; c.cellH = e.h;
         return c;
     }
 
@@ -1689,14 +1610,20 @@ const IsoSprites = (() => {
         const yaw = (dirIndex / DIRS) * Math.PI * 2;
         const mx = m.ox * Math.cos(yaw), my = m.ox * Math.sin(yaw);
         const dx = (mx - my), dy = (mx + my) / 2 - m.z;
+        // hull and turret: the canvas holds both, the anchor stays the hull's
+        const whole = (v) => Math.ceil(v * OUT) / OUT;   // the hull stays on whole pixels
+        const left = whole(Math.max(body.anchorX, tur.anchorX - dx)), top = whole(Math.max(body.anchorY, tur.anchorY - dy));
+        const right = Math.max(body.logicalWidth - body.anchorX, tur.logicalWidth - tur.anchorX + dx);
+        const bottom = Math.max(body.logicalHeight - body.anchorY, tur.logicalHeight - tur.anchorY + dy);
         const c = document.createElement('canvas');
-        c.width = body.width; c.height = body.height;
-        c.logicalWidth = body.logicalWidth; c.logicalHeight = body.logicalHeight;
-        c.anchorX = body.anchorX; c.anchorY = body.anchorY;
+        c.width = Math.ceil((left + right) * OUT); c.height = Math.ceil((top + bottom) * OUT);
+        c.logicalWidth = c.width / OUT; c.logicalHeight = c.height / OUT;
+        c.anchorX = left; c.anchorY = top;
+        c.cellW = body.cellW || body.logicalWidth; c.cellH = body.cellH || body.logicalHeight;
         const cc = c.getContext('2d');
-        cc.drawImage(body, 0, 0);
+        cc.drawImage(body, (left - body.anchorX) * OUT, (top - body.anchorY) * OUT);
         cc.drawImage(tur,
-            (body.anchorX + dx - tur.anchorX) * OUT, (body.anchorY + dy - tur.anchorY) * OUT,
+            (left + dx - tur.anchorX) * OUT, (top + dy - tur.anchorY) * OUT,
             tur.logicalWidth * OUT, tur.logicalHeight * OUT);
         cache.set(key, c);
         return c;
@@ -1735,12 +1662,12 @@ const IsoSprites = (() => {
         c.width = S; c.height = S;
         const cc = c.getContext('2d');
         cc.imageSmoothingQuality = 'high';
-        const lw = src.logicalWidth, lh = src.logicalHeight;
+        const lw = src.cellW || src.logicalWidth, lh = src.cellH || src.logicalHeight;
         // crop around the drawn content (anchor-relative bounds)
         const scale = kind === 'unit'
             ? (S / Math.max(lw * 0.62, lh * 0.7))
             : (S / Math.max(lw * 0.92, lh * 0.88));
-        const dw = lw * scale, dh = lh * scale;
+        const dw = src.logicalWidth * scale, dh = src.logicalHeight * scale;
         const ox = S / 2 - src.anchorX * scale;
         const oy = (kind === 'unit' ? S * 0.68 : S * 0.78) - src.anchorY * scale;
         cc.drawImage(src, ox, oy, dw, dh);
