@@ -834,7 +834,7 @@ Sound: 112 recordings (all CC0) in 54 groups under synthesized bass and sparkle.
 
 ## BAXDrive (`baxdrive.html`) — COMIX Edition, in development
 
-Arcade racing for BAXHAND's four mutants: always four cars, one road through the desert, 1 to 5 laps. Needs WebGL 2;
+Arcade racing for BAXHAND's four mutants: always four cars, four tracks, 1 to 5 laps. Needs WebGL 2;
 works from `file://`. Open work: `docs/baxdrive-todo.md` (German).
 
 - **Driving lesson:** alone on the road, six steps (steer, hop, slide, let go, crate, use). A step ends when it has been
@@ -844,6 +844,15 @@ works from `file://`. Open work: `docs/baxdrive-todo.md` (German).
   and the engine chokes. Steering the other way takes the slide through an S and keeps the pressure. Held from the 1 of the countdown: a hot start.
 - **Crates:** moonshine (fast, hardly straight), leftovers (a puddle behind you), baxball (finds whoever is in front) and the hot
   potato (lands on the car ahead; bump into somebody and it is theirs). The further back, the better the contents.
+- **Tracks:** chosen after the mutant, each with its own look, tune and best lap.
+
+  | Track | What it is |
+  | --- | --- |
+  | The Dunes | the desert: a skeleton to drive through, two jumps |
+  | Coal Hole | an old mine: timber, lamps, a hall with a water wheel; walls instead of sand |
+  | Neon Nowhere | a city at night in the rain: right angles, signs, walls |
+  | Low Tide | a dried-out sea: a giant loop, a 270 degree bend, then across through the ring; a freighter to drive through |
+
 - **Levels:** on *rusty* the wheel helps and the car stays on the road, on *mean* a little, on *nuclear* not at all.
 
   | Mutant | Car | Good at |
@@ -857,11 +866,14 @@ Controls: A/D or left/right steer, hold Space (or `W`, `J`, up) to slide, tap to
 brakes, `P` pause, `M` mute. Touch: left thumb steers (down brakes), the big button slides and hops and says what it wants next, the small
 one uses the crate. Gamepads work too.
 
-Files in load order: `00-core` helpers, `01-data` (drivers, items, levels, timing of the button, words), `02-track` (the road), `02b-props`,
-`03-race` (rules), `04-ai` (up to here all runs without a picture), `05-audio` (all synthesized), `06-cars`, `07-world`, `08-gl` (renderer),
+Files in load order: `00-core` helpers, `01-data` (drivers, items, levels, timing of the button, words), `02-track` (the four roads, the loop), `02b-props` (what stands beside them),
+`03-race` (rules), `04-ai` (up to here all runs without a picture), `05-audio` (all synthesized), `06-cars`, `07-world`, `07b-places` (shapes of mine, city and sea), `08-gl` (renderer),
 `09-comic` (figures, effects, sound words, readouts), `09b-lesson`, `10-main` (input, menus, cameras, loop). The mutants come from
 `baxhand/06-mesh.js` and `baxhand/07-models.js`: change them there and both games change.
-`node tools/collection-tests/baxdrive-balance.js [races]` lets the opponents and three made-up people drive.
+`node tools/collection-tests/baxdrive-balance.js [races] [track]` lets the opponents and three made-up people drive.
+
+The loop: the rules know it as a straight piece of road 1000 m above the world, so driving, sliding and bumping work there as anywhere
+else. `Road.world()` and `Road.turn()` wind it up for the eye (cars, camera, effects, map).
 
 ## NEON REGENT (`neonregent.html`) — in development
 

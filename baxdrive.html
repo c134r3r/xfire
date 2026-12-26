@@ -7,15 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#ff4d2e">
-<title>BAXDrive - Four mutants, one road</title>
+<title>BAXDrive - Four mutants, no brakes</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23ffd23a'/><path d='M50 8c26 22 32 40 18 66 8-4 12-12 12-20 10 24-6 40-30 40S10 78 20 54c0 8 4 14 10 18C24 46 44 38 50 8z' fill='%23ff4d2e' stroke='%2320141c' stroke-width='6'/></svg>">
 <!--
   BAXDrive - the second issue of XFIRE Collection: COMIX Edition. Four mutants in four cars that are
-  too small for them, one road through the desert, crates full of trouble.
+  too small for them, a desert, a mine, a neon city and a sea without water, crates full of trouble.
   Plain scripts in baxdrive/, no build step; works from file:// too. Needs WebGL 2.
   Shapes and mutants come from BAXHAND (baxhand/06-mesh.js, 07-models.js).
 -->
-<link rel="stylesheet" href="shared/comix.css?v=20261226d">
+<link rel="stylesheet" href="shared/comix.css?v=20261226e">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; background: var(--paper); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -33,17 +33,21 @@ html, body { height: 100%; background: var(--paper); overflow: hidden; user-sele
 #record { font: 400 22px var(--loud); letter-spacing: 0.03em; background: var(--yellow); border: 3px solid var(--ink); padding: 3px 12px 1px; } #record:empty { display: none; }
 #wait { font: 400 30px var(--loud); letter-spacing: 0.03em; } .ready #wait { display: none; } body:not(.ready) #menuScreen .row { display: none; }
 
-#pickScreen { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 18px); justify-content: center; }
+#pickScreen, #trackScreen { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vh, 18px); justify-content: center; }
 #pickScreen .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: min(1240px, 100%); flex: 1 1 auto; max-height: 430px; min-height: 0; }
 #pickScreen .card { position: relative; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; min-height: 0; -webkit-tap-highlight-color: transparent; }
 #pickScreen .card .art { flex: 1 1 auto; min-height: 0; width: 100%; }
 #pickScreen .card .name { align-self: center; margin-top: -22px; background: var(--white); border: 3px solid var(--ink); padding: 4px 14px 2px; font: 400 clamp(18px, 2vw, 27px)/1.1 var(--loud); letter-spacing: 0.03em; box-shadow: 4px 4px 0 var(--ink); transform: rotate(-2deg); position: relative; white-space: nowrap; }
 #pickScreen .card.look .name { background: var(--c); }
 #pickScreen .card:focus-visible { outline: 0; } #pickScreen .card:focus-visible .name { outline: 4px solid var(--teal); outline-offset: 2px; }
+#trackScreen .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; width: min(980px, 100%, 130vh); }
+#trackScreen .card { position: relative; border: 5px solid var(--ink); outline: 5px solid var(--white); outline-offset: -1px; background: var(--ink); padding: 0; cursor: pointer; overflow: hidden; min-width: 0; -webkit-tap-highlight-color: transparent; } #trackScreen .card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0.86; transition: transform 0.25s, opacity 0.15s; }
+#trackScreen .card .name { position: absolute; left: 0; bottom: 0; background: var(--white); border: solid var(--ink); border-width: 4px 4px 0 0; padding: 5px 16px 2px; font: 400 clamp(19px, 2.3vw, 31px)/1.1 var(--loud); letter-spacing: 0.03em; color: var(--ink); } #trackScreen .card.look { outline-color: var(--red); } #trackScreen .card.look img { opacity: 1; transform: scale(1.03); } #trackScreen .card.look .name { background: var(--yellow); } #trackScreen .card:focus-visible { outline: 6px solid var(--teal); outline-offset: 0; }
+#trackNote { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; justify-content: center; background: var(--white); } #trackBest { font-size: 15px; color: #7a3b2a; }
 #bio { display: grid; grid-template-columns: 1fr 250px; gap: 26px; width: min(860px, 100%); background: var(--white); border: 4px solid var(--ink); border-left: 14px solid var(--c, var(--yellow)); box-shadow: 6px 6px 0 var(--ink); padding: 12px 20px 13px; }
 #bio h3 { font: 400 26px/1.1 var(--loud); letter-spacing: 0.03em; } #bio h3 small { font: 700 16px var(--say); letter-spacing: 0; margin-left: 6px; }
 .stat { display: flex; justify-content: space-between; align-items: center; font: 400 18px/1.45 var(--loud); letter-spacing: 0.03em; } .stat b { display: flex; gap: 4px; } .stat i { width: 19px; height: 12px; border: 2px solid var(--ink); transform: skewX(-12deg); } .stat i.on { background: var(--c); }
-#pickScreen .foot { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: center; } #pickScreen .foot > div { display: inline-flex; gap: 9px; align-items: center; font: 400 20px var(--loud); letter-spacing: 0.03em; }
+#pickScreen .foot, #trackScreen .foot { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: center; } #pickScreen .foot > div, #trackScreen .foot > div { display: inline-flex; gap: 9px; align-items: center; font: 400 20px var(--loud); letter-spacing: 0.03em; }
 
 #pauseScreen { display: flex; align-items: center; justify-content: center; background: rgba(32, 20, 28, 0.45); }
 #pauseScreen .sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 14px; }
@@ -89,13 +93,13 @@ html, body { height: 100%; background: var(--paper); overflow: hidden; user-sele
 #tFire { width: 122px; height: 122px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); font-size: 38px; } #tItem { width: 88px; height: 88px; right: calc(118px + env(safe-area-inset-right)); bottom: calc(128px + env(safe-area-inset-bottom)); background: var(--white); } #tItem.full { background: var(--pink); } #tItem canvas { width: 100%; height: 100%; display: block; pointer-events: none; } #tPause { width: 46px; height: 46px; left: 50%; margin-left: -23px; top: calc(10px + env(safe-area-inset-top)); font-size: 20px; background: var(--white); }
 
 @media (max-width: 760px), (orientation: portrait) {
-  #pickScreen .cards { grid-template-columns: 1fr 1fr; max-height: none; } #bio { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; } #bio .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } .stat i { width: 11px; } #pickScreen .foot { gap: 8px 12px; }
+  #pickScreen .cards { grid-template-columns: 1fr 1fr; max-height: none; } #bio { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; } #bio .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } .stat i { width: 11px; } #pickScreen .foot, #trackScreen .foot { gap: 8px 12px; } #trackScreen .cards { gap: 14px; width: min(560px, 100%); } #trackScreen .card img { aspect-ratio: 1 / 1; } #trackScreen .card .name { padding: 4px 9px 1px; font-size: clamp(17px, 5vw, 26px); }
   #overScreen .page { grid-template-columns: 1fr; gap: 0; } #overArt { height: 25vh; } #overStats td, #overStats th { font-size: 20px; }
   #menuScreen { justify-content: flex-end; padding-left: 20px; } #menuScreen .title { font-size: clamp(56px, 24vw, 130px); } #place { font-size: 74px; } .tag { top: calc(92px + env(safe-area-inset-top)); } #map { width: 112px; }
   #teach { grid-template-columns: 112px minmax(0, 1fr); gap: 10px 14px; padding: 10px 12px; } #teach .end { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; } .ctl { grid-template-columns: 74px 52px minmax(0, 1fr); gap: 10px; font-size: 15px; } .ctl b { font-size: 20px; } #teachPic .t-pad { width: 104px; } #teachPic .t-pad b { left: 26px; }
   #hint { bottom: calc(236px + env(safe-area-inset-bottom)); width: 92vw; max-width: 480px; font-size: 15px; padding: 5px 12px 6px; }
 }
-@media (max-height: 560px) and (orientation: landscape) { #tFire.go, #tFire.steer { font-size: 27px; } #teach { width: min(620px, 74vw); padding: 7px 12px; } #teachPic { min-height: 56px; } #teachPic .t-btn { width: 56px; height: 56px; font-size: 19px; } .controls { gap: 3px; } .ctl { font-size: 14px; } .ctl b { font-size: 18px; } .t-btn { width: 32px; height: 32px; font-size: 11px; } #menuScreen .controls { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(430px, 50vw); padding: 6px 10px 9px; } #menuScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #menuScreen .row .btn:not(.small) { font-size: 28px; min-height: 52px; padding: 2px 22px 0; } #pauseScreen .sheet { width: min(800px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; } #pauseScreen .head, #fxNote { grid-column: 1 / -1; } #pauseScreen .btns { gap: 9px 12px; grid-template-columns: 1fr 1fr; } #pauseScreen .btns .btn { padding: 2px 6px 0; font-size: 19px; } #pauseScreen .controls { align-content: center; } #pauseScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #bio { grid-template-columns: 1fr 200px; font-size: 14px; line-height: 1.25; padding: 6px 14px; } #bio h3 { font-size: 20px; } .stat { font-size: 15px; line-height: 1.2; } #menuScreen .foot { line-height: 1.6; padding: 5px 12px; } #pickScreen { gap: 6px; } #pickScreen .head { display: none; } #pauseScreen .btn { min-height: 40px; } #overStats td, #overStats th { font-size: 17px; line-height: 1.3; } #overScreen .sheet { gap: 6px; } .touch.playing #hint { left: 50%; bottom: 8px; max-width: 42vw; font-size: 14px; padding: 4px 10px 5px; } #tFire { width: 100px; height: 100px; font-size: 32px; } #tItem { width: 76px; height: 76px; right: calc(116px + env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); } }
+@media (max-height: 560px) and (orientation: landscape) { #tFire.go, #tFire.steer { font-size: 27px; } #teach { width: min(620px, 74vw); padding: 7px 12px; } #teachPic { min-height: 56px; } #teachPic .t-btn { width: 56px; height: 56px; font-size: 19px; } .controls { gap: 3px; } .ctl { font-size: 14px; } .ctl b { font-size: 18px; } .t-btn { width: 32px; height: 32px; font-size: 11px; } #menuScreen .controls { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(430px, 50vw); padding: 6px 10px 9px; } #menuScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #menuScreen .row .btn:not(.small) { font-size: 28px; min-height: 52px; padding: 2px 22px 0; } #pauseScreen .sheet { width: min(800px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; } #pauseScreen .head, #fxNote { grid-column: 1 / -1; } #pauseScreen .btns { gap: 9px 12px; grid-template-columns: 1fr 1fr; } #pauseScreen .btns .btn { padding: 2px 6px 0; font-size: 19px; } #pauseScreen .controls { align-content: center; } #pauseScreen .ctl { grid-template-columns: 70px 48px minmax(0, 1fr); gap: 8px; } #bio { grid-template-columns: 1fr 200px; font-size: 14px; line-height: 1.25; padding: 6px 14px; } #bio h3 { font-size: 20px; } .stat { font-size: 15px; line-height: 1.2; } #menuScreen .foot { line-height: 1.6; padding: 5px 12px; } #pickScreen, #trackScreen { gap: 6px; } #pickScreen .head { display: none; } #trackScreen { gap: 13px; } #trackScreen .cards { grid-template-columns: repeat(4, 1fr); width: 100%; gap: 14px; } #trackScreen .card .name { padding: 3px 9px 1px; font-size: 18px; } #pauseScreen .btn { min-height: 40px; } #overStats td, #overStats th { font-size: 17px; line-height: 1.3; } #overScreen .sheet { gap: 6px; } .touch.playing #hint { left: 50%; bottom: 8px; max-width: 42vw; font-size: 14px; padding: 4px 10px 5px; } #tFire { width: 100px; height: 100px; font-size: 32px; } #tItem { width: 76px; height: 76px; right: calc(116px + env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); } }
 </style>
 </head>
 <body>
@@ -115,7 +119,7 @@ html, body { height: 100%; background: var(--paper); overflow: hidden; user-sele
 
 <div class="overlay cx" id="menuScreen">
   <h1 class="title">Bax<em>drive</em></h1>
-  <p class="cap">Four mutants, one road, no brakes to speak of.</p>
+  <p class="cap">Four mutants, four roads, no brakes to speak of.</p>
   <p id="noGl" class="hidden"></p>
   <p id="wait">Pumping up the tyres ...</p>
   <div class="row"><button class="btn" id="learnBtn" data-first>Driving lesson</button><button class="btn small second" id="raceBtn">Race</button></div>
@@ -134,9 +138,23 @@ html, body { height: 100%; background: var(--paper); overflow: hidden; user-sele
   </div>
   <div id="bio"></div>
   <div class="foot">
+    <div><button class="btn small second" id="pickBack">Back</button><button class="btn small" id="goBtn">Next</button></div>
+  </div>
+</div>
+
+<div class="overlay cx hidden" id="trackScreen">
+  <h2 class="head">Where to?</h2>
+  <div class="cards">
+    <button class="card" id="track0"><img src="assets/comix/track-dunes.webp" alt="" width="640" height="360" decoding="async"><span class="name"></span></button>
+    <button class="card" id="track1"><img src="assets/comix/track-coal.webp" alt="" width="640" height="360" decoding="async"><span class="name"></span></button>
+    <button class="card" id="track2"><img src="assets/comix/track-neon.webp" alt="" width="640" height="360" decoding="async"><span class="name"></span></button>
+    <button class="card" id="track3"><img src="assets/comix/track-tide.webp" alt="" width="640" height="360" decoding="async"><span class="name"></span></button>
+  </div>
+  <div id="trackNote" class="cap"><b id="trackLine"></b><span id="trackBest"></span></div>
+  <div class="foot">
     <div id="levelRow" role="group" aria-label="The others">The others <span class="choice"><button value="0">Rusty</button><button value="1">Mean</button><button value="2">Nuclear</button></span></div>
     <div id="lapRow" role="group" aria-label="Laps">Laps <span class="choice"><button value="1">1</button><button value="3">3</button><button value="5">5</button></span></div>
-    <div><button class="btn small second" id="pickBack">Back</button><button class="btn small" id="goBtn">Start</button></div>
+    <div><button class="btn small second" id="trackBack">Back</button><button class="btn small" id="trackGo">Start</button></div>
   </div>
 </div>
 
@@ -181,22 +199,23 @@ html, body { height: 100%; background: var(--paper); overflow: hidden; user-sele
   <div class="end"><span id="teachDots" aria-hidden="true"></span><button id="teachSkip" tabindex="-1">Skip</button></div>
 </div>
 
-<script src="shared/forge.js?v=20261226d"></script>
-<script src="shared/util.js?v=20261226d"></script>
-<script src="baxdrive/00-core.js?v=20261226d"></script>
-<script src="baxdrive/01-data.js?v=20261226d"></script>
-<script src="baxdrive/02-track.js?v=20261226d"></script>
-<script src="baxdrive/02b-props.js?v=20261226d"></script>
-<script src="baxdrive/03-race.js?v=20261226d"></script>
-<script src="baxdrive/04-ai.js?v=20261226d"></script>
-<script src="baxdrive/05-audio.js?v=20261226d"></script>
-<script src="baxhand/06-mesh.js?v=20261226d"></script>
-<script src="baxhand/07-models.js?v=20261226d"></script>
-<script src="baxdrive/06-cars.js?v=20261226d"></script>
-<script src="baxdrive/07-world.js?v=20261226d"></script>
-<script src="baxdrive/08-gl.js?v=20261226d"></script>
-<script src="baxdrive/09-comic.js?v=20261226d"></script>
-<script src="baxdrive/09b-lesson.js?v=20261226d"></script>
-<script src="baxdrive/10-main.js?v=20261226d"></script>
+<script src="shared/forge.js?v=20261226e"></script>
+<script src="shared/util.js?v=20261226e"></script>
+<script src="baxdrive/00-core.js?v=20261226e"></script>
+<script src="baxdrive/01-data.js?v=20261226e"></script>
+<script src="baxdrive/02-track.js?v=20261226e"></script>
+<script src="baxdrive/02b-props.js?v=20261226e"></script>
+<script src="baxdrive/03-race.js?v=20261226e"></script>
+<script src="baxdrive/04-ai.js?v=20261226e"></script>
+<script src="baxdrive/05-audio.js?v=20261226e"></script>
+<script src="baxhand/06-mesh.js?v=20261226e"></script>
+<script src="baxhand/07-models.js?v=20261226e"></script>
+<script src="baxdrive/06-cars.js?v=20261226e"></script>
+<script src="baxdrive/07-world.js?v=20261226e"></script>
+<script src="baxdrive/07b-places.js?v=20261226e"></script>
+<script src="baxdrive/08-gl.js?v=20261226e"></script>
+<script src="baxdrive/09-comic.js?v=20261226e"></script>
+<script src="baxdrive/09b-lesson.js?v=20261226e"></script>
+<script src="baxdrive/10-main.js?v=20261226e"></script>
 </body>
 </html>

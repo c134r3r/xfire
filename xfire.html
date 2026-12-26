@@ -19,7 +19,7 @@
         // that (bump XFIRE_VERSION and the ?v= values on each release); if
         // startup still fails, reload once (revalidates the cache), then
         // show the error instead of hanging on the loading screen.
-        window.XFIRE_VERSION = '20261226d';
+        window.XFIRE_VERSION = '20261226e';
         window.addEventListener('error', function (e) {
             if (window.__xfireBooted) return;
             var key = 'xfire_boot_retry';
@@ -37,13 +37,13 @@
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
         });
     </script>
-    <link rel="stylesheet" href="shared/ui.css?v=20261226d">
-    <link rel="stylesheet" href="styles.css?v=20261226d">
-    <script src="constants.js?v=20261226d"></script>
-    <script src="audio.js?v=20261226d"></script>
-    <script src="sfx.js?v=20261226d"></script>
-    <script src="shared/sheet.js?v=20261226d"></script>
-    <script src="spriteGenerator.js?v=20261226d"></script>
+    <link rel="stylesheet" href="shared/ui.css?v=20261226e">
+    <link rel="stylesheet" href="styles.css?v=20261226e">
+    <script src="constants.js?v=20261226e"></script>
+    <script src="audio.js?v=20261226e"></script>
+    <script src="sfx.js?v=20261226e"></script>
+    <script src="shared/sheet.js?v=20261226e"></script>
+    <script src="spriteGenerator.js?v=20261226e"></script>
     <!-- pre-rendered 3D asset pack (tools/asset-baker); optional - the game
          falls back to procedural sprites if these are missing -->
     <script src="assets/sprites/survivors.bundle.js?v=20261225a" defer></script>
@@ -349,12 +349,12 @@
     </div>
 
     <script src="assets/sprites-hq/desert-props.bundle.js?v=20261225a" defer></script>
-    <script defer src="shared/forge.js?v=20261226d"></script>
-    <script defer src="shared/painter.js?v=20261226d"></script>
-    <script defer src="battle-fx.js?v=20261226d"></script>
-    <script defer src="terrain.js?v=20261226d"></script>
-    <script defer src="render.js?v=20261226d"></script>
-    <script defer src="game-engine.js?v=20261226d"></script>
+    <script defer src="shared/forge.js?v=20261226e"></script>
+    <script defer src="shared/painter.js?v=20261226e"></script>
+    <script defer src="battle-fx.js?v=20261226e"></script>
+    <script defer src="terrain.js?v=20261226e"></script>
+    <script defer src="render.js?v=20261226e"></script>
+    <script defer src="game-engine.js?v=20261226e"></script>
     <script>
         // Menu background FX: spots in image pixels of keyart.webp
         // (1536x1024); styles.css maps them onto the cover background.

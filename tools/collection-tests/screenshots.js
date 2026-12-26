@@ -177,7 +177,8 @@ const GAMES = {
         lesson(i) { T.go(() => UI.learn()); Lesson.i = i; Lesson.show(); T.run(1.2); },
         // the player in a slide, h seconds into it
         slide(h) { const c = Race.me(); c.brain = null; Object.assign(c, { side: -1, hold: h, air: false }); c.in.x = 1; c.in.fire = true; T.see(); },
-        race() { T.go(() => UI.go('spitney')); Race.me().brain = new Brain(Race.me(), 2); T.run(6, () => Race.phase === 'race'); },
+        race() { T.go(() => UI.go('spitney', 0)); Race.me().brain = new Brain(Race.me(), 2); T.run(6, () => Race.phase === 'race'); },
+        track(i, sec) { T.go(() => UI.go('spitney', i)); Race.me().brain = new Brain(Race.me(), 1); T.run(6, () => Race.phase === 'race'); T.run(sec); },
       };
     });
     const step = async (name, f, arg) => { await p.evaluate(f, arg); await wait(p, 150); await shot(name); };
@@ -185,8 +186,10 @@ const GAMES = {
     await step('lesson', () => T.lesson(0)); await step('letgo', () => { T.lesson(3); T.slide(1); });
     await step('licence', () => { __baxdrive.Lesson.stop(); __baxdrive.UI.licence(); T.see(); });
     await step('pick', () => { __baxdrive.UI.choose(); T.see(); });
-    await step('grid', () => { T.go(() => __baxdrive.UI.go('spitney')); T.run(2.4); });
+    await step('tracks', () => { __baxdrive.UI.where(); T.see(); });
+    await step('grid', () => { T.go(() => __baxdrive.UI.go('spitney', 0)); T.run(2.4); });
     await step('race', () => { T.race(); T.run(9); }); await step('boost', () => { __baxdrive.Race.fire(__baxdrive.Race.me(), 2); T.run(0.15); });
+    await step('mine', () => T.track(1, 13)); await step('city', () => T.track(2, 7)); await step('loop', () => T.track(3, 9)); await step('ring', () => T.run(40, () => __baxdrive.Race.me().s > __baxdrive.Road.loop.cross - 40));
     await step('pause', () => { __baxdrive.UI.pause(true); T.see(); });
     await step('end', () => { __baxdrive.UI.pause(false); T.run(200, () => __baxdrive.UI.screen === 'overScreen'); T.see(); });
   },

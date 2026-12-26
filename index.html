@@ -17,7 +17,7 @@
   between games). A new game: a tile and a line in GAMES, one of the COMIX Edition with "e": 1. Works from file:// too: the pictures then
   fade instead of burning (shared/stage.js needs http to read them).
 -->
-<link rel="stylesheet" href="shared/ui.css?v=20261226d">
+<link rel="stylesheet" href="shared/ui.css?v=20261226e">
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--ink); }
@@ -137,8 +137,8 @@ body.launch .fade { opacity: 1; }
 </div>
 <div class="fade"></div>
 
-<script src="shared/forge.js?v=20261226d"></script>
-<script src="shared/stage.js?v=20261226d"></script>
+<script src="shared/forge.js?v=20261226e"></script>
+<script src="shared/stage.js?v=20261226e"></script>
 <script>
 (function () {
   'use strict';
@@ -150,7 +150,7 @@ body.launch .fade { opacity: 1; }
     "longshot": {"t": ["LONG", "SHOT"], "g": "Sniper", "d": "A rifle, a rocket launcher and a machine gun on a ridge, a burnt city below. Find the mutants with your eyes and kill them before they climb up to you.", "f": ["1 player", "Mouse, keyboard or touch"], "c": "#ff5a2a", "x": 0.8, "y": 0.5},
     "nodimension": {"t": ["NO", "DIMENSION"], "g": "3D puzzle", "d": "Up is wherever you stand. Shift the stairs through impossible rooms and find the way out.", "f": ["1 player"], "c": "#ffc46b", "x": 0.66, "y": 0.45},
     "baxhand": {"e": 1, "t": ["BAX", "HAND"], "g": "Comix Edition: arcade tennis", "d": "Barbed wire instead of a net, bombs instead of new balls, and a crowd that has something to say about all of it.", "f": ["1 or 2 players", "Keyboard, controller or touch"], "c": "#ffd23a", "x": 0.68, "y": 0.45},
-    "baxdrive": {"e": 1, "t": ["BAX", "DRIVE"], "g": "Comix Edition: arcade racing", "d": "Four mutants, one road, moonshine in the tank. Hold the button to slide, let go on green.", "f": ["1 player", "Keyboard, controller or touch"], "c": "#ff6a4d", "x": 0.6, "y": 0.45}};
+    "baxdrive": {"e": 1, "t": ["BAX", "DRIVE"], "g": "Comix Edition: arcade racing", "d": "Four mutants, four tracks, moonshine in the tank. Hold the button to slide, let go on green.", "f": ["1 player", "Keyboard, controller or touch"], "c": "#ff6a4d", "x": 0.6, "y": 0.45}};
   const $ = (id) => document.getElementById(id), page = $('page'), stage = $('stage'), lead = $('lead'), play = $('play'), edition = $('edition');
   const tiles = [...document.querySelectorAll('.tile:not(.off)')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {

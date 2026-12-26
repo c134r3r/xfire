@@ -6,7 +6,6 @@
 // positive), fire (hold and let go), item, brake.
 // ============================================================
 const G0 = 34, LAPS = 3, R_CAR = 1.75;      // gravity (cartoon), laps, how much room a car takes
-const CRATES = [96, 300, 470, 690, 860];    // rows of crates, metres after the line
 
 const Race = {
   cars: [], goo: [], balls: [], bombs: [], holes: [], crates: [], solids: [], phase: 'menu', t: 0, seed: 1, rng: Math.random, ears: {},
@@ -18,7 +17,7 @@ const Race = {
     this.crates = CRATES.flatMap((s, i) => [-1.5, -0.5, 0.5, 1.5].map((k) => { const p = Road.at(s, k * 3.1); return { id: i * 4 + k + 1.5, x: p.x, y: p.y, z: p.z, s: p.s, lat: k * 3.1, off: 0 }; }));
     this.cars = o.field.map((who, i) => {
       const lat = i % 2 ? -3.2 : 3.2, p = Road.at(-8 - i * 6.5, lat), st = DRIVERS[who];
-      return { id: i, who, st, me: i === o.me, brain: null, p: [p.x, p.y, p.z], v: [0, 0], vz: 0, yaw: p.yaw, air: false, steer: 0, s: p.s, lat, prog: -8 - i * 6.5, lap: 0, place: i + 1, in: { x: 0, fire: false, item: false, brake: false }, was: {},
+      return { id: i, who, st, me: i === o.me, brain: null, p: [p.x, p.y, p.z], v: [0, 0], vz: 0, yaw: p.yaw, air: false, loop: false, steer: 0, s: p.s, lat, prog: -8 - i * 6.5, lap: 0, place: i + 1, in: { x: 0, fire: false, item: false, brake: false }, was: {},
         hold: -1, side: 0, flop: 0, keen: false, slip: 0, push: 0, pushK: 0, choke: 0, tumble: 0, spin: 0, safe: 0, slide: 0, item: '', roll: 0, next: '', shine: 0, soot: 0, lost: 0, road: true, fin: 0, best: 0, lapAt: 0, stat: { fires: 0, chokes: 0, hits: 0, air: 0, bumps: 0 }, squash: 0, pitch: 0, bank: 0, flip: 0, wrong: 0 };
     });
     if (typeof Brain !== 'undefined') for (const c of this.cars) if (!c.me) c.brain = new Brain(c, o.level || 0); this.tell('start');
@@ -80,14 +79,14 @@ const Race = {
     // the easy level keeps the player's car from running out of the road
     const hem = c.me && !c.brain && !down && (!c.air || c.hopped) ? [1, 0.5, 0][this.o.level] * clamp((over + 4.4) / 3, 0, 1) : 0; if (hem) { const y = Road.yaw[Math.floor(q.s) % Road.N], g = Math.sign(q.lat), nx = Math.sin(y) * g, ny = -Math.cos(y) * g, out = c.v[0] * nx + c.v[1] * ny; if (out > 0) { const z = out * (1 - Math.exp(-hem * 12 * dt)); c.v[0] -= nx * z; c.v[1] -= ny * z; } }
     c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; this.walls(c);
-    const r = Road.find(c.p[0], c.p[1], c.s), ds = Road.gap(c.s, r.s); c.s = r.s; c.lat = r.lat; c.prog += ds;
+    let r = Road.find(c.p[0], c.p[1], c.s); if (Road.loop) r = this.loop(c, r, dt); const ds = Road.gap(c.s, r.s); c.s = r.s; c.lat = r.lat; c.prog += ds;
     // up and down. A car leaves the ground when the ground falls away faster than it would
     const z = Road.ground(c.p[0], c.p[1], r); if (c.air) { c.vz -= G0 * dt; c.p[2] += c.vz * dt; c.fly = (c.fly || 0) + dt; if (c.p[2] <= z) { const hit = -c.vz; c.p[2] = z; c.air = false; c.squash = clamp(hit / 26, 0, 0.5); if (c.fly > 0.55) { c.stat.air = Math.max(c.stat.air, c.fly); this.tell('land', c, hit); } c.fly = 0; c.hopped = false; c.vz = 0; } }
     else { const vz = clamp((z - c.p[2]) / dt, -40, 15), free = c.p[2] + c.vz * dt - G0 * dt * dt * 0.5; if (free > z + 0.05 && sp > 8) { c.air = true; c.fly = 0; c.vz -= G0 * dt; c.p[2] = free; } else { c.vz = lerp(c.vz, vz, 0.5); c.p[2] = z; } }
     c.squash = damp(c.squash, 0, 9, dt);
     // hot spots and puddles
     if (!c.air) for (const P of PADS) if (Math.abs(Road.gap(P.s, c.s)) < 3.4 && Math.abs(c.lat - P.lat) < 2.6 && c.push < 0.7) { this.shove(c, 0.95, 1.38); this.tell('pad', c); }
-    if (!c.air && c.safe <= 0) for (const g of this.goo) if (g.t > 0.35 && Math.hypot(g.x - c.p[0], g.y - c.p[1]) < g.r + 0.9) { g.left = Math.min(g.left, 0.3); this.whirl(c, g.by); break; }
+    if (!c.air && c.safe <= 0) for (const g of this.goo) if (g.t > 0.35 && Math.abs(g.z - c.p[2]) < 4 && Math.hypot(g.x - c.p[0], g.y - c.p[1]) < g.r + 0.9) { g.left = Math.min(g.left, 0.3); this.whirl(c, g.by); break; }
     // stuck, upside down in the dunes or driving home: put back on the road
     const lost = over > 34 || (Math.abs(sp) < 3 && !down && !I.brake && this.t > 2.5); c.lost = lost ? c.lost + dt : 0; c.away = over > 4 && Math.abs(sp) < 16 ? (c.away || 0) + dt : Math.max(0, (c.away || 0) - dt); if (c.lost > (over > 34 ? 0.5 : 1.6) || c.away > 2.2) { c.away = 0; this.rescue(c); }
     const dir = Math.cos(wrap(c.yaw - Road.yaw[Math.floor(c.s) % Road.N])); c.wrong = dir < -0.4 && sp > 6 ? c.wrong + dt : 0;
@@ -96,7 +95,7 @@ const Race = {
   },
   rescue(c) { const p = Road.at(c.s, clamp(c.lat, -3, 3)); c.p = [p.x, p.y, p.z + 5]; c.v = [Math.cos(p.yaw) * 6, Math.sin(p.yaw) * 6]; c.vz = 0; c.air = true; c.fly = 0; c.yaw = p.yaw; c.lost = 0; c.safe = 1.5; c.hold = -1; c.side = 0; this.tell('rescue', c); },
   walls(c) {
-    for (const f of FENCES) { const len = Road.mod(f.b - f.a), d = Road.gap(f.a, c.s); if (d < 0 || d > len) continue; const q = Road.find(c.p[0], c.p[1], c.s), k = Math.abs(q.lat) - q.w - 0.1; if (k <= 0) continue; const a = Road.yaw[Math.floor(q.s) % Road.N], g = Math.sign(q.lat), nx = Math.sin(a) * g, ny = -Math.cos(a) * g, vn = c.v[0] * nx + c.v[1] * ny; c.p[0] += nx * k; c.p[1] += ny * k; if (vn < 0) { c.v[0] -= nx * vn * 1.3; c.v[1] -= ny * vn * 1.3; if (vn < -7) this.tell('crash', c, null, -vn); } }
+    for (const f of FENCES) { if (Road.mod(c.s - f.a) > Road.mod(f.b - f.a)) continue; const q = Road.find(c.p[0], c.p[1], c.s), k = Math.abs(q.lat) - q.w - (Road.T.walls ? Road.T.walls - 1 : 0.1); if (k <= 0) continue; const a = Road.yaw[Math.floor(q.s) % Road.N], g = Math.sign(q.lat), nx = Math.sin(a) * g, ny = -Math.cos(a) * g, vn = c.v[0] * nx + c.v[1] * ny; c.p[0] += nx * k; c.p[1] += ny * k; if (vn < 0) { c.v[0] -= nx * vn * 1.3; c.v[1] -= ny * vn * 1.3; if (vn < -7) this.tell('crash', c, null, -vn); } }
     for (const o of this.solids) {
       if (o.off > 0) continue; const dx = c.p[0] - o.x, dy = c.p[1] - o.y, m = o.r + 1.25, d2 = dx * dx + dy * dy; if (d2 > m * m || c.p[2] > o.z + o.h) continue; const d = Math.sqrt(d2) || 0.01, nx = dx / d, ny = dy / d, vn = c.v[0] * nx + c.v[1] * ny;
       if (o.soft) { o.off = 7; if (vn < 0) { c.v[0] *= 0.9; c.v[1] *= 0.9; } this.tell('knock', c, o); continue; }
@@ -129,14 +128,14 @@ const Race = {
   },
   things(dt) {
     for (const o of this.solids) if (o.off > 0) o.off -= dt; for (const h of this.holes) h.t += dt; this.holes = this.holes.filter((h) => h.t < 14);
-    for (const k of this.crates) { if (k.off > 0) { k.off -= dt; continue; } for (const c of this.cars) if (Math.hypot(c.p[0] - k.x, c.p[1] - k.y) < 2.5 && c.p[2] < k.z + 2.6) { k.off = 3.5; if (!c.item && c.roll <= 0 && !c.fin) { c.roll = 0.9; c.next = this.draw(c); } this.tell('crate', c, k); break; } }
+    for (const k of this.crates) { if (k.off > 0) { k.off -= dt; continue; } for (const c of this.cars) if (Math.hypot(c.p[0] - k.x, c.p[1] - k.y) < 2.5 && c.p[2] < k.z + 2.6 && c.p[2] > k.z - 9) { k.off = 3.5; if (!c.item && c.roll <= 0 && !c.fin) { c.roll = 0.9; c.next = this.draw(c); } this.tell('crate', c, k); break; } }
     for (const g of this.goo) { g.t += dt; g.left -= dt; } this.goo = this.goo.filter((g) => g.left > 0);
     // the ball rolls along the road and leans towards the car it wants
     this.balls = this.balls.filter((b) => {
       b.t += dt; b.s = Road.mod(b.s + b.v * dt); const to = b.to && !b.to.fin ? b.to : null; if (to) { const d = Road.gap(b.s, to.s); b.lat = damp(b.lat, d < 45 && d > -4 ? to.lat : clamp(b.lat, -4, 4), d < 45 ? 5 : 1.5, dt); } const w = Road.at(b.s, b.lat); b.p = [w.x, w.y, w.z + 0.8 + Math.abs(Math.sin(b.t * 7)) * 1.7];
-      for (const c of this.cars) if ((c !== b.by || b.t > 1.5) && Math.hypot(c.p[0] - w.x, c.p[1] - w.y) < 2.7 && c.p[2] < w.z + 3.4) { this.tell('smack', c, b); this.blow(c, b.by, 0.75); return false; } if (b.t > 9) { this.tell('burst', b); return false; } return true;
+      for (const c of this.cars) if ((c !== b.by || b.t > 1.5) && Math.hypot(c.p[0] - w.x, c.p[1] - w.y) < 2.7 && Math.abs(c.p[2] - w.z) < 3.4) { this.tell('smack', c, b); this.blow(c, b.by, 0.75); return false; } if (b.t > 9) { this.tell('burst', b); return false; } return true;
     });
-    this.bombs = this.bombs.filter((q) => { q.hot -= dt; if (q.fly > 0) { q.fly -= dt; if (q.fly <= 0) this.tell('land_bomb', q); return true; } q.fuse -= dt; if (q.on.fin) return false; if (q.fuse > 0) return true; const p = q.on.p.slice(); this.holes.push({ x: p[0], y: p[1], r: 3.2, t: 0 }); if (this.holes.length > 5) this.holes.shift(); this.tell('boom', p, q); q.on.safe = 0; this.blow(q.on, q.by, 1.1); for (const c of this.cars) if (c !== q.on && Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) < 6.5) this.blow(c, q.by, 0.7); return false; });
+    this.bombs = this.bombs.filter((q) => { q.hot -= dt; if (q.fly > 0) { q.fly -= dt; if (q.fly <= 0) this.tell('land_bomb', q); return true; } q.fuse -= dt; if (q.on.fin) return false; if (q.fuse > 0) return true; const p = q.on.p.slice(); if (!q.on.loop) this.holes.push({ x: p[0], y: p[1], r: 3.2, t: 0 }); if (this.holes.length > 5) this.holes.shift(); this.tell('boom', p, q); q.on.safe = 0; this.blow(q.on, q.by, 1.1); for (const c of this.cars) if (c !== q.on && c.loop === q.on.loop && Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) < 6.5) this.blow(c, q.by, 0.7); return false; });
   },
   // who is where. The player hears about it when it stays that way
   rank() {
@@ -144,9 +143,16 @@ const Race = {
     if (this.phase === 'race' && (this.done === this.cars.length || (this.me() && this.me().fin && this.t > this.me().fin + 3.2))) { this.phase = 'over'; this.tell('over', L); }
   },
   me() { return this.cars.find((c) => c.me); },
+  // into the loop, round (slower on the way up, faster on the way down) and out again. r: where the car is now
+  loop(c, r, dt) {
+    const O = Road.loop, go = (on, dx = 0, dy = 0) => { c.loop = on; c.p[0] += dx; c.p[1] += dy; c.p[2] += on ? Road.UP : -Road.UP; this.tell('loop', c, on); };
+    if (!c.loop) { if (!Road.inLoop(r.s)) return r; if (Math.abs(Road.gap(O.a, c.s)) < 8) go(true); else r.s = Road.mod(O.b); return r; }
+    const u = Road.along(c.p), cs = Math.cos(O.yaw), sn = Math.sin(O.yaw); if (u >= O.len) { go(false, O.X[0] - O.E[0] - cs * O.len, O.X[1] - O.E[1] - sn * O.len); r = Road.find(c.p[0], c.p[1], O.b); if (Road.inLoop(r.s)) r.s = Road.mod(O.b); return r; } if (u < 0) { go(false); r = Road.find(c.p[0], c.p[1], O.a - 1); if (Road.inLoop(r.s)) r.s = O.a - 0.5; return r; }
+    const k = -9 * Road.wound(u).f[2] * dt; c.v[0] += cs * k; c.v[1] += sn * k; return r;
+  },
   // the easy level holds the wheel with the player, the next one a little, the last one not at all
   guide(c, x) {
-    const L = this.o.level; if (!(L < 2) || (c.air && !c.hopped) || c.spin > 0 || c.tumble > 0 || this.phase !== 'race') return x; const v = this.speed(c), W = c.w - 2.5, look = (d, lane) => { const t = Road.at(c.s + d, clamp(c.lat, -W, W) * lane); return wrap(Math.atan2(t.y - c.p[1], t.x - c.p[0]) - c.yaw); };
+    const L = this.o.level; if (!(L < 2) || (c.air && !c.hopped) || c.spin > 0 || c.tumble > 0 || this.phase !== 'race') return x; const v = this.speed(c), W = c.w - 2.5, look = (d, lane) => { const t = Road.ahead(c, d, clamp(c.lat, -W, W) * lane); return wrap(Math.atan2(t.y - c.p[1], t.x - c.p[0]) - c.yaw); };
     // in a slide: the turn the road asks for, taken back from what the slide does by itself
     if (c.side) { const turn = Road.curve[Math.floor(Road.mod(c.s + v * 0.25)) % Road.N] * v + (look(8 + v * 0.34, 0.5) + c.slip * 0.5) * 2.8, d = turn * c.side / c.st.turn - SLIDE.base, k = d / (d > 0 ? SLIDE.add : SLIDE.back); return clamp(lerp(x, x * 0.12 - c.side * clamp(k, -1, 1), [0.95, 0.6][L]), -1, 1); }
     return clamp(x + clamp(-look(8 + v * 0.34, 0.75) * 1.7, -0.75, 0.75) * [1, 0.35][L] * (1 - 0.55 * Math.abs(x)), -1, 1);

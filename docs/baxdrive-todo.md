@@ -18,6 +18,9 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 | Die Fahrstunde hakt nur ab, was wirklich getan wurde | Eine Anleitung, die von selbst weiterläuft, liest niemand |
 | `03-race.js` und alles davor laufen ohne Bild, Ton und DOM. Kein Zufall außerhalb von `Race.rng` | Nur so lässt sich die Balance in Sekunden messen, und Tests bleiben stabil |
 | Figuren und Gesichter kommen aus `baxhand/06-mesh.js` und `07-models.js` | Ein Mutant, ein Aussehen. Wer dort etwas ändert, prüft beide Spiele |
+| Vier Strecken in `TRACKS`: Dünen, Kohlestollen, Neonstadt, trockenes Meer. Auswahl nach dem Mutanten, Bestzeit je Strecke | Vorgabe vom 26.12.2026. Die Bestzeit der Dünen behält ihren alten Schlüssel `best` |
+| Low Tide: hinein in den Riesenlooping, danach die große Kurve, dann quer durch den Ring zurück | Vorgabe vom 26.12.2026 |
+| Der Looping ist für die Regeln ein gerades Stück 1000 m über der Welt (`Road.UP`), erst `Road.world` und `Road.turn` wickeln ihn auf | So gelten Lenken, Driften, Rempeln und Gegner dort ohne Sonderfall. Wer einen Ort zeichnet, schickt ihn durch `Road.world` |
 | Kein Bauteil aus Bildern oder Aufnahmen: Formen, Muster und Klang werden berechnet | Die Seite bleibt klein und läuft von `file://` |
 
 ## Grundlagen
@@ -30,8 +33,20 @@ Punkt gehört, unter "Funde" notieren statt ihn nebenbei zu beheben. Was eine En
 - Bild geändert: Bildschirmfotos in 1280x720, 844x390 und 390x844 ansehen (`node tools/collection-tests/screenshots.js baxdrive`).
 - Vor dem Commit `node tools/bump-version.mjs`.
 
-Gemessen am 26.12.2026 (24 Rennen je Stufe, erdachte Spieler je 12): Rennen dauern 89, 82 und 77 s, zwischen Erstem und Letztem
-liegen 5,5 bis 8,3 s, niemand gewinnt mehr als 10 von 24. Auf "rusty" ist Driften 6 s schneller als nur Lenken, auf "mean" 1 s.
+Gemessen am 26.12.2026 (24 Rennen je Stufe, erdachte Spieler je 12). Zeiten für rusty, mean, nuclear; Vorteil des Driftens gegen nur Lenken
+auf rusty und mean:
+
+| Strecke | Rennen in s | Abstand Erster zu Letztem in s | Driften spart in s |
+| --- | --- | --- | --- |
+| The Dunes | 89, 82, 77 | 5,5 bis 8,3 | 6,2 und 1,2 |
+| Coal Hole | 96, 88, 82 | 6,7 bis 7,7 | 4,9 und 3,9 |
+| Neon Nowhere | 82, 75, 72 | 6,6 bis 8,1 | 1,4 und 2,6 |
+| Low Tide | 116, 104, 100 | 7,4 bis 10,2 | 5,2 und 5,3 |
+
+Niemand gewinnt mehr als 13 von 24. In der Stadt lohnt Driften auf "rusty" am wenigsten: die Ecken sind kurz.
+
+Eine neue Strecke: Eintrag in `TRACKS` (die Startgerade bei x = 0 bleibt), eine Funktion gleichen Namens in `Props`, Look in `T.look`, Boden als
+`uWorld` in `08-gl.js`, Lied in `Music.TUNES`, Bild `assets/comix/track-<id>.webp` (640 x 360, aus dem Spiel). Engster Radius 25 m.
 
 ## 1. Auf echten Geräten nachsehen
 
@@ -49,10 +64,10 @@ liegen 5,5 bis 8,3 s, niemand gewinnt mehr als 10 von 24. Auf "rusty" ist Drifte
 - [ ] Aufnahmen für Knall, Kiste, Hüpfer und Publikum über den berechneten Klang legen, gepackt wie bei BAXHAND
   (`tools/sound-packer/pack-comix.py`, nur CC0, Public Domain oder selbst aufgenommen).
 
-## 4. Zweite Strecke
+## 4. Weitere Strecken
 
-- [ ] `02-track.js` kennt heute eine `ROUTE`. Daraus eine Liste machen, Auswahl in `pickScreen`. Neue Strecke durch den Canyon, engster
-  Radius nicht unter 25 m, Kisten, Sprünge und Schubfelder als Teil der Strecke. Balance je Strecke messen.
+- [x] Liste `TRACKS`, Auswahl nach dem Mutanten, drei neue Strecken: Kohlestollen, Neonstadt, trockenes Meer mit Looping.
+- [ ] Auf echten Geräten: wird jemandem im Looping schlecht? Wer im System weniger Bewegung einstellt, sieht ihn schon heute von außen.
 
 ## Funde
 
@@ -62,4 +77,4 @@ Noch keine.
 
 - Zu zweit an einem Gerät (geteiltes Bild) oder jeder an seinem? Das zweite braucht einen Server, den die Collection bisher nicht hat.
 - Eine zweite Kamera von schräg oben wie in den alten Rennspielen dieser Art, umschaltbar im Pausemenü?
-- Ein Pokal über mehrere Strecken wie in BAXHAND, sobald es mehr als eine gibt?
+- Ein Pokal über alle vier Strecken wie in BAXHAND?

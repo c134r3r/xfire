@@ -32,7 +32,7 @@ const Snd = {
   ui() { this.shot({ t: ['square', 330, 520], v: 0.08, l: 0.07 }); },
   toggle() { this.muted = !this.muted; store.set('mute', this.muted); if (this.out) this.out.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ac.currentTime, 0.02); },
   // the nearer, the louder; the player's own things in full
-  near(c) { if (!c) return 0.5; if (c.me) return 1; const m = Race.me(); if (!m) return 0.25; return clamp(1 - Math.hypot(c.p[0] - m.p[0], c.p[1] - m.p[1]) / 70, 0, 1) * 0.7; },
+  near(c) { if (!c) return 0.5; if (c.me) return 1; const m = Race.me(); if (!m) return 0.25; return clamp(1 - len(sub(Road.world(c.p), Road.world(m.p))) / 70, 0, 1) * 0.7; },
   handle(n, a, b, d) {
     if (!this.ac || UI.paused) return; const k = this.near(a && a.p ? a : null), S = (o) => k > 0.03 && this.shot({ ...o, v: (o.v || 0.5) * k }); if (n === 'start') this.cars();
     if (n === 'count' && a > 0) this.shot({ t: ['square', 392, 390], v: 0.16, l: 0.2 }); if (n === 'go') { this.shot({ t: ['square', 784, 780], v: 0.2, l: 0.5 }); View.joy = 1; }
@@ -44,17 +44,26 @@ const Snd = {
     if (n === 'use') { if (b === 'shine') { for (let i = 0; i < 4; i++) S({ t: ['sine', 300 + i * 60, 180], v: 0.3, l: 0.1, at: i * 0.09 }); S({ n: ['bandpass', 500, 3400, 0.8], v: 0.4, l: 1.2, at: 0.3 }); } if (b === 'slop') S({ n: ['lowpass', 700, 180, 5], v: 0.7, l: 0.32 }); if (b === 'ball') S({ t: ['triangle', 420, 900], v: 0.4, l: 0.12 }); if (b === 'bomb') S({ t: ['sine', 1300, 300], v: 0.25, l: 0.7 }); }
     if (n === 'whirl') { S({ n: ['lowpass', 900, 160, 6], v: 0.8, l: 0.35 }); S({ t: ['sine', 900, 200], v: 0.22, l: 0.9 }); } if (n === 'smack') { S({ t: ['square', 500, 120], v: 0.45, l: 0.16 }); } if (n === 'blow') S({ t: ['sine', 300, 1100], v: 0.2, l: 0.6 }); if (n === 'land_bomb' || n === 'pass') { const m = b && b.p ? b : a.on; if (m && m.me) this.shot({ t: ['square', 740, 740], v: 0.2, l: 0.09 }); }
     if (n === 'boom') { const m = Race.me(), g = m ? clamp(1.2 - Math.hypot(a[0] - m.p[0], a[1] - m.p[1]) / 90, 0.15, 1) : 0.4; this.shot({ n: ['lowpass', 1800, 60, 1], v: 1.2 * g, l: 1.3 }); this.shot({ t: ['sine', 110, 28], v: 1.1 * g, l: 0.8 }); } if (n === 'lap' && a.me) { View.joy = 1; [523, 659, 784].forEach((f, i) => this.shot({ t: ['square', f, f], v: 0.13, l: 0.16, at: i * 0.1 })); } if (n === 'finish' && a.me) { View.joy = 1.6; (a.place === 1 ? [523, 659, 784, 1047, 784, 1047] : a.place < 4 ? [523, 659, 784] : [392, 370, 349, 262]).forEach((f, i) => this.shot({ t: ['square', f, f], v: 0.17, l: 0.24, at: 0.1 + i * 0.13 })); } if (n === 'rescue') S({ t: ['sawtooth', 900, 500], v: 0.18, l: 0.4 });
+    if (n === 'loop') S(b ? { n: ['bandpass', 260, 1900, 0.9], v: 0.5, l: 2.6 } : { n: ['bandpass', 1900, 300, 0.9], v: 0.5, l: 0.9 });
     void d;
   }
 };
 // bars of sixteen steps: bass, a twanging lead, drums. Letters are semitones above low E
 const Music = {
-  on: store.get('music', true), at: 0, i: 0, SP: 60 / 164 / 4, BASS: ['0...0.0.7...5.3.', '0...0.0.7...5.3.', '5...5.5.c...a.8.', '0...0.0.7...5.6.', '7...7.7.5...5.5.', '0...0.0.7...b.a.'], LEAD: ['c..cc..ca.8.7...', 'c..cc..ce.f.e...', 'h..hh..hf.e.c...', 'c..cb.b.a.a.8.8.', 'j.j.h.h.f.f.e.e.', 'c...............'],
+  on: store.get('music', true), at: 0, i: 0,
+  // one tune per track: speed, key, the voices of bass and lead
+  TUNES: {
+    dunes: { bpm: 164, key: 0, low: 'sawtooth', high: 'square', BASS: ['0...0.0.7...5.3.', '0...0.0.7...5.3.', '5...5.5.c...a.8.', '0...0.0.7...5.6.', '7...7.7.5...5.5.', '0...0.0.7...b.a.'], LEAD: ['c..cc..ca.8.7...', 'c..cc..ce.f.e...', 'h..hh..hf.e.c...', 'c..cb.b.a.a.8.8.', 'j.j.h.h.f.f.e.e.', 'c...............'] },
+    coal: { bpm: 146, key: -3, low: 'square', high: 'triangle', BASS: ['0.0...3.0.0.1...', '0.0...3.5.3.1...', '5.5...8.5.5.3...', '0.0...3.0.0.1...', '7.7...8.7.5.3...', '1...1...0.......'], LEAD: ['c...f.e.c...d...', 'c...f.h.j...h...', 'k.j.h...f.e.c...', 'c...f.e.c.d.c...', 'j...k.j.h.f.e...', 'c.......c...c...'] },
+    neon: { bpm: 172, key: 2, low: 'sawtooth', high: 'sawtooth', BASS: ['0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.3.3.', '8.8.8.8.8.8.8.8.', 'a.a.a.a.a.a.a.a.', '5.5.5.5.5.5.5.5.', '7.7.7.7.7.7.7.7.'], LEAD: ['c.f.j.o.j.f.c.f.', 'c.f.j.o.r.o.j.f.', '8.c.f.k.f.c.8.c.', 'a.e.h.m.h.e.a.e.', '5.8.c.h.c.8.5.8.', '7.b.e.j.e.b.7.b.'] },
+    tide: { bpm: 156, key: 1, low: 'triangle', high: 'square', BASS: ['0...7...0...7...', '0...7...0.4.7.9.', '5...c...5...c...', '0...7...0...7...', '7...e...7...5...', '0...7...0.0.0...'], LEAD: ['gggg....ee..cc..', 'gggg....jj..ll..', 'llll....jj..hh..', 'gggg....ee..cc..', 'jjjjhhhhggggeeee', 'cc..gg..cc......'] }
+  },
+  get tune() { return this.TUNES[Road.T.id]; }, get SP() { return 15 / this.tune.bpm; },
   toggle() { this.on = !this.on; store.set('music', this.on); },
   step() { const ac = Snd.ac; if (!this.on || Race.phase === 'menu' || UI.paused) { this.at = 0; return; } if (!this.at || this.at < ac.currentTime - 0.3) { this.at = ac.currentTime + 0.08; this.i = 0; } while (this.at < ac.currentTime + 0.16) { this.play(this.i++, this.at); this.at += this.SP; } },
   play(i, t) {
-    const at = t - Snd.ac.currentTime, bar = (i >> 4) % 12, k = i & 15, to = Snd.musicBus, n = (s, c) => parseInt(s[c], 36), b = n(this.BASS[bar % 6], k), l = bar >= 6 || bar === 5 ? n(this.LEAD[bar % 6], k) : NaN, hz = (s, base) => base * 2 ** (s / 12);
-    if (!isNaN(b)) { Snd.shot({ t: ['sawtooth', hz(b, 82.4), hz(b, 82.4)], v: 0.34, l: 0.17, at, to }); Snd.shot({ t: ['sine', hz(b, 82.4), hz(b, 82.4)], v: 0.6, l: 0.2, at, to }); } if (!isNaN(l)) for (const [d, v] of [[0, 0.3], [0.004, 0.18]]) Snd.shot({ t: ['square', hz(l, 164.8) * (1 + d), hz(l, 164.8) * (1 + d)], v, l: 0.24, at, to });
+    const at = t - Snd.ac.currentTime, bar = (i >> 4) % 12, k = i & 15, to = Snd.musicBus, M = this.tune, n = (s, c) => parseInt(s[c], 36) + M.key, b = n(M.BASS[bar % 6], k), l = bar >= 6 || bar === 5 ? n(M.LEAD[bar % 6], k) : NaN, hz = (s, base) => base * 2 ** (s / 12);
+    if (!isNaN(b)) { Snd.shot({ t: [M.low, hz(b, 82.4), hz(b, 82.4)], v: 0.34, l: 0.17, at, to }); Snd.shot({ t: ['sine', hz(b, 82.4), hz(b, 82.4)], v: 0.6, l: 0.2, at, to }); } if (!isNaN(l)) for (const [d, v] of [[0, 0.3], [0.004, 0.18]]) Snd.shot({ t: [M.high, hz(l, 164.8) * (1 + d), hz(l, 164.8) * (1 + d)], v, l: 0.24, at, to });
     if (k % 8 === 0 || k === 10) Snd.shot({ t: ['sine', 130, 42], v: 1.1, l: 0.16, at, to }); if (k % 8 === 4 || (k === 6 && bar % 2)) Snd.shot({ n: ['bandpass', 1900, 1300, 0.7], v: 0.7, l: 0.13, at, to }); if (k % 2 === 0) Snd.shot({ n: ['highpass', 7000, 6500], v: k % 4 ? 0.12 : 0.22, l: 0.045, at, to });
   }
 };

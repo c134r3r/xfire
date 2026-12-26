@@ -119,7 +119,7 @@ suite(async ({ ok, open }) => {
   const bfPause = async () => {
     await bf.reload();
     await until(bf, () => !!window.__baxdrive && __baxdrive.View.on && document.body.classList.contains('ready'));
-    await bf.click('#raceBtn'); await bf.click('#card0');
+    await bf.click('#raceBtn'); await bf.click('#card0'); await bf.click('#track0');
     await bf.keyboard.press('p');
     await bf.waitForSelector('#fxBtn', { state: 'visible' });
   };

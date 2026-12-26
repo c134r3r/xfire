@@ -47,8 +47,8 @@ function rot4(yaw, pitch = 0, roll = 0, p = [0, 0, 0], s = 1) {
   const c = (x, y, z) => { const x1 = x * cr + z * sr, z1 = -x * sr + z * cr, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; return [(x1 * cy - y2 * sy) * s, (x1 * sy + y2 * cy) * s, z2 * s]; };
   return frame4(c(1, 0, 0), c(0, 1, 0), c(0, 0, 1), p);
 }
-function lookMat(eye, at) {
-  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f);
+function lookMat(eye, at, top = [0, 0, 1]) {
+  const f = norm(sub(at, eye)), r = norm(cross(f, top)), u = cross(r, f);
   return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]);
 }
 function perspMat(fovY, asp, n, f) {
