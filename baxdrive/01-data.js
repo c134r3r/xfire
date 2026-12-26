@@ -18,7 +18,7 @@ const ITEMS = {
   shine: { name: 'Moonshine', text: 'Into the tank with it. Fast, but hardly straight.', odds: [1, 3, 4, 6] },
   slop: { name: 'Leftovers', text: 'Out of the back with it. Whoever follows, slides.', odds: [6, 3, 2, 1] },
   ball: { name: 'Baxball', text: 'A turbo ball that knows the road. Finds whoever is in front.', odds: [0, 3, 4, 3] },
-  bomb: { name: 'Hot potato', text: 'Lands on the car ahead. Bump into somebody and it is theirs.', odds: [0, 2, 3, 4] }
+  bomb: { name: 'Hot potato', text: 'Lands on the car ahead. Whoever has it is faster. Touch somebody and it is theirs.', odds: [0, 2, 3, 4] }
 };
 
 // how the other three drive: share of the top speed, metres they miss their line by, seconds they miss the
@@ -33,6 +33,10 @@ const LEVELS = [
 const FIRE = { some: 0.42, ready: 0.86, late: 1.2, burst: 1.6 };
 // sliding: how much of the car's turn the slide itself takes, what the wheel adds or takes back, how fast the
 // way follows the nose, and how long the wheel is held the other way until the slide changes sides
+// the hot potato: seconds until it goes off, how much faster it makes whoever has it, how far apart two middles may be
+// for it to go over (along the car and across: bumper to bumper counts), what the next one has left at least, and how
+// long it does not go straight back
+const TATER = { fuse: 7, push: 1.22, along: 5.2, across: 3.1, rest: 3.2, back: 1.6 };
 const SLIDE = { base: 0.5, add: 0.75, back: 1.05, grip: 3.4, flip: 0.16 };
 
 const SHOUTS = {

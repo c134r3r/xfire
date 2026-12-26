@@ -42,7 +42,7 @@ const Race = {
       return;
     }
     for (const c of this.cars) { if (c.brain) c.brain.think(dt); this.drive(c, dt); }
-    this.bump(); this.things(dt); this.rank(dt);
+    this.bump(); this.hand(); this.things(dt); this.rank(dt);
   },
 
   // ---------- one car ----------
@@ -69,7 +69,7 @@ const Race = {
     let turn = -c.steer * st.turn * clamp(sp0 / 9, 0, 1) * (1 - 0.3 * clamp(sp0 / 60, 0, 1)); if (c.side) { const k = clamp(-c.steer * c.side, -1, 1); turn = c.side * st.turn * (SLIDE.base + k * (k > 0 ? SLIDE.add : SLIDE.back)); } if (back) turn = -turn; if (c.air) turn *= 0.55; if (!down) c.yaw = wrap(c.yaw + turn * dt);
     // where the car stands
     const q = Road.find(c.p[0], c.p[1], c.s), over = Math.abs(q.lat) - q.w; c.road = over < 0.4; c.w = q.w;
-    const boost = c.push > 0 ? c.pushK : c.shine > 0 ? 1.4 : 1, sand = c.road || c.air ? 1 : boost > 1.3 ? 0.9 : 0.58, top = st.speed * (c.pace || 1) * boost * sand * (c.side ? 0.95 : 1) * (c.choke > 0 ? 0.45 : 1) * (c.fin ? 0.7 : 1);
+    const boost = Math.max(c.push > 0 ? c.pushK : c.shine > 0 ? 1.4 : 1, !c.air && this.bombs.length && this.tater(c) ? TATER.push : 1), sand = c.road || c.air ? 1 : boost > 1.3 ? 0.9 : 0.58, top = st.speed * (c.pace || 1) * boost * sand * (c.side ? 0.95 : 1) * (c.choke > 0 ? 0.45 : 1) * (c.fin ? 0.7 : 1);
     // speed: towards the top, or down to it
     let sp = sp0 * (back ? -1 : 1), way = sp0 > 0.6 ? Math.atan2(c.v[1], c.v[0]) + (back ? Math.PI : 0) : c.yaw;
     if (down) sp *= Math.exp(-(c.tumble > 0 ? 1.9 : 1.5) * dt); else if (I.brake) sp = Math.max(-9, sp - (sp > 0 ? 46 : 16) * dt); else if (!c.air || boost > 1) { if (sp < top) sp += (st.accel * (boost > 1 ? 2.6 : 1) * (1 - 0.72 * clamp(sp / top, 0, 1)) + (sp < 0 ? 30 : 0)) * dt; else sp = damp(sp, top, c.road ? 1.5 : 3.4, dt); }
@@ -102,14 +102,21 @@ const Race = {
       c.p[0] = o.x + nx * m; c.p[1] = o.y + ny * m; if (vn < 0) { c.v[0] -= nx * vn * 1.35; c.v[1] -= ny * vn * 1.35; if (vn < -9) { c.v[0] *= 0.72; c.v[1] *= 0.72; c.stat.bumps++; if (vn < -17) { c.hold = -1; c.side = 0; } this.tell('crash', c, o, -vn); } }
     }
   },
-  // cars against cars: the heavier one stays, the bomb goes over
+  // the potato on a car's roof, once it has landed
+  tater(c) { return this.bombs.find((q) => q.on === c && q.fly <= 0) || null; },
+  // it goes over at a touch, and the cars are longer than the circles bump() works with
+  hand() {
+    for (const q of this.bombs) { if (q.fly > 0 || q.hot > 0) continue; const a = q.on, cs = Math.cos(a.yaw), sn = Math.sin(a.yaw);
+      for (const b of this.cars) { if (b === a || b.fin || b === q.last && q.back > 0 || Math.abs(a.p[2] - b.p[2]) > 2.2 || this.bombs.some((z) => z.on === b)) continue; const dx = b.p[0] - a.p[0], dy = b.p[1] - a.p[1]; if (((dx * cs + dy * sn) / TATER.along) ** 2 + ((dy * cs - dx * sn) / TATER.across) ** 2 > 1) continue;
+        q.n = (q.n || 0) + 1; q.last = a; q.back = TATER.back; q.on = b; q.hot = 0.35; q.fuse = Math.max(q.fuse, TATER.rest - q.n * 0.3); this.tell('pass', q, b); break; } }
+  },
+  // cars against cars: the heavier one stays
   bump() {
     const C = this.cars; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
       const a = C[i], b = C[j], dx = b.p[0] - a.p[0], dy = b.p[1] - a.p[1], d = Math.hypot(dx, dy) || 0.01, m = R_CAR * 2 * 0.82; if (d > m || Math.abs(a.p[2] - b.p[2]) > 1.7) continue;
       const nx = dx / d, ny = dy / d, A = a.st.mass * (a.shine > 0 ? 2.5 : 1), B_ = b.st.mass * (b.shine > 0 ? 2.5 : 1), k = m - d, wa = B_ / (A + B_), wb = A / (A + B_); a.p[0] -= nx * k * wa; a.p[1] -= ny * k * wa; b.p[0] += nx * k * wb; b.p[1] += ny * k * wb;
       const rel = (b.v[0] - a.v[0]) * nx + (b.v[1] - a.v[1]) * ny; if (rel < 0) { const J = -rel * 1.7; a.v[0] -= nx * J * wa; a.v[1] -= ny * J * wa; b.v[0] += nx * J * wb; b.v[1] += ny * J * wb; }
       const hard = Math.max(-rel, 0); if (hard > 3) { if (!(a.rub > this.t)) this.tell('bonk', a, b, hard); a.rub = b.rub = this.t + 0.4; }
-      for (const q of this.bombs) if (q.hot <= 0 && (q.on === a || q.on === b)) { const to = q.on === a ? b : a; if (to.fin || this.bombs.some((z) => z.on === to)) continue; q.on = to; q.hot = 0.8; this.tell('pass', q, to); }
     }
   },
   // spun round by something slippery, thrown over by something that explodes
@@ -124,7 +131,7 @@ const Race = {
     if (k === 'shine') { c.shine = 1.9; this.shove(c, 0.3, 1.5); }
     if (k === 'slop') { const x = c.p[0] - f[0] * 4.4, y = c.p[1] - f[1] * 4.4, q = Road.find(x, y, c.s); this.goo.push({ x, y, z: Road.ground(x, y, q), r: 2.1, t: 0, left: 26, by: c, s: q.s, lat: q.lat }); if (this.goo.length > 6) this.goo.shift(); }
     if (k === 'ball') this.balls.push({ s: c.s + 5, lat: c.lat, by: c, t: 0, to: this.ahead(c), p: [0, 0, 0], v: 66 });
-    if (k === 'bomb') { const to = this.ahead(c) || this.cars.filter((o) => o !== c).sort((a, b) => b.prog - a.prog)[0]; this.bombs.push({ on: to, by: c, fuse: 5.4, fly: 0.7, from: c.p.slice(), hot: 1 }); }
+    if (k === 'bomb') { const to = this.ahead(c) || this.cars.filter((o) => o !== c).sort((a, b) => b.prog - a.prog)[0]; this.bombs.push({ on: to, by: c, fuse: TATER.fuse, fly: 0.7, from: c.p.slice(), hot: 1, back: 0 }); }
   },
   things(dt) {
     for (const o of this.solids) if (o.off > 0) o.off -= dt; for (const h of this.holes) h.t += dt; this.holes = this.holes.filter((h) => h.t < 14);
@@ -135,7 +142,7 @@ const Race = {
       b.t += dt; b.s = Road.mod(b.s + b.v * dt); const to = b.to && !b.to.fin ? b.to : null; if (to) { const d = Road.gap(b.s, to.s); b.lat = damp(b.lat, d < 45 && d > -4 ? to.lat : clamp(b.lat, -4, 4), d < 45 ? 5 : 1.5, dt); } const w = Road.at(b.s, b.lat); b.p = [w.x, w.y, w.z + 0.8 + Math.abs(Math.sin(b.t * 7)) * 1.7];
       for (const c of this.cars) if ((c !== b.by || b.t > 1.5) && Math.hypot(c.p[0] - w.x, c.p[1] - w.y) < 2.7 && Math.abs(c.p[2] - w.z) < 3.4) { this.tell('smack', c, b); this.blow(c, b.by, 0.75); return false; } if (b.t > 9) { this.tell('burst', b); return false; } return true;
     });
-    this.bombs = this.bombs.filter((q) => { q.hot -= dt; if (q.fly > 0) { q.fly -= dt; if (q.fly <= 0) this.tell('land_bomb', q); return true; } q.fuse -= dt; if (q.on.fin) return false; if (q.fuse > 0) return true; const p = q.on.p.slice(); if (!q.on.loop) this.holes.push({ x: p[0], y: p[1], r: 3.2, t: 0 }); if (this.holes.length > 5) this.holes.shift(); this.tell('boom', p, q); q.on.safe = 0; this.blow(q.on, q.by, 1.1); for (const c of this.cars) if (c !== q.on && c.loop === q.on.loop && Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) < 6.5) this.blow(c, q.by, 0.7); return false; });
+    this.bombs = this.bombs.filter((q) => { q.hot -= dt; q.back -= dt; if (q.fly > 0) { q.fly -= dt; if (q.fly <= 0) this.tell('land_bomb', q); return true; } const beat = q.fuse < 2 ? 5 : 2, was = Math.ceil(q.fuse * beat); q.fuse -= dt; if (q.on.fin) return false; if (Math.ceil(q.fuse * beat) !== was) this.tell('tick', q); if (q.fuse > 0) return true; const p = q.on.p.slice(); if (!q.on.loop) this.holes.push({ x: p[0], y: p[1], r: 3.2, t: 0 }); if (this.holes.length > 5) this.holes.shift(); this.tell('boom', p, q); q.on.safe = 0; this.blow(q.on, q.by, 1.1); for (const c of this.cars) if (c !== q.on && c.loop === q.on.loop && Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) < 6.5) this.blow(c, q.by, 0.7); return false; });
   },
   // who is where. The player hears about it when it stays that way
   rank() {
