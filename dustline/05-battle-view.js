@@ -130,7 +130,8 @@ const BattleView = {
     const sky = g.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#16121c'); sky.addColorStop(0.35, '#3c2226'); sky.addColorStop(0.62, '#8a4128'); sky.addColorStop(0.82, '#d9743a'); sky.addColorStop(1, '#f0a868');
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    // thin high cloud streaks
+    // banks of cloud, lit from below where the sun is, and thin high streaks
+    g.imageSmoothingQuality = 'high'; g.drawImage(this.cloudBank(W, H, W * 0.34), 0, 0, W, H);
     const rng = mulberry(91);
     for (let i = 0; i < 26; i++) {
       const y = 16 + rng() * H * 0.45, x = rng() * W, len = 160 + rng() * 420;
@@ -173,6 +174,21 @@ const BattleView = {
     for (let x = 0; x <= W; x += 8) g.lineTo(x, base + 6 + Math.sin(x * 0.01) * 3 + Math.sin(x * 0.043) * 1.5);
     g.lineTo(W, H); g.closePath(); g.fill();
     g.strokeStyle = 'rgba(255,170,100,0.35)'; g.lineWidth = 1; g.stroke();
+  },
+  // evening clouds, computed once: thick below, torn above, their bellies burning near the sun
+  cloudBank(W, H, sx) {
+    if (this.bank) return this.bank;
+    const st = 2.2, w = Math.ceil(W / st), h = Math.ceil(H / st), c = mkCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, n = makeNoise(mulberry(417));
+    const at = (x, y) => n(x / 74 + 9, y / 15 + 3, 5) * 0.72 + n(x / 21, y / 7 + 40, 3) * 0.28;
+    for (let y = 0; y < h; y++) {
+      const v = y / h, cut = lerp(0.5, 0.62, v);
+      for (let x = 0; x < w; x++) {
+        const a = at(x, y), den = clamp((a - cut) * 6.5, 0, 1); if (den <= 0) continue;
+        const under = clamp((a - at(x, y + 2.4)) * 11 + 0.34, 0, 1), near = Math.exp(-Math.abs(x * st - sx) / 620), i = (y * w + x) * 4, k = under * (0.35 + 0.65 * near) * (0.5 + v * 0.7);
+        d[i] = lerp(52, 255, k); d[i + 1] = lerp(32, 138, k * k * 0.9 + k * 0.1); d[i + 2] = lerp(46, 74, k); d[i + 3] = den * 255 * (1 - clamp((v - 0.62) * 4, 0, 1)) * (0.72 + 0.28 * near);
+      }
+    }
+    g.putImageData(im, 0, 0); return this.bank = c;
   },
   // one skyline structure, drawn from exact parts
   structure(g, it, base, ink, rim, sunX) {
@@ -502,7 +518,7 @@ const BattleView = {
     // artillery aim
     if (selT.length === 1 && selT[0] === 'art' && B.mouse.in && !B.over && !B.hoverEnemy) this.drawAim(g);
   },
-  unitScale(type, y) { return (type === 'inf' ? 1.4 : type === 'veh' ? 1.35 : 1.2) * (0.9 + 0.2 * y / FH); },
+  unitScale(type, y) { return (type === 'inf' ? 1.64 : type === 'veh' ? 1.54 : 1.36) * (0.9 + 0.2 * y / FH); },
   drawUnit(g, u, time) {
     // between two steps of the simulation, so it runs smoothly on fast displays
     const x = u.px === undefined ? u.x : lerp(u.px, u.x, this.alpha), y = u.py === undefined ? u.y : lerp(u.py, u.y, this.alpha);
@@ -519,6 +535,8 @@ const BattleView = {
       g.globalAlpha = 1;
       return;
     }
+    // a disc of its colour lifts a figure off the rough ground
+    if (BattleGL.on) { const r = UNIT[u.type].radius + 5; g.fillStyle = rgba(FACTIONS[u.fac].ui, u.side === 'R' ? 0.2 : 0.13); g.beginPath(); g.ellipse(x, y + 1, r, r * 0.46, 0, 0, TAU); g.fill(); }
     BattleGL.shadow(g, Sprites.cell('unit', role, u.fac, dir, fr), x, y, s);
     if (!Sprites.draw(g, 'unit', role, u.fac, dir, fr, x, y, s)) {
       g.fillStyle = FACTIONS[u.fac].ui; g.beginPath(); g.arc(u.x, u.y - 10, UNIT[u.type].radius, 0, TAU); g.fill();
@@ -531,7 +549,7 @@ const BattleView = {
     // health pip when hurt
     if (u.hp < u.max) {
       const wbar = u.type === 'inf' ? 18 : 34, k = u.hp / u.max;
-      const by = y - (u.type === 'inf' ? 41 : u.type === 'veh' ? 37 : 46) * (0.9 + 0.2 * u.y / FH);
+      const by = y - (u.type === 'inf' ? 48 : u.type === 'veh' ? 42 : 52) * (0.9 + 0.2 * u.y / FH);
       g.fillStyle = 'rgba(10,6,4,0.78)'; g.fillRect(x - wbar / 2 - 1, by - 1, wbar + 2, 4.4);
       g.fillStyle = k > 0.5 ? FACTIONS[u.fac].ui : k > 0.25 ? '#ffc040' : '#ff4a30'; g.fillRect(x - wbar / 2, by, wbar * k, 2.4);
     }
@@ -594,7 +612,7 @@ const BattleView = {
 
     // ---- top: balance of forces ----
     const pl = B.power('L'), pr = B.power('R'), tot = Math.max(1, pl + pr);
-    const bw = Math.min(560, w * 0.44), bx = Math.round((w - bw) / 2), by = 14, mid = w / 2;
+    const tall = TOUCH && w < 560, bw = tall ? w - 72 : Math.min(560, w * (TOUCH ? 0.5 : 0.44)), bx = tall ? 60 : TOUCH ? 12 : Math.round((w - bw) / 2), by = TOUCH ? 10 : 14, mid = bx + bw / 2;
     plate(bx, by, bw, 56, null, 0);
     label(info.region.toUpperCase(), mid, by + 18, 13, DIM, 'center', 600, 0.8);
     const left = Math.max(0, BATTLE_TIME - B.t);
@@ -608,7 +626,8 @@ const BattleView = {
     ctx.fillStyle = '#fff4e2'; ctx.fillRect(Math.round(sx + split) - 1, sy - 3, 3, 12);
 
     // ---- bottom right: the whole field, click to look there ----
-    const mw = Math.min(264, w * 0.21), mh = Math.round(mw * FH / FW), mx0 = Math.round(w - 20 - 7 - mw), my0 = Math.round(h - 20 - 7 - mh);
+    // (on a phone in the sky, where no finger has to go)
+    const mw = TOUCH ? (tall ? 128 : 150) : Math.min(264, w * 0.21), mh = Math.round(mw * FH / FW), mx0 = Math.round(w - (TOUCH ? 12 : 20) - 7 - mw), my0 = TOUCH ? (tall ? 84 : 17) : Math.round(h - 20 - 7 - mh);
     plate(mx0 - 7, my0 - 7, mw + 14, mh + 14);
     this.mapRect = [mx0, my0, mw, mh];
     ctx.save(); ctx.beginPath(); ctx.rect(mx0, my0, mw, mh); ctx.clip();
@@ -627,7 +646,7 @@ const BattleView = {
     const names = fL.units, cardH = 88, cardW = Math.min(206, (w - 60) / 4.6);
     let x = 20;
     const y = h - cardH - 20;
-    TYPES.forEach((t, i) => {
+    if (!TOUCH) TYPES.forEach((t, i) => {
       const us = B.groups.L[t].units;
       if (!us.length) return;
       const alive = us.filter((u) => u.alive), on = B.selected.has(t) && alive.length > 0, live = alive.length > 0;
@@ -664,7 +683,7 @@ const BattleView = {
     const rows = [['LMB', 'Select, drag a box'], onlyArt ? ['RMB', 'Shell the spot'] : ['RMB', 'Move or attack'], onlyArt ? ['SHIFT+RMB', 'Move the guns'] : ['SPACE', 'Volley'],
       ['Q', 'Select all'], ['A D', 'Scroll'], ['R', 'Retreat']];
     const wide = mx0 - 26 - x > 295, rowsPer = wide ? 3 : 6, colStep = 112;   // two columns fit from 1280 px on
-    rows.forEach(([k2, txt], i) => {
+    if (!TOUCH) rows.forEach(([k2, txt], i) => {
       const col = Math.floor(i / rowsPer), row = i % rowsPer;
       const rx = wide ? mx0 - 26 - (1 - col) * colStep : w - 20, yy = wide ? h - 24 - (rowsPer - 1 - row) * 25 : my0 - 20 - (rowsPer - 1 - row) * 24;
       label(txt, rx, yy, 15, 'rgba(244,235,224,0.8)', 'right', 500, 0.1);
@@ -684,7 +703,12 @@ const BattleView = {
     // ---- coach: first battles walk through the controls ----
     const c = B.coach;
     if (c && !c.done && !B.over) {
-      const tips = [
+      const tips = TOUCH ? [
+        ['Select', 'Tap a squad button, or All.'],
+        ['Give orders', 'Tap an enemy to attack, the ground to move.'],
+        ['Artillery', 'Pick the guns alone, then tap a spot to shell it.'],
+        ['Good to know', 'Volley is strongest up close. Drag to look around.']
+      ] : [
         ['Select', 'Drag a box around your troops, click a squad card, or press 1, 2 or 3.'],
         ['Give orders', 'Right-click the ground to move there. Right-click an enemy to attack it.'],
         ['Artillery', 'Press 3, then right-click a spot in range to shell it. Shift + right-click moves the guns.'],
@@ -692,7 +716,7 @@ const BattleView = {
       ];
       const [head, body] = tips[c.step];
       ctx.font = `500 15px ${FONT_UI}`;
-      const cw2 = Math.min(w - 40, ctx.measureText(body).width + 40), ch2 = 64, cx2 = Math.round((w - cw2) / 2), cy2 = by + 78;
+      const cw2 = Math.min(w - 40, ctx.measureText(body).width + 40), ch2 = 64, cx2 = Math.round((w - cw2) / 2), cy2 = by + (tall ? 124 : 78);
       ctx.globalAlpha = Math.min(1, c.t * 3);
       plate(cx2, cy2, cw2, ch2); ctx.fillStyle = fL.ui; ctx.fillRect(cx2, cy2, 3, ch2);
       label(`${head}  ${c.step + 1} of 4`, cx2 + 20, cy2 + 25, 15, fL.ui, 'left', 700, 0.4);

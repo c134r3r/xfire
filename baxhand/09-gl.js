@@ -15,7 +15,7 @@ float dots(float p){ vec2 f=fract(mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy
 float sunlit(vec3 p, vec3 n){ vec4 q=uSM*vec4(p+n*.045,1.); vec3 c=q.xyz*.5+.5; if(c.x<0.||c.y<0.||c.x>1.||c.y>1.) return 1.; c.z-=.0012; float s=0.; vec2 t=1./vec2(textureSize(uShadow,0)); for(int i=0;i<4;i++) s+=texture(uShadow,vec3(c.xy+(vec2(float(i&1),float(i>>1))-.5)*t*1.3,c.z)); return s*.25; }
 const vec3 SHADE=vec3(.60,.47,.74), LIT=vec3(1.05,1.01,.94);
 // one light tone, one shadow tone, dots between them
-vec3 toon(vec3 a, vec3 n, float s, float soft){ float v=clamp((dot(n,uSun)+.12)/soft,0.,1.)*s, d=dots(uDot); float k=smoothstep(d-.16,d+.16,v*1.36-.16); return a*mix(SHADE,LIT,k); }
+vec3 toon(vec3 a, vec3 n, float s, float soft){ float v=clamp((dot(n,uSun)+.12)/soft,0.,1.)*s, d=dots(uDot); float k=smoothstep(d-.16,d+.16,v*1.36-.16); return a*mix(mix(SHADE,vec3(.84,.54,.56),clamp(.15-n.z,0.,1.)*.75),LIT,k); }
 void out_(vec3 c, vec3 n, vec3 p, float id){ oC=vec4(c*(1.-uDark),1.); vec3 m=mat3(uView)*n; oG=vec4(m.xy,-(uView*vec4(p,1.)).z,id); }
 `;
 const BODY_FS = `
@@ -37,7 +37,7 @@ void main(){
     if(uLid.w<.5){ float t=d.z+d.x*side*uLid.y; if(t>1.-uLid.x*1.9||-d.z>1.-uLid.z*1.6){ c=toon(mix(uLidCol,vec3(.12,.09,.1),uSoot*.86),n,s,.5)*.93; id+=45.; } }
   }
   if(m==1){ vec3 h=normalize(uSun+e); c=mix(c,vec3(1.),smoothstep(.93,.95,dot(n,h))*.85*(1.-uSoot)); }
-  float rim=1.-max(0.,dot(n,e)); c+=smoothstep(.62,.7,rim)*step(.05,dot(n,uSun))*s*.09*(1.-uSoot);
+  float rim=1.-max(0.,dot(n,e)), edge=smoothstep(.60,.68,rim)*step(.05,dot(n,uSun))*s*(1.-uSoot); c=mix(c,min(vec3(1.),c*1.22+vec3(.20,.15,.05)),edge*.8);
   // frozen: blue all over, snow on whatever faces up, and a glint
   if(uIce>0.){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,mix(vec3(.30,.62,.80),vec3(.82,.97,1.),l*1.25),uIce*.8); c=mix(c,vec3(1.),uIce*smoothstep(.45,.6,n.z+.16*sin(vR.x*31.+vG)*sin(vR.y*27.+vR.z*23.))*.9); c=mix(c,vec3(1.),uIce*step(.9,dot(n,normalize(uSun+e)))*.8); }
   out_(c,n,vP,id);
@@ -67,6 +67,8 @@ const SHADERS = (H) => {
     vec3 clay=mix(vec3(.93,.50,.25),vec3(.88,.44,.22),step(.5,fract(p.x*.5+.25)));                       // raked in strips
     float inl=step(abs(p.x),${COURT.W.toFixed(1)})*step(abs(p.y),${COURT.L.toFixed(1)}); clay=mix(clay,clay*vec3(1.06,.93,.86),inl); clay=mix(clay,vec3(.98,.66,.36),smoothstep(.60,.68,t2.g)*.55);
     vec3 a=mix(sand,clay,court); float s=sunlit(vP,vec3(0.,0.,1.));
+    // small clouds pass over the desert, never over the court: there only the own shadow counts
+    float cs=texture(uN,p*.0085+vec2(uTime*.0042,uTime*.0016)).g*.7+texture(uN,p*.024+vec2(uTime*.006,0.)).g*.3; s*=1.-.6*smoothstep(.56,.62,cs)*smoothstep(10.,19.,max(abs(p.x),abs(p.y)-7.));
     // chalk, worn where they run
     vec2 q=abs(p); float ln=0., W=${COURT.W.toFixed(1)}, L=${COURT.L.toFixed(1)}, S=${COURT.BOX.toFixed(1)}; ln=max(ln,seg(q.x-W,.055,aa)*step(q.y,L+.055)); ln=max(ln,seg(q.y-L,.07,aa)*step(q.x,W+.055)); ln=max(ln,seg(q.y-S,.05,aa)*step(q.x,W)); ln=max(ln,seg(p.x,.05,aa)*step(q.y,S)); ln=max(ln,seg(p.x,.05,aa)*step(abs(q.y-L+.15),.15));
     a=mix(a,vec3(1.,.97,.9),ln*smoothstep(.24,.34,t2.g+.12)*.95);
@@ -100,14 +102,14 @@ const SHADERS = (H) => {
     if(el<h2){ c=mix(vec3(.93,.52,.34),vec3(.99,.65,.38),step(.5,fract(el*55.+.12*sin(az*27.)))); if(el>h2-px*2.) c=ink; } if(el<h1){ c=vec3(1.,.80,.47); if(el>h1-px*1.8) c=ink*1.6; }
     oC=vec4(c*(1.-uDark),1.); oG=vec4(0.,0.,300.,-2.); }`;
   const QUAD = H + `out vec2 v; void main(){ v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,0.,1.); }`;
-  const INKFS = H + `in vec2 v; out vec4 o; uniform sampler2D uC,uG; uniform vec2 uPx,uOff,uScale; uniform float uW,uFlash; uniform sampler2D uN;
+  const INKFS = H + `in vec2 v; out vec4 o; uniform sampler2D uC,uG; uniform vec2 uPx,uOff,uScale; uniform float uW,uFlash,uCorner; uniform sampler2D uN;
   void main(){ vec2 uv=uOff+v*uScale; vec4 g=texture(uG,uv); float e=0., nd=g.z; vec2 lo=uOff+uPx, hi=uOff+uScale-uPx;
     float w=uW*mix(1.45,.78,smoothstep(8.,52.,g.z));
     if(g.w>-1.5||g.w<-1.5){ for(int i=0;i<8;i++){ float a=float(i)*.7854; vec4 h=texture(uG,clamp(uv+vec2(cos(a),sin(a))*uPx*w,lo,hi)); if(h.w==-1.||g.w==-1.) continue; nd=min(nd,h.z); float d=abs(h.z-g.z), k=0.;
         if(abs(h.w-g.w)>.25) k=1.; else if(g.w>-1.5){ bool gr=g.w<1.5; k=smoothstep(gr?.10:.03,gr?.16:.05,d/min(h.z,g.z)); if(!gr){ vec3 a1=vec3(g.xy,sqrt(max(0.,1.-dot(g.xy,g.xy)))), b1=vec3(h.xy,sqrt(max(0.,1.-dot(h.xy,h.xy)))); k=max(k,1.-smoothstep(.35,.62,dot(a1,b1))); } } e+=k; } }
     e=clamp(e*.42,0.,1.)*mix(1.,.42,smoothstep(38.,95.,nd));
     // the colour plates never sit quite where the ink does
-    vec2 m=uPx*vec2(.9,-.6)*step(2.,uW*1.6); vec3 c=vec3(texture(uC,clamp(uv+m,lo,hi)).r,texture(uC,uv).g,texture(uC,clamp(uv-m,lo,hi)).b); float pap=texture(uN,gl_FragCoord.xy/vec2(311.,287.)).a; c*=.975+.03*pap; c=mix(c,vec3(1.,.97,.86),uFlash);
+    vec2 m=uPx*vec2(.9,-.6)*step(2.,uW*1.6); vec3 c=vec3(texture(uC,clamp(uv+m,lo,hi)).r,texture(uC,uv).g,texture(uC,clamp(uv-m,lo,hi)).b); float pap=texture(uN,gl_FragCoord.xy/vec2(311.,287.)).a; c*=.975+.03*pap; if(uCorner>0.){ vec2 k=(v-.5)*vec2(1.5,1.25); float h=dot(k,k)-.50, pd=max(4.,uW*3.4); vec2 df=fract(mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy/pd)-.5; if(h>0.) c*=mix(vec3(1.),vec3(.70,.56,.74),uCorner*(1.-smoothstep(-.16,.16,length(df)*1.4142-h*1.5))); } c=mix(c,vec3(1.,.97,.86),uFlash);
     o=vec4(mix(c,vec3(.125,.075,.11),e),dot(c,vec3(.3,.6,.1))*(1.-e)); }`;
   // to the screen: smooths the steps; uPoly cuts a slanted panel out, with paper and ink around it
   const FINAL = H + `in vec2 v; out vec4 o; uniform sampler2D uC; uniform vec2 uPx,uOff,uScale,uRect; uniform vec4 uPoly; uniform float uEdge;
@@ -212,7 +214,8 @@ const View = {
   // ink and the way to the screen. r: where it is in the target; panel: { poly: [x bottom left, x top left, x bottom right, x top right] in shares of the rectangle, edge }
   print(r, panel) {
     const gl = this.gl, K = this.K, T = this.T, o = [r.x / T.w, r.y / T.h], s = [r.w / T.w, r.h / T.h], kx = this.cv.width / T.w, ky = this.cv.height / T.h;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.8, 1.75 * T.h / 1080)); K.f1('uFlash', panel ? 0 : this.flash); K.tri();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.6, 1.75 / 1080 * Math.min(T.h, T.w * 0.9, panel ? Math.max(r.h * 2.5, T.h * 0.42) : 1e9)));   // a small picture gets a finer pen
+    K.f1('uFlash', panel ? 0 : this.flash); K.f1('uCorner', panel || this.bare ? 0 : 1); K.tri();
     const d = [r.x * kx, r.y * ky, r.w * kx, r.h * ky].map(Math.round); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(...d); gl.scissor(...d); K.use(this.prog('final')); K.tex(0, 'uC', T.i); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f2('uRect', d[2], d[3]); K.f1('uEdge', panel ? panel.edge * this.cv.height / 1080 : 0); if (panel) K.f4('uPoly', ...panel.poly); K.tri(); gl.disable(gl.SCISSOR_TEST);
   },
   floor() {

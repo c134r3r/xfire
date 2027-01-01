@@ -4,19 +4,20 @@ suite(async ({ ok, open, start, frames }) => {
   const p = await open({ viewport: { width: 1280, height: 720 } });
   await start(p);
   // music: after the tab slept for 10 s, no burst and still in phase
+  await p.evaluate(() => { Music.on = true; Snd.muted = false; Music.start(); });
+  await p.waitForFunction(() => Music.band.playing);
   const m = await p.evaluate(() => {
-    clearInterval(Music.timer);
-    const ac = Snd.ac, plays = [], o = Music.play;
-    Music.play = (s, t) => plays.push([s, t - ac.currentTime]);
-    Music.on = true; Snd.muted = false; Music.tick(); plays.length = 0;
-    const n0 = Music.next, s0 = Music.step;
-    Music.next -= 10; Music.tick();
-    const dur = plays.length > 1 ? plays[1][1] - plays[0][1] : 0;
-    const r = { state: ac.state, n: plays.length, min: Math.min(...plays.map((q) => q[1])), dur, phase: Math.abs((Music.next - (n0 - 10)) / dur - (Music.step - s0)) };
-    Music.play = o; return r;
+    const b = Music.band, ac = Snd.ac, plays = [], o = b.beat; clearInterval(b.timer);
+    b.beat = (t) => plays.push([b.k, t - ac.currentTime]);
+    b.tick(); plays.length = 0;
+    const at = b.at, k = b.k, dur = 15 / b.song.bpm;
+    b.at -= 10; b.tick();
+    const steps = Math.round((b.at - (at - 10)) / dur);
+    const r = { state: ac.state, n: plays.length, min: Math.min(...plays.map((q) => q[1])), dur, phase: ((k + steps) % 16) - (b.k % 16) };
+    b.beat = o; return r;
   });
-  ok('music catches up without a burst', m.n > 0 && m.n <= Math.ceil(0.7 / m.dur) + 1 && m.min > -0.06, m);
-  ok('music stays in phase', m.phase < 0.01, m.phase);
+  ok('music catches up without a burst', m.n > 0 && m.n <= Math.ceil(0.4 / m.dur) + 1 && m.min > -0.06, m);
+  ok('music stays in phase', m.phase === 0, m.phase);
 
   const fight = async (veh) => {
     await p.evaluate((veh) => {

@@ -15,6 +15,7 @@ const Snd = {
     comp.connect(ac.destination);
     this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.8; this.master.connect(comp);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    Band.space(ac, this.sfx, this.master, 0.22, { size: 2.4, bright: 0.3 }); Band.ask([['blast'], ['gun'], ['rifle']]);   // a wide plain answers every shot
     const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = b;
@@ -54,6 +55,8 @@ const Snd = {
   // ---- battle ----
   rifle(p = 0, v = 1) {
     if (!this.ok('rifle', 0.035)) return;
+    Music.warm(0.02);
+    if (Band.noise(this.ac, this.sfx, 'rifle', 0.34 * v, p)) return;
     const t = this.ac.currentTime, o = this.pan(p);
     this.noise(o, t, 0.05, 3800, 1500, 0.9, 0.5 * v);
     this.noise(o, t, 0.28, 900, 160, 0.8, 0.35 * v);
@@ -61,18 +64,22 @@ const Snd = {
   },
   mg(p = 0) {
     if (!this.ok('mg', 0.06)) return;
+    if (Band.noise(this.ac, this.sfx, 'rifle', 0.26, p, 1.25)) return;
     const t = this.ac.currentTime, o = this.pan(p);
     this.noise(o, t, 0.04, 3000, 1200, 1, 0.32);
     this.tone(o, t, 0.06, 180, 70, 0.18, 'square');
   },
   volley(p = 0) {
     const t = this.ac && this.ac.currentTime; if (!t) return;
+    if (Band.noise(this.ac, this.sfx, 'rifle', 0.4, p, 0.9)) { for (let i = 0; i < 5; i++) Band.noise(this.ac, this.sfx, 'rifle', 0.3, p + rand(-0.3, 0.3), rand(0.85, 1.1), rand(0, 0.16)); return; }
     const o = this.pan(p);
     for (let i = 0; i < 6; i++) { const d = t + rand(0, 0.14); this.noise(o, d, 0.06, 3500, 1300, 0.9, 0.35); this.noise(o, d, 0.5, 700, 120, 0.7, 0.3); }
     this.tone(o, t, 0.4, 110, 40, 0.5);
   },
   cannon(p = 0) {
     if (!this.ok('cannon', 0.08)) return;
+    Music.warm(0.1);
+    if (Band.noise(this.ac, this.sfx, 'gun', 0.6, p)) return;
     const t = this.ac.currentTime, o = this.pan(p);
     this.tone(o, t, 0.5, 90, 30, 0.9);
     this.noise(o, t, 0.12, 2200, 500, 0.7, 0.7);
@@ -85,6 +92,8 @@ const Snd = {
   },
   boom(p = 0, size = 1) {
     if (!this.ok('boom', 0.05)) return;
+    Music.warm(0.1);
+    if (Band.noise(this.ac, this.sfx, 'blast', 0.66 * Math.min(1.25, size), p, 1.12 - 0.2 * size)) return;
     const t = this.ac.currentTime, o = this.pan(p);
     this.tone(o, t, 0.7 * size, 70, 24, 1.1 * Math.min(1.2, size));
     this.noise(o, t, 0.25, 2400, 300, 0.6, 0.8 * size);
@@ -127,109 +136,94 @@ const Snd = {
 };
 
 // ============================================================
-// Music: three slow, quiet pieces synthesized live, one per mood.
-//  menu   "Ashes"     - 54 bpm, D minor: drone, slow pad, sparse bell plucks, wind
-//  map    "Pipelines" - 70 bpm, A minor: soft pulse bass, pad chords, brushed beat
-//  battle "Dust Line" - 84 bpm, E minor: war drums, distant artillery, low ostinato
+// Music: three pieces for the shared band (shared/band.js), which plays them as a small
+// orchestra far away. They change at the end of a bar.
+//  menu   "Ashes"     - 58 bpm, D minor: strings, one cello, a harp, a gun beyond the horizon
+//  map    "Pipelines" - 76 bpm, A minor: a lonely guitar over harp, brushes and bass
+//  battle "Dust Line" - 96 bpm, E minor: bows that bite, war drums, horns; the choir and the
+//                       big drums come when both lines are shooting (Music.heat)
 // ============================================================
-const SONGS = {
-  menu: { bpm: 54, chords: [[38, 45, 50, 53], [34, 41, 46, 50], [36, 43, 48, 52], [33, 40, 45, 49]], bell: [62, 65, 69, 67, 65, 62, 60, 57], cutoff: 700 },
-  map: { bpm: 70, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [36, 43, 48, 52], [43, 50, 55, 59]], bell: [69, 72, 76, 74, 72, 69, 67, 64], cutoff: 1100 },
-  battle: { bpm: 84, chords: [[40, 47, 52, 55], [40, 47, 52, 55], [36, 43, 48, 52], [38, 45, 50, 54]], bell: [64, 67, 71, 67, 66, 64, 62, 59], cutoff: 900 }
+Band.songs = {
+  menu: {
+    bpm: 58, v: 0.8, form: 'AABA', echo: 3,
+    sec: { A: 'Dm Dm Bb Bb Gm Gm A A', B: 'Bb C Dm Dm Bb C Dm A' },
+    t: [
+      { i: 'strings', as: 'chord', o: 57, p: 'x_______________', v: 0.3, r: 0.6, a: 0.9 },
+      { i: 'brass', o: 38, p: '0_______________', v: 0.51, r: 0.5, a: 1.1, rel: 0.8 },
+      { i: 'strings', v: 0.51, r: 0.5, pan: -0.15, a: 0.18, l: {
+        A: 'd4:12 e4:4 | f4:16 | f4:12 g4:4 | d4:16 | bb3:8 d4:8 | g4:12 f4:4 | e4:16 | a3:16',
+        B: 'f4:8 bb4:8 | g4:8 e4:8 | a4:12 f4:4 | d4:16 | d5:12 bb4:4 | c5:8 g4:8 | a4:16 | e4:8 c#4:8' } },
+      { i: 'pluck', as: 'arp', o: 62, p: '0...2...4...2... 1...2...3.......', v: 0.8, r: 0.6, d: 0.35, pan: 0.35 },
+      { i: 'bell', as: 'arp', o: 74, p: '........2.......', ev: 2, ph: 1, v: 0.67, r: 0.8, d: 0.4, pan: -0.4 },
+      { i: 'choir', as: 'chord', o: 64, p: 'x_______________', v: 0.29, r: 0.7, a: 0.9, in: 'B' },
+      { i: 'taiko', p: 'x.........-.....', ev: 4, ph: 3, v: 0.35, r: 0.8 },
+      { i: 'sub', p: 'x...............', ev: 8, v: 0.18, r: 0.6 }
+    ]
+  },
+  map: {
+    bpm: 76, v: 0.8, form: 'AABA', echo: 3,
+    sec: { A: 'Am Am F F C C G G', B: 'Dm Dm Am Am F G E E' },
+    t: [
+      { i: 'pluck', as: 'arp', o: 60, p: '0.2.3.2.4.2.3.2. 0.2.3.2.4.3.2.1.', v: 0.57, r: 0.4, d: 0.2, pan: 0.3 },
+      { i: 'pad', as: 'chord', o: 57, p: 'x_______________', v: 0.35, r: 0.5 },
+      { i: 'bass', o: 33, p: '0_____0_0_____7_', v: 0.4, r: 0.1 },
+      { i: 'twang', v: 0.9, r: 0.55, d: 0.35, pan: -0.15, l: {
+        A: 'e5:6 d5:2 c5:8 | a4:12 c5:4 | c5:6 b4:2 a4:8 | f4:16 | g4:6 a4:2 c5:8 | e5:12 d5:4 | d5:6 c5:2 b4:8 | g4:16',
+        B: 'f5:6 e5:2 d5:8 | a4:8 d5:8 | e5:6 d5:2 c5:8 | a4:16 | c5:4 d5:4 f5:8 | d5:4 e5:4 g5:8 | g#5:16 | e5:8 b4:8' } },
+      { i: 'strings', as: 'chord', o: 69, p: 'x_______________', v: 0.31, r: 0.6, a: 0.8, in: 'B' },
+      { i: 'kick', p: 'x.........o.....', v: 0.53, r: 0.15 },
+      { i: 'brush', p: '....x.......x... ....x.......x.-.', v: 0.72, r: 0.25, pan: -0.2 },
+      { i: 'shaker', p: '-.o.-.o.-.o.-.oo', v: 0.8, pan: 0.4, r: 0.1 },
+      { i: 'rim', p: '..........x..... ......x.........', v: 0.8, r: 0.5, d: 0.3, pan: 0.5 }
+    ]
+  },
+  battle: {
+    bpm: 96, v: 0.9, form: 'AABACB', echo: 3,
+    sec: { A: 'Em Em C D Em Em C B', B: 'Am Am Em Em C D B B', C: 'Em F Em F C D B B' },
+    t: [
+      { i: 'spic', o: 40, p: '0.00.000.0000.35 0.00.000.0007.53', v: 0.55, r: 0.25, pan: 0.15 },
+      { i: 'spic', o: 52, p: '0...7...0...3...', v: 0.69, r: 0.3, pan: -0.3 },
+      { i: 'strings', as: 'chord', o: 59, p: 'x_______________', v: 0.32, r: 0.5 },
+      { i: 'bass', o: 28, p: '0_______0_____0_', v: 0.38, r: 0.1 },
+      { i: 'taiko', p: '0..7..0.0..7..e. 0..7..0.0.7.7.ee', f: '0.0.7.7.e.e.0000', v: 0.18, r: 0.35 },
+      { i: 'snare', p: 'o--ox---o--ox-o- o--ox---o-oxx-xx', v: 0.34, r: 0.3, pan: 0.25 },
+      { i: 'brass', v: 0.51, r: 0.45, pan: -0.1, l: {
+        A: 'e4:8 b4:8 | g4:12 f#4:4 | e4:8 c5:8 | a4:12 f#4:4 | e4:8 b4:8 | d5:12 b4:4 | c5:8 g4:8 | f#4:8 d#4:8',
+        B: 'a4:8 c5:8 | e5:12 d5:4 | b4:16 | g4:16 | c5:8 e5:8 | d5:8 f#5:8 | b4:16 | d#5:16',
+        C: 'e4:16 | f4:8 a4:8 | e4:16 | c5:8 a4:8 | g4:8 c5:8 | a4:8 d5:8 | b4:8 f#4:8 | b4:16' } },
+      { i: 'braam', o: 28, p: '0_______________', ev: 8, v: 0.41, r: 0.4, at: 0.5 },
+      { i: 'kick', p: 'x.....x.x.......', v: 0.41, r: 0.1, at: 0.5 },
+      { i: 'crash', p: 'x...............', ev: 4, v: 0.48, r: 0.3, at: 0.5 },
+      { i: 'choir', as: 'chord', o: 64, p: 'x_______________', v: 0.29, r: 0.6, at: 0.5 },
+      { i: 'chug', o: 28, p: '0.00.000.0000.35 0.00.000.0007.53', v: 0.35, r: 0.1, at: 0.5 }
+    ]
+  }
 };
-const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const Music = {
-  bus: null, mode: 'menu', step: 0, next: 0, timer: null, rev: null,
+  bus: null, band: null, mode: 'menu', heat: 0, shot: 0, cool: 0,
   on: (() => { try { return localStorage.getItem('dustline_music') !== '0'; } catch { return true; } })(),
   start() {
     Snd.init();
     const ac = Snd.ac;
     if (!ac) return;
-    if (!this.bus) {
-      this.bus = ac.createGain(); this.bus.gain.value = 0;
-      // a long dark reverb makes everything sit far back
-      const len = ac.sampleRate * 3.2, ir = ac.createBuffer(2, len, ac.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-      this.rev = ac.createConvolver(); this.rev.buffer = ir;
-      const wet = ac.createGain(); wet.gain.value = 0.55;
-      this.dry = ac.createGain(); this.dry.gain.value = 0.7;
-      this.lp = ac.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 2400;
-      this.dry.connect(this.lp); this.rev.connect(wet); wet.connect(this.lp); this.lp.connect(this.bus); this.bus.connect(Snd.master);
-      this.next = ac.currentTime + 0.1;
-      this.timer = setInterval(() => this.tick(), 60);
-    }
+    if (!this.bus) { this.bus = ac.createGain(); this.bus.gain.value = 0; this.bus.connect(Snd.master); this.band = new Band(ac, this.bus, { songs: Band.songs, size: 3.2, bright: 0.32 }); }
     this.apply();
   },
-  setMode(m) { if (this.mode !== m) { this.mode = m; this.step = 0; } this.apply(); },
+  setMode(m) { this.mode = m; if (m !== 'battle') this.heat = 0; this.apply(); },
+  // every shot warms it up; a quarter of a minute of silence and only the bows are left
+  warm(v) {
+    if (this.mode !== 'battle' || !this.band) return;
+    const t = performance.now() / 1000, was = this.heat; this.heat = Math.min(1, this.heat * Math.exp((this.shot - t) / 14) + v); this.shot = t;
+    if (was <= 0.5 && this.heat > 0.5) this.band.level(1, 1);
+    clearTimeout(this.cool); this.cool = setTimeout(() => { this.heat = 0; this.band.level(0, 1.6); }, 15000);
+  },
   apply() {
     this.label();
     if (!this.bus) return;
-    const v = (!this.on || Snd.muted) ? 0 : this.mode === 'battle' ? 0.5 : 0.42;
-    this.bus.gain.setTargetAtTime(v, Snd.ac.currentTime, 0.6);
+    const v = (!this.on || Snd.muted) ? 0 : this.mode === 'battle' ? 0.38 : 0.42;
+    this.bus.gain.setTargetAtTime(v, Snd.ac.currentTime, 0.4);
+    if (v) { this.band.level(this.heat > 0.5 ? 1 : 0, 1); this.band.play(this.mode); } else this.band.stop(0.4);
   },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
-  toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch { /* blocked by the browser: play on without it */ } this.apply(); },
-  send(node, wet = 1) { node.connect(this.dry); if (wet) node.connect(this.rev); },
-  env(t, a, h, r, v) { const g = Snd.ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.setValueAtTime(v, t + a + h); g.gain.exponentialRampToValueAtTime(0.0001, t + a + h + r); return g; },
-  osc(type, f, t, dur, out, detune = 0) { const o = Snd.ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(out); o.start(t); o.stop(t + dur + 0.1); return o; },
-  pad(notes, t, dur, cutoff, vol) {
-    const f = Snd.ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7;
-    f.frequency.setValueAtTime(cutoff * 0.5, t); f.frequency.linearRampToValueAtTime(cutoff, t + dur * 0.5); f.frequency.linearRampToValueAtTime(cutoff * 0.6, t + dur);
-    const g = this.env(t, dur * 0.35, dur * 0.3, dur * 0.5, vol);
-    f.connect(g); this.send(g);
-    for (const n of notes) { this.osc('sawtooth', mtof(n), t, dur * 1.2, f, -7); this.osc('sawtooth', mtof(n), t, dur * 1.2, f, 7); }
-  },
-  bass(n, t, dur, vol) {
-    const f = Snd.ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
-    const g = this.env(t, 0.02, dur * 0.3, dur * 0.7, vol); f.connect(g); this.send(g, 0);
-    this.osc('triangle', mtof(n), t, dur, f); this.osc('sine', mtof(n - 12), t, dur, f);
-  },
-  bell(n, t, vol) {
-    const g = this.env(t, 0.005, 0.02, 2.4, vol); this.send(g);
-    this.osc('sine', mtof(n), t, 2.6, g); this.osc('sine', mtof(n) * 2.76, t, 1.2, this.env(t, 0.005, 0, 0.8, vol * 0.25)).connect(g);
-  },
-  drum(t, f0, vol, dur = 0.6) {
-    const o = Snd.ac.createOscillator(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.45, t + dur);
-    const g = this.env(t, 0.004, 0.02, dur, vol); o.connect(g); this.send(g, 0.6); o.start(t); o.stop(t + dur + 0.1);
-  },
-  noise(t, dur, freq, vol, q = 0.8) {
-    const s = Snd.ac.createBufferSource(); s.buffer = Snd.noiseBuf;
-    const f = Snd.ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-    const g = this.env(t, dur * 0.3, 0, dur * 0.7, vol); s.connect(f); f.connect(g); this.send(g); s.start(t, Math.random()); s.stop(t + dur + 0.1);
-  },
-  // schedule 16th steps a little ahead of time
-  tick() {
-    const ac = Snd.ac;
-    if (!ac || !this.on || Snd.muted) { if (ac) this.next = ac.currentTime + 0.1; return; }
-    const dur = 60 / SONGS[this.mode].bpm / 4;
-    // a throttled background tab wakes up late: skip the steps it missed instead of
-    // firing hundreds of past-due notes at once (and keep the bar position)
-    if (this.next < ac.currentTime - 0.05) { const skip = Math.ceil((ac.currentTime - this.next) / dur); this.step += skip; this.next += skip * dur; }
-    while (this.next < ac.currentTime + 0.6) { this.play(this.step, this.next); this.next += dur; this.step++; }
-  },
-  play(st, t) {
-    const S = SONGS[this.mode], beat = 60 / S.bpm, bar = beat * 4;
-    const s16 = st % 16, barN = Math.floor(st / 16), ch = S.chords[Math.floor(barN / 2) % 4];
-    if (this.mode === 'menu') {
-      if (s16 === 0 && barN % 2 === 0) { this.pad(ch, t, bar * 2, S.cutoff, 0.035); this.bass(ch[0] - 12, t, bar * 2, 0.12); }
-      if (s16 === 0) this.noise(t, bar, 400, 0.05, 0.4);                 // wind
-      if ((s16 === 0 || s16 === 10) && Math.random() < 0.6) this.bell(S.bell[(barN * 2 + (s16 ? 1 : 0)) % 8], t, 0.05);
-      if (s16 === 8 && barN % 4 === 3) this.drum(t, 55, 0.25, 1.6);       // far-off gun
-    } else if (this.mode === 'map') {
-      if (s16 === 0 && barN % 2 === 0) this.pad(ch, t, bar * 2, S.cutoff, 0.028);
-      if (s16 % 4 === 0 || s16 === 14) this.bass(ch[0] - 12, t, beat * 0.9, s16 % 8 === 0 ? 0.14 : 0.09);
-      if (s16 === 0 || s16 === 8) this.drum(t, 70, 0.22, 0.5);
-      if (s16 === 4 || s16 === 12) this.noise(t, 0.25, 2600, 0.04, 1.2);  // brush
-      if (s16 % 2 === 0) this.noise(t, 0.06, 7000, 0.012, 2);
-      if (s16 === 6 && Math.random() < 0.5) this.bell(S.bell[(barN + st) % 8], t, 0.035);
-    } else {
-      if (s16 === 0 && barN % 2 === 0) this.pad(ch, t, bar * 2, S.cutoff, 0.03);
-      // low string ostinato
-      if (s16 % 2 === 0) this.bass(ch[0] - 12 + ([0, 0, 7, 0, 3, 0, 7, 10][(s16 / 2) | 0]), t, beat * 0.45, 0.08);
-      // war drums
-      if ([0, 3, 6, 8, 11, 14].includes(s16)) this.drum(t, s16 === 0 || s16 === 8 ? 62 : 95, s16 === 0 || s16 === 8 ? 0.32 : 0.14, 0.45);
-      if (s16 === 12) this.noise(t, 0.3, 1800, 0.05, 1);
-      if (s16 === 0 && barN % 4 === 2) { this.drum(t, 40, 0.3, 2.2); this.noise(t, 2, 220, 0.08, 0.5); }   // distant artillery
-    }
-  }
+  toggle() { this.on = !this.on; try { localStorage.setItem('dustline_music', this.on ? '1' : '0'); } catch { /* blocked by the browser: play on without it */ } this.apply(); }
 };

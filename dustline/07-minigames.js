@@ -24,7 +24,7 @@ const Mini = {
     this.p = { x: this.spawn.x, y: this.spawn.y, vx: 0, vy: 0, ground: false, duck: false, face: 1, cool: 0, inv: 1.5, walk: 0, dead: 0 };
     this.cam = this.spawn.x - 300;
     this.buildSky();
-    this.banner(opt.kind === 'convoy' ? 'REACH THE CAB' : 'BLOW THE CORE', opt.kind === 'convoy' ? 'Duck under the gantries, grab oil drums' : 'Clear the nests, hold E at the blast door');
+    this.banner(opt.kind === 'convoy' ? 'REACH THE CAB' : 'BLOW THE CORE', opt.kind === 'convoy' ? 'Duck under the gantries, grab oil drums' : 'Clear the nests, ' + (TOUCH ? 'stop' : 'hold E') + ' at the blast door');
   },
   banner(a, b) { this.msg = { a, b, t: 0 }; },
 
@@ -98,9 +98,9 @@ const Mini = {
     this.updateEnemies(dt);
     this.updateBullets(dt);
     // camera leads the runner
-    const want = p.x - 340 + p.face * 60;
+    const vw = this.vw || 1200, want = p.x - Math.min(340, vw * 0.36) + p.face * Math.min(60, vw * 0.07);
     this.cam += (want - this.cam) * Math.min(1, dt * 4);
-    this.cam = clamp(this.cam, -100, this.len - 900);
+    this.cam = clamp(this.cam, -100, this.len - Math.min(900, vw));
   },
   // trailers only bob in the picture; collision stays on the fixed deck, so
   // ground contact (and ducking) cannot flicker at high frame rates
@@ -142,7 +142,7 @@ const Mini = {
     }
     if (Math.abs(p.vx) > 20 && p.ground) p.walk += dt * Math.abs(p.vx) / 26;
     p.cool -= dt; p.inv -= dt;
-    if (k.KeyF || k.KeyJ || k.Enter) this.shoot();
+    if (k.KeyF || k.KeyJ || k.Enter || (TOUCH && this.foeAhead(tx))) this.shoot();
     // fell between trailers or off the world
     if (p.y > MG_H + 60) return this.die('FELL UNDER THE WHEELS');
     // gantries take the head off anyone standing on a trailer
@@ -160,7 +160,7 @@ const Mini = {
     if (this.kind === 'convoy' && p.surf === this.solids.find((s) => s.car === this.goal) && p.ground) return this.finish(true, 'CONVOY STOPPED');
     if (this.kind === 'bunker') {
       const atDoor = Math.abs(p.x - (this.door.x - 10)) < 40 && p.ground && p.y >= this.road - 2;
-      if (atDoor && k.KeyE) {
+      if (atDoor && (k.KeyE || (TOUCH && !tx))) {
         this.plant += dt;
         if (Math.random() < dt * 8) Snd.click();
         if (this.plant >= 1.6) {
@@ -171,6 +171,17 @@ const Mini = {
       } else this.plant = Math.max(0, this.plant - dt * 2);
       for (const c of this.checkpoints) if (p.x > c) this.spawn = { x: c, y: this.road };
     }
+  },
+  // a thumb has enough to do with running: whoever stands in the line of fire is shot at
+  foeAhead(tx) {
+    const p = this.p, y = p.y - (p.duck ? 18 : 32), reach = Math.min(560, (this.vw || 1200) * 0.72); let back = false;
+    for (const e of this.enemies) {
+      const dx = e.x - p.x, d = Math.abs(dx); if (!e.alive || d > reach || y <= e.y - 50 || y >= e.y) continue;
+      if (this.solids.some((s) => s.h > 30 && y > s.y && y < s.y + s.h && Math.min(p.x, e.x) < s.x + s.w && Math.max(p.x, e.x) > s.x)) continue;
+      if (dx * p.face > 0) return true; back = true;
+    }
+    if (back && !tx) { p.face = -p.face; return true; }
+    return false;
   },
   shoot() {
     const p = this.p;
@@ -194,7 +205,7 @@ const Mini = {
       }
       const dx = p.x - e.x, dist = Math.abs(dx);
       e.face = dx > 0 ? 1 : -1;
-      if (p.dead > 0 || dist > 520) continue;      // only what is on screen shoots
+      if (p.dead > 0 || dist > Math.min(520, (this.vw || 1200) * 0.62)) continue;      // only what is on screen shoots
       e.cool -= dt;
       if (e.cool <= 0) {
         if (e.kind === 'mg') {
@@ -345,7 +356,7 @@ const Mini = {
   },
   glow(g, x, y, r, col, a) { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.35, `rgba(${col},${a * 0.36})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); },
   draw(ctx, w, h, time) {
-    const z = h / MG_H, p = this.p;
+    const z = h / MG_H, p = this.p; this.vw = w / z;
     if (!this.bd || this.bd.w !== w || this.bd.h !== h) this.renderBackdrop(w, h);
     const bd = this.bd, run = this.kind === 'convoy' ? this.t * 160 : 0;
     ctx.save();
@@ -475,7 +486,7 @@ const Mini = {
         for (const q of [172, 284, 396]) this.glow(g, s.x + q, R - 145, 60, '255,150,70', 0.22);
         this.glow(g, s.x + 262, s.y - 122, 18, '255,60,40', pulse * 0.9);
         g.restore();
-        if (!this.done && this.plant <= 0) this.pointer(g, s.x + 35, R - 152, Math.abs(this.p.x - d.x + 10) < 40 ? 'HOLD E' : 'BLAST DOOR', time);
+        if (!this.done && this.plant <= 0) this.pointer(g, s.x + 35, R - 152, Math.abs(this.p.x - d.x + 10) < 40 ? (TOUCH ? 'STAY HERE' : 'HOLD E') : 'BLAST DOOR', time);
         continue;
       }
       Art.draw(g, s.kind, s.x, s.kind.startsWith('deck') ? s.y : s.y + s.h);
@@ -522,9 +533,9 @@ const Mini = {
     const plate = (x, y, w2, h2, c = 10) => { ctx.fillStyle = 'rgba(19,15,13,0.86)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w2, y); ctx.lineTo(x + w2, y + h2 - c); ctx.lineTo(x + w2 - c, y + h2); ctx.lineTo(x, y + h2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,240,220,0.13)'; ctx.lineWidth = 1; ctx.stroke(); };
     // left: what and where
     ctx.font = `700 22px ${FONT_HD}`; const nameW = Math.max(150, ctx.measureText(this.opt.title || '').width + 30);
-    plate(20, 14, nameW, 56); text(this.kind === 'convoy' ? 'Convoy raid' : 'Bunker assault', 34, 34, 15, DIM, 'left', 500); text(this.opt.title || '', 34, 58, 22, INK, 'left', 700);
+    if (!TOUCH) plate(20, 14, nameW, 56), text(this.kind === 'convoy' ? 'Convoy raid' : 'Bunker assault', 34, 34, 15, DIM, 'left', 500), text(this.opt.title || '', 34, 58, 22, INK, 'left', 700);
     // centre: the way still to go, with every trailer / checkpoint marked
-    const bw = Math.min(420, cw * 0.32), bx = cw / 2 - bw / 2, end = this.kind === 'convoy' ? this.goal.x + 40 : this.door.x, prog = clamp(this.p.x / end, 0, 1);
+    const tall = cw < 560, bw = tall ? cw - 104 : Math.min(420, cw * 0.32), bx = tall ? 78 : cw / 2 - bw / 2, end = this.kind === 'convoy' ? this.goal.x + 40 : this.door.x, prog = clamp(this.p.x / end, 0, 1);
     plate(bx - 16, 14, bw + 32, 56);
     text(this.kind === 'convoy' ? 'To the cab' : 'To the blast door', bx, 34, 15, DIM, 'left', 500);
     ctx.fillStyle = 'rgba(255,240,220,0.14)'; ctx.fillRect(bx, 49, bw, 6);
@@ -535,15 +546,16 @@ const Mini = {
     text(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, bx + bw, 39, 24, left < 15 && Math.floor(time * 2) % 2 ? '#ff5a40' : INK, 'right');
     // right: men left and oil taken
     const lw = this.opt.lives * 24, rw = lw + 128;
-    plate(cw - 20 - rw, 14, rw, 56);
-    for (let i = 0; i < this.opt.lives; i++) { ctx.globalAlpha = i < this.lives ? 1 : 0.2; Sprites.portrait(ctx, 'inf', this.opt.fac, cw - 20 - rw + 12 + i * 24, 22, 22, 40, 0); }
+    const ry = tall ? 78 : 14, re = tall ? 10 : 20;   // upright it goes below the progress plate
+    plate(cw - re - rw, ry, rw, 56);
+    for (let i = 0; i < this.opt.lives; i++) { ctx.globalAlpha = i < this.lives ? 1 : 0.2; Sprites.portrait(ctx, 'inf', this.opt.fac, cw - re - rw + 12 + i * 24, ry + 8, 22, 40, 0); }
     ctx.globalAlpha = 1;
-    text(`+${this.oil}`, cw - 36, 47, 28, '#ffcf6a', 'right'); text('oil', cw - 36, 62, 14, DIM, 'right', 500);
+    text(`+${this.oil}`, cw - re - 16, ry + 33, 28, '#ffcf6a', 'right'); text('oil', cw - re - 16, ry + 48, 14, DIM, 'right', 500);
     // keys
     const hints = [['A D', 'Run'], ['W', 'Jump'], ['S', 'Duck'], ['F', 'Fire']];
     if (this.kind === 'bunker') hints.push(['E', 'Hold to plant']);
     let x = 22;
-    for (const [k, t] of hints) {
+    if (!TOUCH) for (const [k, t] of hints) {
       ctx.font = `600 14px ${FONT_HD}`; const kw = ctx.measureText(k).width + 14;
       ctx.fillStyle = 'rgba(19,15,13,0.82)'; ctx.fillRect(x, ch - 40, kw, 21); ctx.fillStyle = 'rgba(255,240,220,0.32)'; ctx.fillRect(x, ch - 20, kw, 1.5);
       text(k, x + kw / 2, ch - 24.5, 14, INK, 'center'); text(t, x + kw + 7, ch - 24.5, 16, 'rgba(244,235,224,0.85)', 'left', 500);
@@ -560,7 +572,7 @@ const Mini = {
       const on = Math.floor(time * 6) % 2 === 0;
       ctx.fillStyle = on ? '#ffbe3c' : '#d8921e'; ctx.fillRect(cw / 2 - 128, 82, 256, 34);
       ctx.save(); ctx.beginPath(); ctx.rect(cw / 2 - 128, 110, 256, 6); ctx.clip(); ctx.fillStyle = '#1a0f06'; for (let i = -1; i < 24; i++) { ctx.beginPath(); ctx.moveTo(cw / 2 - 128 + i * 12, 116); ctx.lineTo(cw / 2 - 122 + i * 12, 116); ctx.lineTo(cw / 2 - 116 + i * 12, 110); ctx.lineTo(cw / 2 - 122 + i * 12, 110); ctx.fill(); } ctx.restore();
-      text('Low gantry, duck!  S', cw / 2, 104, 21, '#1a0f06', 'center', 700);
+      text(TOUCH ? 'Low gantry, duck!' : 'Low gantry, duck!  S', cw / 2, 104, 21, '#1a0f06', 'center', 700);
     }
     // banner
     if (this.msg) {
@@ -568,7 +580,8 @@ const Mini = {
       ctx.globalAlpha = a;
       const gr = ctx.createLinearGradient(cw / 2 - half, 0, cw / 2 + half, 0); for (const [q, al] of [[0, 0], [0.28, 0.82], [0.72, 0.82], [1, 0]]) gr.addColorStop(q, `rgba(16,11,9,${al})`);
       ctx.fillStyle = gr; ctx.fillRect(cw / 2 - half, y - 54, half * 2, 100);
-      text(this.msg.a, cw / 2, y + 4, 56, this.done && this.res && !this.res.ok ? '#ff8a6a' : '#f8efe3', 'center', 700);
+      ctx.font = `700 56px ${FONT_HD}`; const fit = Math.min(56, 56 * (cw - 24) / ctx.measureText(this.msg.a).width);
+      text(this.msg.a, cw / 2, y + 4, fit, this.done && this.res && !this.res.ok ? '#ff8a6a' : '#f8efe3', 'center', 700);
       text(this.msg.b, cw / 2, y + 30, 17, 'rgba(244,235,224,0.85)', 'center', 500, FONT_UI);
       ctx.globalAlpha = 1;
     }

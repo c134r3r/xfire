@@ -7,9 +7,9 @@
 // into the ground, or into a leg although the crosshair itself lay on the mutant.
 const HINTS = [
   ['Look around: move the mouse', 'Look around: drag across the picture'],
-  ['Find glowing eyes, then right click or F for the scope', 'Find glowing eyes, then tap Scope'],
-  ['Hold your breath: keep Space down', 'Hold your breath: keep Steady down'],
-  ['The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then fire', 'The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then tap Fire']
+  ['Find glowing eyes, then right click or F for the scope', 'Tap a mutant: the scope opens on it'],
+  ['Hold your breath: keep Space down', 'Follow it with the finger. Close to it, the sight slides on and the breath is held'],
+  ['The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then fire', 'The lines under the dot are for the range: 4 means 400 m. Put that line on the target, then tap Fire', 'Now Fire. The rifle allows for distance and wind by itself']
 ];
 // once more, at the first wind: what the ticks to the sides are for
 const WIND_HINT = 'Wind: aim against the arrow. 1 side tick at 400 m for every 5 m/s';
@@ -18,6 +18,7 @@ const Hints = {
   start() { this.windT = 0; if (!store.get('hinted', false)) this.again(); else { this.step = HINTS.length; this.told = true; this.shot = null; } },
   again() { store.set('hinted', true); store.set('windhinted', false); this.windT = 0; this.step = 0; this.told = false; this.did = 0; this.shot = null; },
   next() { this.step++; this.did = 0; },
+  easy() { return !!(window.__longshot && __longshot.Easy && __longshot.Easy.live); },
   // the mutant under the crosshair: its distance, or 0
   under(slack) {
     const e = Game.eye(), [y, p] = Game.aim();
@@ -34,7 +35,7 @@ const Hints = {
     // this.shot: the range, when the crosshair lay on a mutant beyond the zero (no mark used)
     if (name === 'shot' && a === RIFLE) { const [y, p] = Game.aim(), e = Game.eye(), far = add(e, dirOf(y, p), 1000), h = Horde.hit(e, far), c = h && City.cast(e, far); this.shot = h && (!c || h.t < c.t) && h.t * 1000 > 250 ? h.t * 1000 : null; }
     if (name === 'hit' && this.windT > 0 && Game.arm === RIFLE) store.set('windhinted', true);
-    const low = this.shot && (name === 'impact' || (name === 'hit' && a.zone === 'limb'));
+    const low = !this.easy() && this.shot && (name === 'impact' || (name === 'hit' && a.zone === 'limb'));
     if (low && !this.told) { Hud.note('Too low: use mark ' + clamp(Math.round(this.shot / 100), 3, 6), 'hot'); this.told = true; }
     if (name === 'hit' && this.step === 3 && !low && Game.arm === RIFLE) this.next();
     if (name === 'hit' || name === 'impact') this.shot = null;
@@ -43,11 +44,11 @@ const Hints = {
   draw(dt) {
     if (this.step === 1 && Game.aimed() && this.under(0.012)) this.next();
     if (this.step === 2 && Game.aimed() && Game.holding && Game.winded <= 0 && (this.did += dt) > 0.8) this.next();
-    const first = this.step < HINTS.length, wind = !first && Game.arm === RIFLE && Game.aimed() && Math.abs(Game.windTo) > 0 && !store.get('windhinted', false);
+    const first = this.step < HINTS.length, wind = !first && !this.easy() && Game.arm === RIFLE && Game.aimed() && Math.abs(Game.windTo) > 0 && !store.get('windhinted', false);
     // eight seconds in the scope, or a hit, and it has been read
     if (wind && (this.windT += dt) > 8) store.set('windhinted', true);
     const on = Game.state === 'play' && (first || wind);
-    Hud.show('hint', on); if (on) Hud.set('hint', wind ? WIND_HINT : HINTS[this.step][UI.touch ? 1 : 0]);
+    Hud.show('hint', on); if (on) Hud.set('hint', wind ? WIND_HINT : HINTS[this.step][UI.touch ? (this.easy() && HINTS[this.step][2] ? 2 : 1) : 0]);
   }
 };
 
@@ -92,7 +93,7 @@ const Hud = {
   draw(dt) {
     const G = Game, on = G.state === 'play'; this.show('hud', on); this.marker = this.marker > 0 ? Math.max(0, this.marker - dt * 2.5) : Math.min(0, this.marker + dt * 2.5);
     if (on) {
-      Hints.draw(dt);
+      Hints.draw(dt); if (UI.touch && this.pads) this.pads();
       this.set('wave', String(Math.max(1, G.wave))); this.set('left', String(G.alive())); this.set('score', fmt(G.score)); this.set('hp', String(Math.ceil(G.hp))); this.bar('hpBar', G.hp / 100);
       const am = G.reload > 0 ? 'Reloading' : Gear.semi > 0 && G.arm === RIFLE ? 'Semi-auto ' + Gear.semi : ''; this.set('ammoText', am); const mg = G.gunner, size = mg ? 0 : G.magSize(), key = mg ? -1 : size * 100 + G.ammo;
       if (this.texts.am !== key) { this.texts.am = key; const box = this.$.ammo; if (box.children.length !== size) box.innerHTML = '<i></i>'.repeat(size); box.classList.toggle('big', G.arm === ROCKET); [...box.children].forEach((e, i) => e.classList.toggle('on', i < G.ammo)); }

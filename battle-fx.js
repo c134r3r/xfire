@@ -34,7 +34,7 @@ const BattleFX = (() => {
     function init(canvasEl, context) {
         main = context;
         if (typeof Forge === 'undefined') return;
-        F = Forge.create({ source: canvasEl, layer: true, painter: true, absolute: true, maxPixels: touch ? 1.3e6 : 2.6e6, name: 'xfire' });
+        F = Forge.create({ source: canvasEl, layer: true, painter: true, veil: true, absolute: true, maxPixels: touch ? 1.3e6 : 2.6e6, name: 'xfire' });
         if (!F) return;
         ui = document.createElement('canvas');
         ui.style.cssText = 'position:absolute;pointer-events:none;margin:0';
@@ -358,10 +358,13 @@ void main(){
         const H = hour, night = H.night;
         // it never gets so dark that a unit is hard to find
         L.sun = H.sun.map((v) => v + 0.1 * night); L.gamb = H.gamb.map((v) => v * (1 + 0.35 * night)); L.amb = H.amb.map((v, i) => Math.max(v * 1.12, [0.46, 0.5, 0.68][i]));
-        L.partAmb = H.amb; L.sky = H.sky; L.fog = [H.fog * 0.9, H.fog * 0.75, H.fog * 0.6];
+        L.partAmb = H.amb; L.sky = H.sky; L.fog = [H.fog * 0.5, H.fog * 0.36, H.fog * 0.25];
         L.cloud = 0.34 * (1 - night); L.cloudScale = 0.0005; L.wind = [0.75, -0.25]; L.ringSquash = 0.5; L.unitH = 0; L.relief = 1.9; L.rim = 0.9; L.keep = 0.9; L.bloom = 0.62; L.threshold = 0.9;
-        L.vignette = 0.42; L.saturation = 1.02; L.contrast = 0.14; L.grain = 0.022; L.aberration = Math.min(1, (game.shake || 0) * 0.08);
+        L.vignette = 0.42; L.saturation = 1.12; L.contrast = 0.3; L.grain = 0.022; L.aberration = Math.min(1, (game.shake || 0) * 0.08);
         L.sunScreen = [-0.86, -0.4];
+        L.haze = [H.sky[0] * 0.2 + H.sun[0] * 0.05, H.sky[1] * 0.2 + H.sun[1] * 0.042, H.sky[2] * 0.2 + H.sun[2] * 0.03, 0.1];
+        L.shaft = 0.055 * (1 - night); L.shaftTint = H.sun; L.streak = 0.3; L.sharp = 0.2;
+        L.veil = fogCanvas && { src: fogCanvas, x: wx((getMapSize() - fogCanvas.width) / 2), y: wx((getMapSize() - fogCanvas.width) / 2), w: fogCanvas.width * U, h: fogCanvas.width * U, sun: 0.05 * (1 - night * 0.8), amb: [0.017 + 0.004 * (1 - night), 0.018, 0.026] };
         reveal = Math.min(1, reveal + Math.min(dt, 0.05) * 1.3); L.exposure = 1.05 * reveal * reveal * (3 - 2 * reveal);
         for (const d of decalQueue.splice(0, 300)) F.decal(...d);
         lights(night);

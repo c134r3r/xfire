@@ -29,7 +29,7 @@ const Bal = {
     return { o: eye.slice(), v: [d[0] * this.V, d[1] * this.V, d[2] * this.V], ax: wind * this.WIND_PUSH, bal: this, t: 0, p: eye.slice(), q: eye.slice(), dir: d };
   },
   at(b, t) { return [b.o[0] + b.v[0] * t + b.ax * t * t / 2, b.o[1] + b.v[1] * t, b.o[2] + b.v[2] * t - this.G * t * t / 2]; },
-  // where to aim to hit a point that moves with velocity vel: used by the tests, not by the game
+  // where to aim to hit a point that moves with velocity vel: the aim help on phones and the tests use it
   solve(eye, target, vel, wind) {
     let t = len(sub(target, eye)) / this.V, a = [0, 0];
     for (let i = 0; i < 6; i++) {

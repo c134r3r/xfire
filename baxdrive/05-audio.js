@@ -13,7 +13,7 @@ const Snd = {
   ac: null, muted: store.get('mute', false), motors: [],
   init() {
     if (this.ac) { if (this.ac.state === 'suspended' && !UI.paused) this.ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const ac = this.ac = new C(), sr = ac.sampleRate;
-    this.out = ac.createGain(); this.out.gain.value = this.muted ? 0 : 0.8; const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; this.out.connect(c); c.connect(ac.destination); this.fxBus = this.gain(0.9, this.out); this.carBus = this.gain(0.5, this.out); this.musicBus = this.gain(0.42, this.out);
+    this.out = ac.createGain(); this.out.gain.value = this.muted ? 0 : 0.8; const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; this.out.connect(c); c.connect(ac.destination); this.fxBus = this.gain(0.9, this.out); this.carBus = this.gain(0.5, this.out); this.musicBus = this.gain(0.5, this.out);
     this.noise = ac.createBuffer(1, sr * 2, sr); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const cv = this.curve = new Float32Array(513); for (let i = 0; i < 513; i++) cv[i] = Math.tanh((i / 256 - 1) * 3) * 0.85;
     this.loops = {}; for (const w of FIELD) this.loops[w] = this.loop(VOICE[w]); this.stands = this.gain(0, this.out); const s = this.src(this.noise, true), f = this.filt('bandpass', 720, 0.6); s.connect(f); f.connect(this.stands); s.start(); this.squeal = this.gain(0, this.out); const q = this.src(this.noise, true), g = this.filt('bandpass', 1250, 13); q.connect(g); g.connect(this.squeal); q.start(); if (Race.phase !== 'menu') this.cars();
   },
@@ -49,22 +49,71 @@ const Snd = {
     void d;
   }
 };
-// bars of sixteen steps: bass, a twanging lead, drums. Letters are semitones above low E
-const Music = {
-  on: store.get('music', true), at: 0, i: 0,
-  // one tune per track: speed, key, the voices of bass and lead
-  TUNES: {
-    dunes: { bpm: 164, key: 0, low: 'sawtooth', high: 'square', BASS: ['0...0.0.7...5.3.', '0...0.0.7...5.3.', '5...5.5.c...a.8.', '0...0.0.7...5.6.', '7...7.7.5...5.5.', '0...0.0.7...b.a.'], LEAD: ['c..cc..ca.8.7...', 'c..cc..ce.f.e...', 'h..hh..hf.e.c...', 'c..cb.b.a.a.8.8.', 'j.j.h.h.f.f.e.e.', 'c...............'] },
-    coal: { bpm: 146, key: -3, low: 'square', high: 'triangle', BASS: ['0.0...3.0.0.1...', '0.0...3.5.3.1...', '5.5...8.5.5.3...', '0.0...3.0.0.1...', '7.7...8.7.5.3...', '1...1...0.......'], LEAD: ['c...f.e.c...d...', 'c...f.h.j...h...', 'k.j.h...f.e.c...', 'c...f.e.c.d.c...', 'j...k.j.h.f.e...', 'c.......c...c...'] },
-    neon: { bpm: 172, key: 2, low: 'sawtooth', high: 'sawtooth', BASS: ['0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.3.3.', '8.8.8.8.8.8.8.8.', 'a.a.a.a.a.a.a.a.', '5.5.5.5.5.5.5.5.', '7.7.7.7.7.7.7.7.'], LEAD: ['c.f.j.o.j.f.c.f.', 'c.f.j.o.r.o.j.f.', '8.c.f.k.f.c.8.c.', 'a.e.h.m.h.e.a.e.', '5.8.c.h.c.8.5.8.', '7.b.e.j.e.b.7.b.'] },
-    tide: { bpm: 156, key: 1, low: 'triangle', high: 'square', BASS: ['0...7...0...7...', '0...7...0.4.7.9.', '5...c...5...c...', '0...7...0...7...', '7...e...7...5...', '0...7...0.0.0...'], LEAD: ['gggg....ee..cc..', 'gggg....jj..ll..', 'llll....jj..hh..', 'gggg....ee..cc..', 'jjjjhhhhggggeeee', 'cc..gg..cc......'] }
+// One song per track for the shared band (shared/band.js). The old tunes (sixteen signs a bar,
+// semitones above the o of the player) are their first parts; each got a second one to sing along.
+// On the last lap the band hurries.
+Band.opts = { size: 1.6, bright: 0.6, drip: 0.4 };
+const SURF = [
+  { i: 'kick', p: 'x.......x.x.....', v: 0.39 },
+  { i: 'snare', p: '....x.o.....x... ....x.o.....x..-', f: '....x.o.x.xxxxxx', v: 0.37, r: 0.18 },
+  { i: 'hat', p: 'x-o-x-o-x-o-x-o-', v: 0.81, pan: 0.3 },
+  { i: 'crash', p: 'x...............', ev: 8, v: 0.5, r: 0.2 }
+];
+Band.songs = {
+  dunes: {
+    bpm: 164, v: 1, form: 'AABAB', echo: 2, sec: { A: 'E5 E5 A5 E5 B5 E5', B: 'C C G G D D B B' },
+    t: [...SURF,
+      { i: 'bass', as: 'abs', o: 40, in: 'A', p: '0_..0.0.7_..5.3. 0_..0.0.7_..5.3. 5_..5.5.c_..a.8. 0_..0.0.7_..5.6. 7_..7.7.5_..5.5. 0_..0.0.7_..b.a.', v: 0.4 },
+      { i: 'bass', o: 35, in: 'B', p: '0..0..7.0..0..7a', v: 0.46 },
+      { i: 'twang', as: 'abs', o: 52, in: 'A', len: 1.6, p: 'c..cc..ca.8.7_.. c..cc..ce.f.e_.. h..hh..hf.e.c_.. c..cb.b.a.a.8.8. j.j.h.h.f.f.e.e. c_______________', v: 0.56, r: 0.45, d: 0.15, pan: -0.15 },
+      { i: 'twang', in: 'B', v: 0.75, r: 0.45, d: 0.2, pan: -0.15, l: 'g4:3 c5:3 e5:2 g5:8 | e5:4 d5:4 c5:8 | b4:3 d5:3 g5:2 d5:8 | b4:4 a4:4 g4:8 | a4:3 d5:3 f#5:2 a5:8 | f#5:4 e5:4 d5:8 | b4:4 d#5:4 f#5:4 a5:4 | b5:16' },
+      { i: 'twang', as: 'chord', o: 64, p: '..x_..x_..x_..x_', v: 0.35, pan: 0.45, r: 0.3, len: 0.7 },
+      { i: 'organ', as: 'chord', o: 67, p: { A: 'x_x_..x_x_..x_..', B: 'x_______________' }, v: 0.42, pan: 0.2, r: 0.25, at: 0.8 },
+      { i: 'open', p: '..x...x...x...x.', v: 0.64, pan: -0.3, at: 0.8 }]
   },
-  get tune() { return this.TUNES[Road.T.id]; }, get SP() { return 15 / this.tune.bpm; },
+  coal: {
+    bpm: 146, v: 1, form: 'AABAB', echo: 3, sec: { A: 'C#m C#m F#m C#m G#m D/C#m', B: 'A A E E F#m F#m G# G#' },
+    t: [
+      { i: 'kick', p: 'x..x..x.x..x....', v: 0.35 }, { i: 'snare', p: '....x.......x...', f: '....x..x..x.xxxx', v: 0.38, r: 0.25 }, { i: 'hat', p: 'x.o.x.o.x.o.x.o.', v: 0.85, pan: 0.3 },
+      { i: 'anvil', p: '..x...x...x...x. ..x...x..x.x..x.', v: 0.38, pan: -0.5, r: 0.45, d: 0.2 }, { i: 'tom', p: '................ ..........e.7.0.', v: 0.18, r: 0.3 }, { i: 'crash', p: 'x...............', ev: 8, v: 0.52, r: 0.2 },
+      { i: 'grind', as: 'abs', o: 37, in: 'A', p: '0.0_..3.0.0.1_.. 0.0_..3.5.3.1_.. 5.5_..8.5.5.3_.. 0.0_..3.0.0.1_.. 7.7_..8.7.5.3_.. 1_..1_..0_......', v: 0.74 },
+      { i: 'grind', o: 33, in: 'B', p: '0.0.00.0.0.0.00.', v: 0.7 },
+      { i: 'chug', as: 'abs', o: 37, in: 'A', p: '0.0_..3.0.0.1_.. 0.0_..3.5.3.1_.. 5.5_..8.5.5.3_.. 0.0_..3.0.0.1_.. 7.7_..8.7.5.3_.. 1_..1_..0_......', v: 0.42, r: 0.06 },
+      { i: 'power', o: 33, in: 'B', p: '0_____0_____0___', v: 0.32, r: 0.1 },
+      { i: 'twang', as: 'abs', o: 49, in: 'A', len: 1.6, p: 'c_..f.e.c_..d_.. c_..f.h.j_..h_.. k.j.h_..f.e.c_.. c_..f.e.c.d.c_.. j_..k.j.h.f.e_.. c_______c_..c_..', v: 0.62, r: 0.45, d: 0.25, pan: 0.15 },
+      { i: 'lead', in: 'B', v: 0.85, r: 0.3, d: 0.35, l: 'c#5:6 b4:2 a4:8 | e5:12 c#5:4 | b4:6 g#4:2 e4:8 | g#4:16 | a4:4 c#5:4 f#5:8 | e5:4 c#5:4 a4:8 | c5:8 d#5:8 | g#5:16' },
+      { i: 'brass', as: 'chord', o: 57, p: { A: 'x_........x_....', B: 'x_______________' }, v: 0.46, r: 0.4, at: 0.8 }]
+  },
+  neon: {
+    bpm: 172, pump: 0.5, v: 1, form: 'AABAB', echo: 3, sec: { A: 'F#m F#m D E Bm C#', B: 'D E F#m F#m D E C# C#' },
+    t: [
+      { i: 'kick', p: 'x...x...x...x...', v: 0.37 }, { i: 'gated', p: '....x.......x...', f: '....x..x..x.x.xx', v: 0.3, r: 0.2 }, { i: 'open', p: '..x...x...x...x.', v: 0.62, pan: 0.2 }, { i: 'crash', p: 'x...............', ev: 8, v: 0.49, r: 0.2 },
+      { i: 'synth', o: 30, p: { A: '0.0.0.0.0.0.0.0. 0.0.0.0.0.0.3.3. 0.0.0.0.0.0.0.0. 0.0.0.0.0.0.0.0. 0.0.0.0.0.0.0.0. 0.0.0.0.0.0.0.0.', B: '0.c.0.c.0.c.0.c.' }, v: 0.77, duck: 1 },
+      { i: 'arp', as: 'abs', o: 54, in: 'A', p: 'c.f.j.o.j.f.c.f. c.f.j.o.r.o.j.f. 8.c.f.k.f.c.8.c. a.e.h.m.h.e.a.e. 5.8.c.h.c.8.5.8. 7.b.e.j.e.b.7.b.', v: 0.69, d: 0.4, r: 0.2, pan: -0.2 },
+      { i: 'saws', as: 'chord', o: 62, p: { A: 'x_____x_____x___', B: 'x_______________' }, v: 0.48, r: 0.3, duck: 1 },
+      { i: 'saws', in: 'B', v: 0.53, r: 0.3, d: 0.35, l: 'a5:6 f#5:2 d5:8 | b5:6 g#5:2 e5:8 | c#6:8 a5:4 f#5:4 | c#5:16 | f#5:4 a5:4 d6:8 | e6:4 d6:4 b5:8 | g#5:8 f5:8 | c#6:16' },
+      { i: 'pad', as: 'chord', o: 57, p: 'x_______________', v: 0.35, r: 0.4, duck: 1 },
+      { i: 'lead', as: 'abs', o: 66, in: 'A', p: 'c_______j_______ h_______f_______ c_______f_______ e_______h_______ c_______h_______ b_______e_______', v: 0.84, r: 0.3, d: 0.4, at: 0.8 }]
+  },
+  tide: {
+    bpm: 156, v: 1, form: 'AABAB', echo: 2, sec: { A: 'F F Bb F C F', B: 'Bb C F Dm Bb C F F' },
+    t: [
+      { i: 'kick', p: 'x.....x.x.......', v: 0.39 }, { i: 'snare', p: '....x.......x...', f: '....x.o.x.xxx.xx', v: 0.37, r: 0.18 }, { i: 'shaker', p: 'x-o-x-o-x-o-x-o-', v: 0.78, pan: 0.35 }, { i: 'rim', p: 'x..x..x...x.x...', v: 0.8, pan: -0.4, r: 0.25 }, { i: 'crash', p: 'x...............', ev: 8, v: 0.48, r: 0.2 },
+      { i: 'bass', as: 'abs', o: 41, in: 'A', p: '0___7___0___7___ 0___7___0.4.7.9. 5___c___5___c___ 0___7___0___7___ 7___e___7___5___ 0___7___0.0.0___', v: 0.33 },
+      { i: 'bass', o: 34, in: 'B', p: '0___7___0___7.4.', v: 0.33 },
+      { i: 'twang', as: 'chord', o: 67, p: '..x...x...x...x.', v: 0.39, pan: 0.45, r: 0.3, len: 1.4 },
+      { i: 'bell', as: 'abs', o: 65, in: 'A', p: 'gggg....ee..cc.. gggg....jj..ll.. llll....jj..hh.. gggg....ee..cc.. jjjjhhhhggggeeee cc..gg..cc......', v: 0.52, r: 0.3, pan: -0.2 },
+      { i: 'pluck', as: 'abs', o: 53, in: 'A', len: 1.3, p: 'gggg....ee..cc.. gggg....jj..ll.. llll....jj..hh.. gggg....ee..cc.. jjjjhhhhggggeeee cc..gg..cc......', v: 0.7, r: 0.3, pan: -0.1 },
+      { i: 'organ', in: 'B', v: 0.7, r: 0.25, l: 'd5:4 f5:4 bb5:6 a5:2 | g5:4 e5:4 c5:8 | a5:6 g5:2 f5:8 | a4:4 d5:4 f5:8 | bb5:4 a5:4 g5:4 f5:4 | e5:4 g5:4 c6:8 | a5:4 c6:4 f5:8 | f5:16' },
+      { i: 'organ', as: 'chord', o: 65, p: '..x...x...x...x.', v: 0.7, pan: 0.15, r: 0.2, at: 0.8 }]
+  }
+};
+const Music = {
+  on: store.get('music', true), band: null,
   toggle() { this.on = !this.on; store.set('music', this.on); },
-  step() { const ac = Snd.ac; if (!this.on || Race.phase === 'menu' || UI.paused) { this.at = 0; return; } if (!this.at || this.at < ac.currentTime - 0.3) { this.at = ac.currentTime + 0.08; this.i = 0; } while (this.at < ac.currentTime + 0.16) { this.play(this.i++, this.at); this.at += this.SP; } },
-  play(i, t) {
-    const at = t - Snd.ac.currentTime, bar = (i >> 4) % 12, k = i & 15, to = Snd.musicBus, M = this.tune, n = (s, c) => parseInt(s[c], 36) + M.key, b = n(M.BASS[bar % 6], k), l = bar >= 6 || bar === 5 ? n(M.LEAD[bar % 6], k) : NaN, hz = (s, base) => base * 2 ** (s / 12);
-    if (!isNaN(b)) { Snd.shot({ t: [M.low, hz(b, 82.4), hz(b, 82.4)], v: 0.34, l: 0.17, at, to }); Snd.shot({ t: ['sine', hz(b, 82.4), hz(b, 82.4)], v: 0.6, l: 0.2, at, to }); } if (!isNaN(l)) for (const [d, v] of [[0, 0.3], [0.004, 0.18]]) Snd.shot({ t: [M.high, hz(l, 164.8) * (1 + d), hz(l, 164.8) * (1 + d)], v, l: 0.24, at, to });
-    if (k % 8 === 0 || k === 10) Snd.shot({ t: ['sine', 130, 42], v: 1.1, l: 0.16, at, to }); if (k % 8 === 4 || (k === 6 && bar % 2)) Snd.shot({ n: ['bandpass', 1900, 1300, 0.7], v: 0.7, l: 0.13, at, to }); if (k % 2 === 0) Snd.shot({ n: ['highpass', 7000, 6500], v: k % 4 ? 0.12 : 0.22, l: 0.045, at, to });
+  step() {
+    if (!this.band) this.band = new Band(Snd.ac, Snd.musicBus, { songs: Band.songs, quiet: () => Snd.muted, ...Band.opts });
+    const b = this.band, me = Race.me(); if (!this.on || Race.phase === 'menu' || UI.paused) { if (b.want) b.stop(0.06); return; }
+    const last = me && Race.phase === 'race' && me.lap >= Race.laps - 1 && !me.fin; b.rate = last ? 1.07 : 1; if ((b.heat > 0.5) !== !!last || !b.want) b.level(last ? 1 : 0.5); b.play(Road.T.id);
   }
 };

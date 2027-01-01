@@ -300,7 +300,20 @@ suite(async ({ ok, open, mode }) => {
   await until(phone, () => !!window.__longshot && __longshot.View.time > 0.1); await phone.tap('#startBtn'); await until(phone, () => __longshot.Game.state === 'play');
   await phone.tap('#tScope'); await until(phone, () => __longshot.Game.aimed()); await phone.tap('#tFire'); await until(phone, () => __longshot.Game.shots === 1);
   ok('touch: scope and fire buttons', true);
-  await phone.evaluate(() => { __longshot.Gear.barrels = 3; }); await phone.tap('#tArm'); await until(phone, () => __longshot.Game.arm.id === 'rocket' && __longshot.Game.swap <= 0); await phone.tap('#tArm'); await until(phone, () => __longshot.Game.gunner && __longshot.Game.mount >= 1);
-  const over = () => phone.evaluate(() => { const box = [...document.querySelectorAll('button[id^=t], #arms, #ammo, #gunText, #heat, #barrels, #hp, #left')].filter((e) => e.getBoundingClientRect().width && !e.closest('.hidden')).map((e) => [e.id, e.getBoundingClientRect()]), bad = []; box.forEach(([a, p], i) => { if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) bad.push(a + ' outside'); for (const [b, q] of box.slice(i + 1)) if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(a + ' on ' + b); }); return { n: box.length, bad }; });
+  // the phone plays another way: a tap opens the scope on the mutant, the sight slides on and the shot allows for range, wind and walk
+  const easy = await phone.evaluate(() => {
+    const L = __longshot, G = L.Game, E = L.Easy, o = { shots: 0, kills: 0 }, run = (s) => { for (let i = 0; i < s * 60; i++) { G.helper(); G.tick(); } }, near = L.City.spots.filter((s) => s.d > 220 && s.d < 380); L.View.on = false; G.hurtBy = () => {}; G.rest = 1e9;
+    for (let k = 0; k < 60 && o.shots < 12; k++) {
+      L.Horde.clear(); const m = L.makeMutant(k % 2 ? 'runner' : 'husk', near[(k * 37) % near.length], 0); L.Horde.list.push(m); G.windTo = G.wind = 7; G.want = false; run(4); if (!E.seen(m)) continue;
+      const q = L.View.project(E.spot(m)[0]); if (!q || q[0] < 0 || q[0] > innerWidth || q[1] < 0 || q[1] > innerHeight) { E.open(E.spot(m)[0]); } else E.tap(q[0] + 14, q[1] - 10); run(1.1); if (E.m !== m) continue;
+      G.ammo = 5; G.bolt = G.reload = 0; o.held = G.holding; G.press(); G.firing = false; o.shots++; run(1.2); if (m.dead || m.hp < m.K.hp) o.kills++;
+    }
+    G.want = false; run(1); G.ammo = 1; G.reload = 0; run(1.5); o.loads = G.reload > 0; L.Horde.clear(); L.View.on = true; return o;
+  });
+  ok('touch: with the aim help nine of twelve shots at walkers in the wind hit', easy.shots === 12 && easy.kills >= 9 && easy.held, easy);
+  ok('touch: an almost empty rifle is loaded by itself', easy.loads, easy);
+  const arm = (i) => phone.tap(`#tArms button:nth-child(${i + 1})`);
+  await phone.evaluate(() => { __longshot.Gear.barrels = 3; }); await arm(1); await until(phone, () => __longshot.Game.arm.id === 'rocket' && __longshot.Game.swap <= 0); await arm(2); await until(phone, () => __longshot.Game.gunner && __longshot.Game.mount >= 1);
+  const over = () => phone.evaluate(() => { const box = [...document.querySelectorAll('button[id^=t], #tArms button, #ammo, #gunText, #heat, #barrels, #hp, #left')].filter((e) => e.getBoundingClientRect().width && !e.closest('.hidden')).map((e) => [e.id || e.textContent, e.getBoundingClientRect()]), bad = []; box.forEach(([a, p], i) => { if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) bad.push(a + ' outside'); for (const [b, q] of box.slice(i + 1)) if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(a + ' on ' + b); }); return { n: box.length, bad }; });
   const lay = await over(); ok('touch: nothing lies on top of anything else', lay.n > 8 && !lay.bad.length, lay);
 });

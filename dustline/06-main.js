@@ -16,8 +16,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const waitMap = async () => { while (MapView.busy()) await wait(50); };
 
 function resize() {
-  W = Math.floor(window.innerWidth * DPR); H = Math.floor(window.innerHeight * DPR);
+  const [w, h] = TOUCH ? Pads.stage(Pads.mode || 'menu') : [window.innerWidth, window.innerHeight];   // a phone keeps room for its buttons
+  W = Math.floor(w * DPR); H = Math.floor(h * DPR);
   canvas.width = W; canvas.height = H;
+  if (TOUCH) { canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; document.body.style.setProperty('--stage', h + 'px'); }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -65,6 +67,7 @@ function refreshSide() {
   $('endTurn').disabled = game.mode !== 'map';
   const rt = game.mode === 'map' ? Camp.raidTarget(game.selArmy) : -1;
   show('raidBtn', rt >= 0);
+  if (TOUCH) { const a = game.selArmy; show('halfBtn', game.mode === 'map' && !!a && armySize(a) > 1); $('halfBtn').textContent = Pads.half ? 'Sending half' : 'Send half'; $('halfBtn').classList.toggle('on', Pads.half); }
   if (rt >= 0) $('raidBtn').textContent = `Raid the convoy at ${title(RDEF[rt].name)}`;
   // info: selected army or hovered region
   const a = game.selArmy, r = a ? a.r : MapView.hover;
@@ -83,7 +86,7 @@ function refreshSide() {
       html += `<div style="margin-top:7px"><span class="fac-n" style="color:${FACTIONS[ar.side].ui}">${ar.side === me ? 'Your army' : `${title(FACTIONS[ar.side].name)} army`}</span>${ar.side === me && spent(ar) ? `, <span style="color:var(--warn)">${ar.moved ? 'done for this turn' : 'held by the storm'}</span>` : ''}</div>`;
       html += `<div class="army">${TYPES.map((t) => `<div class="${ar[t] ? '' : 'none'}" title="${FACTIONS[ar.side].units[t]}"><b>${ar[t]}${ar.side === me ? `<small>/${ARMY_MAX[t]}</small>` : ''}</b>${unitImg(t, ar.side, t === 'inf' ? 36 : 62, 42)}</div>`).join('')}</div>`;
     }
-  } else html = 'Pick an army, or point at a region to see what it is worth.';
+  } else html = TOUCH ? 'Tap one of your armies, or a region to see what it is worth.' : 'Pick an army, or point at a region to see what it is worth.';
   $('info').innerHTML = html;
   updateCoach();
   $('log').innerHTML = s.log.map((l) => `<div class="${l.kind}"><i>${l.t}</i><span>${l.msg.replace(/\b[A-Z][A-Z' ]*[A-Z](?: \d+)?\b/g, title)}</span></div>`).join('');
@@ -96,8 +99,8 @@ function updateCoach() {
   const me = s.player, moved = s.armies.some((a) => a.side === me && a.moved);
   let step, head, body;
   if (s.turn === 1 && game.selArmy) { step = 2; head = 'Choose a destination'; body = 'Glowing regions are in reach. <b>Gold</b>: march in or capture. <b>Red</b>: an enemy army, and that means battle.'; }
-  else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = 'Click one of your armies. The plate below it counts <b>infantry, raiders and guns</b>.'; }
-  else if (s.turn === 1) { step = 3; head = 'Spend and end the turn'; body = 'Every army moves once per turn. Recruit at your capital on the right, then <b>End turn</b> (Enter).'; }
+  else if (s.turn === 1 && !moved) { step = 1; head = 'Pick an army'; body = (TOUCH ? 'Tap' : 'Click') + ' one of your armies. The plate below it counts <b>infantry, raiders and guns</b>.'; }
+  else if (s.turn === 1) { step = 3; head = 'Spend and end the turn'; body = TOUCH ? 'Every army moves once per turn. Recruit at your capital, then <b>End turn</b>.' : 'Every army moves once per turn. Recruit at your capital on the right, then <b>End turn</b> (Enter).'; }
   else { step = 4; head = 'Keep the oil flowing'; body = 'Oil only arrives through a chain of your own regions. A field marked <b>Cut off</b> pays nothing. Cut theirs the same way. Capture their capital to win.'; }
   el.innerHTML = `<div class="ch"><span><em>${step} of 4</em>${head}</span><button id="coachX" title="Hide tips">Hide tips</button></div><p>${body}</p>` + (step === 4 ? '<button class="btn" id="coachOk" style="height:36px;margin-top:10px">Got it</button>' : '');
   show('coach', true);
@@ -455,7 +458,7 @@ async function endTurn() {
 function setPaused(p) {
   if (game.mode === 'menu' || game.mode === 'over') return;
   if (p) showFx();
-  game.paused = p; show('pauseScreen', p); pauseHelp(false);
+  game.paused = p; show('pauseScreen', p); pauseHelp(false); show('retreatBtn', p && game.mode === 'battle' && !Battle.over);
   $('pauseSub').textContent = game.mode === 'battle' || game.mode === 'mini' ? 'If you quit now the battle is abandoned, and the campaign resumes from the start of this turn.' : 'The campaign is saved each turn.';
 }
 $('resumeBtn').addEventListener('click', () => setPaused(false));
@@ -463,6 +466,7 @@ $('resumeBtn').addEventListener('click', () => setPaused(false));
 function pauseHelp(on) { $('pauseMenu').classList.toggle('hidden', on); $('pauseHelp').classList.toggle('hidden', !on); }
 $('helpBtn').addEventListener('click', () => pauseHelp(true));
 $('helpBackBtn').addEventListener('click', () => pauseHelp(false));
+$('retreatBtn').addEventListener('click', () => { setPaused(false); if (game.mode === 'battle' && !Battle.over) Battle.retreat(); });
 $('musicToggleBtn').addEventListener('click', () => Music.toggle());
 Music.label();
 const showFx = window.Forge ? Forge.control($('fxBtn'), $('fxNote')) : () => {};
@@ -588,11 +592,12 @@ function frame(now) {
   const key = game.paused && !$('pauseScreen').classList.contains('hidden') ? game.mode + W + 'x' + H : null;
   if (key && key === still) return;
   still = key;
+  if (TOUCH) Pads.frame(dt);
   BattleGL.show(game.mode === 'battle' && !!Battle.groups);
   if (game.mode === 'mini' && Mini.kind) Mini.draw(ctx, W, H, game.time);
   else if (game.mode === 'battle' && Battle.groups) BattleView.draw(ctx, W, H, game.time);
   else if (Camp.s && game.mode !== 'menu') {
-    MapView.layout(W, H, PANEL * DPR);
+    MapView.layout(W, H, TOUCH ? 0 : PANEL * DPR);
     MapView.draw(ctx, W, H, game.time, { selArmy: game.selArmy, mode: game.mode });
   } else {
     ctx.fillStyle = '#120c0a'; ctx.fillRect(0, 0, W, H);
@@ -601,6 +606,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ---------- boot ----------
+if (TOUCH) Pads.init();
 menu();
 BattleGL.init(canvas);
 // browsers only allow sound after a first click or key

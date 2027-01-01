@@ -103,14 +103,14 @@ const Game = {
     if (!this.want) { this.setScope(true); return false; }
     if (!this.aimed() || this.bolt > 0 || this.reload > 0) return false;
     if (!this.ammo) { this.on('empty'); this.startReload(); return false; }
-    const [y, p] = this.aim(), b = this.arm.bal.fire(this.eye(), y, p, this.wind); b.arm = this.arm; this.bullets.push(b); this.ammo--; this.shots++; this.bolt = this.boltTime(); this.kickV = this.arm.kick * 22 * (Gear.semi > 0 && this.arm === RIFLE ? 1.35 : 1);
+    const [y, p] = (this.dial && this.dial()) || this.aim(), b = this.arm.bal.fire(this.eye(), y, p, this.wind); b.arm = this.arm; this.bullets.push(b); this.ammo--; this.shots++; this.bolt = this.boltTime(); this.kickV = this.arm.kick * 22 * (Gear.semi > 0 && this.arm === RIFLE ? 1.35 : 1);
     if (this.arm === RIFLE && Gear.semi > 0) Gear.semi--;
     this.on('shot', this.arm); return true;
   },
   // one round of the machine gun; tick() asks for the next as long as the trigger is held
   rattle() {
     if (this.bolt > 0 || this.reload > 0 || this.duck > 0.3 || this.mount < 1) return false; if (!this.ammo) { this.startReload(); return false; }
-    const [y, p] = this.aim(), w = (0.0022 + this.heat * 0.0055) * (this.scope > 0.5 ? 0.65 : 1), a = rand(0, TAU), r = Math.sqrt(Math.random()) * w, b = BalGun.fire(this.eye(), y + Math.cos(a) * r, p + Math.sin(a) * r, this.wind);
+    const [y, p] = (this.dial && this.dial()) || this.aim(), w = (0.0022 + this.heat * 0.0055) * (this.scope > 0.5 ? 0.65 : 1), a = rand(0, TAU), r = Math.sqrt(Math.random()) * w, b = BalGun.fire(this.eye(), y + Math.cos(a) * r, p + Math.sin(a) * r, this.wind);
     b.arm = MACHINE; b.tracer = this.ammo % 3 === 0; this.bullets.push(b); this.ammo--; this.bolt += MACHINE.bolt; this.aired = 0; this.kickV += MACHINE.kick * 22; this.slipYaw += rand(-1, 1) * 0.0012; this.on('shot', MACHINE); return true;
   },
 

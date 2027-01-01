@@ -11,7 +11,7 @@
   wasteland's oil regions with real-time field battles, set in the XFire
   world: Survivors against Evolved, Series 9 drones as a third force.
   Plain scripts in dustline/, no build step; works from file:// too.
-  Built for laptop/desktop (mouse + keyboard).
+  Mouse and keyboard, or a phone (05c-touch.js).
 -->
 <style>
 @font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
@@ -164,6 +164,81 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 @media (max-height: 760px) { .rbtn { height: 114px; padding-bottom: 7px; } .rbtn img { max-height: 32px; } .rbtn small { margin-top: 4px; } #info { min-height: 104px; } #side > section { padding: 11px 20px; } }
 /* a phone on its side: the four pause buttons and the line below them fit without scrolling */
 @media (max-height: 480px) { #pauseScreen .panel { padding: 16px 28px 20px; } #pauseScreen .title { font-size: 34px; } #pauseScreen .subtitle { margin-top: 6px; font-size: 14px; } #pauseScreen .actions { margin-top: 12px; gap: 6px; } #pauseScreen .btn { height: 42px; } #pauseScreen .hint { margin-top: 8px; } }
+
+/* ---------- phones (body.touch, 05c-touch.js) ---------- */
+body:not(.touch) .finger, .touch .mouse, .touch .help, .touch #recruitNote, .touch #tip { display: none !important; }
+.touch { touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.touch #game { inset: 0 auto auto 0; touch-action: none; }
+#tMenu { position: fixed; left: 10px; top: 10px; z-index: 30; width: 44px; height: 44px; border: 0; background: rgba(19,15,13,0.86); display: flex; align-items: center; justify-content: center; gap: 6px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+#tMenu span { width: 5px; height: 17px; background: var(--text); } #tMenu:active { background: var(--plate-3); }
+.touch[data-mode="map"] #phase { display: none; } .touch .recruit, .touch #info .army { grid-template-columns: repeat(3, minmax(0, 1fr)); } .touch .rbtn img { max-width: 100%; }
+/* recruits and orders stay at the bottom edge, whatever the rest has to say */
+.touch #side { overflow-y: auto; } .touch #side > section:nth-child(4) { position: sticky; bottom: 0; background: var(--plate); display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; border: 0; } .touch #recruitLbl, .touch #log { display: none; } .touch .recruit, .touch #raidBtn { width: 100%; margin: 0; }
+.touch #halfBtn, .touch #endTurn { flex: 1; width: auto; margin: 0; padding: 0 6px; font-size: 19px; white-space: nowrap; } .touch #halfBtn.on { background: var(--warn); color: #1c0e05; }
+#deck { position: fixed; z-index: 10; display: grid; background: var(--plate); touch-action: manipulation; }
+.dk { --c: #ff9a3c; --hp: 100%; position: relative; border: 0; background: var(--plate-3); color: var(--text); font: 700 21px/1 var(--hd); text-align: left; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); transition: background 0.12s; }
+.dk[data-t] { padding: 8px 10px; } .dk[data-t]::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--hp); background: var(--c); opacity: 0.5; }
+.dk b { display: block; font: 600 30px/1 var(--hd); } .dk small { display: block; font: 500 13px/1.1 var(--hd); color: var(--muted); margin-top: 3px; white-space: nowrap; }
+.dk i { position: absolute; right: 7px; top: 3px; opacity: 0.55; filter: saturate(0.6); } .dk i img { display: block; }
+.dk.on { background: #4a3323; box-shadow: inset 0 0 0 2px var(--c); } .dk.on::after { opacity: 1; } .dk.on i { opacity: 1; filter: none; }
+.dk:disabled { opacity: 0.4; } .dk:active:not(:disabled) { background: #5a3c27; }
+.dk.wide, .dk.act { text-align: center; } .dk.act { background: #55301b; color: #ffd9b8; font-size: 24px; } .dk.act.hot { background: var(--accent); color: #1c0e05; }
+#pads { position: fixed; inset: 0; z-index: 12; touch-action: none; }
+#pStick { position: absolute; left: 30px; bottom: 26px; width: 116px; height: 64px; border-radius: 34px; border: 2px solid rgba(255,240,220,0.28); background: rgba(19,15,13,0.34); pointer-events: none; display: flex; align-items: center; justify-content: center; }
+#pStick::before, #pStick::after { content: ''; position: absolute; border: 7px solid transparent; } #pStick::before { left: 6px; border-right-color: rgba(255,240,220,0.5); } #pStick::after { right: 6px; border-left-color: rgba(255,240,220,0.5); }
+#pKnob { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,240,220,0.34); } #pStick.on #pKnob { background: rgba(255,154,60,0.85); }
+#pJump, #pDuck { position: absolute; border: 2px solid rgba(255,240,220,0.4); border-radius: 50%; background: rgba(19,15,13,0.42); color: var(--text); font: 700 21px var(--hd); touch-action: none; }
+#pJump { right: 22px; bottom: 22px; width: 104px; height: 104px; } #pDuck { right: 140px; bottom: 18px; width: 80px; height: 80px; }
+#pJump.on, #pDuck.on { background: rgba(255,122,46,0.85); color: #1c0e05; } #pDuck.hot:not(.on) { background: #ffbe3c; color: #1a0f06; }
+@media (orientation: landscape) {
+  .touch #side { width: 236px; } .touch #phase { left: calc((100% - 236px) / 2); font-size: 17px; padding: 6px 26px 7px; }
+  #deck { right: 0; top: 0; bottom: 0; width: 158px; padding: 8px; gap: 6px; grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+  #deck .dk.act { grid-row-end: span 1; }
+  .touch[data-mode="battle"] #tMenu { left: 12px; top: 82px; }
+  .touch #side > section { padding: 7px 12px; } .touch #side h1 { display: none; } .touch #side > section:first-child { padding: 0; border: 0; height: 0; } .touch #turnLbl { position: absolute; right: 12px; top: 8px; }
+  .touch #side > section:nth-child(2) > .lbl { display: none; } .touch .big { font-size: 30px; } .touch .big small { font-size: 15px; } .touch #income { font-size: 15px; margin-top: 17px; }
+  .touch #info { min-height: 92px; font-size: 13.5px; line-height: 1.3; } .touch #info h2 { font-size: 20px; } .touch #info .tag, .touch #info .fac-n { font-size: 14px; } .touch #info .army { margin-top: 5px; } .touch #info .army div { height: 42px; padding: 4px 6px; } .touch #info .army b { font-size: 20px; } .touch #info .army b small { font-size: 12px; } .touch #info .army img { height: 28px; width: auto; right: 2px; }
+  .touch .rbtn { height: 76px; padding: 6px 6px 5px; font-size: 13px; } .touch .rbtn img { max-height: 24px; } .touch .rbtn small { font-size: 14px; margin-top: 2px; } .touch .rbtn small i { font-size: 12px; } .touch .rbtn em { font-size: 11px; }
+  .touch #side > section:nth-child(4) { gap: 6px; } .touch #endTurn, .touch #halfBtn { height: 44px; font-size: 17px; } .touch #raidBtn { height: 36px; font-size: 15px; padding: 0 8px; }
+  .touch #coach { left: 10px; bottom: 8px; width: min(420px, calc(100% - 256px)); padding: 8px 14px 9px; } .touch #coach .ch { font-size: 16px; } .touch #coach p { font-size: 13.5px; line-height: 1.3; margin-top: 1px; } .touch #coach #coachOk { height: 32px !important; margin-top: 5px !important; font-size: 16px; }
+}
+@media (orientation: portrait) {
+  .touch #side { top: var(--stage); left: 0; width: auto; box-shadow: 0 -1px 0 var(--line); } .touch #phase { left: 50%; font-size: 18px; padding: 7px 28px 8px; }
+  .touch #side > section { padding: 10px 16px; } .touch #side h1 { display: none; } .touch #side > section:first-child { padding: 0; border: 0; height: 0; } .touch #turnLbl { position: absolute; right: 16px; top: 10px; }
+  .touch #side > section:nth-child(2) > .lbl { display: none; } .touch .big { font-size: 36px; } .touch #income { margin-right: 62px; }
+  .touch #info { min-height: 0; } .touch .rbtn { height: 104px; } .touch #endTurn { height: 54px; }
+  .touch #coach { z-index: 11; left: 10px; right: 10px; bottom: 10px; width: auto; padding: 11px 16px 12px; } .touch #coach p { font-size: 14.5px; }
+  #deck { left: 0; right: 0; top: var(--stage); bottom: 0; padding: 10px; gap: 8px; grid-template-columns: repeat(6, 1fr); grid-template-rows: minmax(92px, 132px) minmax(66px, 96px); align-content: start; }
+  #deck [data-t] { grid-column: span 2; } #deck .wide { grid-column: span 2; } #deck .act { grid-column: span 4; }
+  .touch #halfBtn, .touch #endTurn { height: 54px; }
+  #pStick { bottom: 92px; } #pJump { bottom: 70px; width: 118px; height: 118px; } #pDuck { right: 30px; bottom: 206px; width: 96px; height: 72px; border-radius: 36px; } #pads { --under: 1; }
+}
+@media (orientation: landscape) and (max-height: 370px) {
+  .touch #side > section { padding: 5px 10px; } .touch #turnLbl { top: 5px; } .touch #info { min-height: 0; line-height: 1.25; } .touch #info .army { margin-top: 3px; } .touch #info .army div { height: 36px; } .touch #info .army img { height: 25px; } .touch .rbtn { height: 62px; } .touch .rbtn img { display: none; }
+}
+/* upright with the browser's bars in the way */
+@media (orientation: portrait) and (max-height: 760px) {
+  .touch #side > section { padding: 6px 14px; } .touch .big { font-size: 29px; } .touch .big small { font-size: 15px; } .touch #turnLbl { top: 6px; } .touch #income { font-size: 15px; margin-top: 9px; }
+  .touch #info { font-size: 14px; line-height: 1.3; } .touch #info h2 { font-size: 21px; } .touch #info .army { margin-top: 5px; } .touch #info .army div { height: 46px; padding: 4px 8px; } .touch #info .army b { font-size: 22px; } .touch #info .army img { height: 32px; width: auto; }
+  .touch .rbtn { height: 74px; padding: 6px 8px 5px; font-size: 14px; } .touch .rbtn img { max-height: 25px; } .touch .rbtn small { font-size: 14px; margin-top: 2px; } .touch #raidBtn { height: 38px; font-size: 16px; } .touch #halfBtn, .touch #endTurn { height: 46px; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .touch #side > section { padding: 4px 12px; } .touch .big { font-size: 24px; } .touch #turnLbl { top: 3px; } .touch #income { margin-top: 5px; } .touch #info .army div { height: 36px; } .touch #info .army img { height: 26px; } .touch .rbtn { height: 62px; } .touch .rbtn img { max-height: 17px; } .touch #side > section:nth-child(4) { gap: 6px; } .touch #halfBtn, .touch #endTurn { height: 42px; }
+}
+/* menus and prompts on a small screen: everything in one view */
+@media (max-height: 480px) {
+  .overlay { padding: 8px; } .panel { max-height: 100%; padding: 14px 22px 16px; } .title { font-size: 32px; } .kind { margin-bottom: 2px; font-size: 15px; } .subtitle { font-size: 14px; margin-top: 5px; line-height: 1.35; } .actions { margin-top: 12px; } .btn { height: 44px; padding: 0 20px 1px; font-size: 18px; }
+  #menuScreen .panel { padding: 14px 0 14px 34px; width: 520px; } #menuScreen .title { font-size: 60px; } #menuScreen .subtitle { font-size: 14px; margin: 9px 0 10px; } .field > span { display: none; } .field + .field { margin-top: 9px; } .fac { height: 82px; padding: 9px 12px; } .fac b { font-size: 21px; } .fac .crew { right: 8px; bottom: 8px; transform: scale(0.62); } .choice span { padding: 7px 16px 8px 14px; min-width: 150px; font-size: 17px; } .choice span small { font-size: 12.5px; } .loading { margin-top: 8px; } .loading:empty { display: none; }
+  .forces { margin-top: 10px; } .force { padding: 7px 14px 2px; } .force h3 { font-size: 16px; } .force ul { margin-top: 0; } .force li { height: 38px; font-size: 14px; grid-template-columns: 58px 30px 1fr; } .force.foe li { grid-template-columns: 1fr 30px 58px; } .force li img { height: 32px; width: auto; } .force li b { font-size: 22px; } .balance { height: 7px; } .odds { margin-top: 8px; font-size: 15px; }
+  .facts { margin-top: 12px; } .facts div { padding: 8px 12px 9px; font-size: 13px; } .facts b { font-size: 24px; } .stat { margin-top: 12px; } .stat div { padding: 8px 12px; } .stat div b { font-size: 28px; } #endScreen .title { font-size: 58px; }
+  #pauseScreen .panel { max-width: 560px !important; } #pauseMenu:not(.hidden) { display: grid !important; grid-template-columns: 1fr 1fr; } #pauseMenu .btn:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .overlay { padding: 10px; } .panel { padding: 20px 18px 22px; } .title { font-size: 36px; } .actions .btn { flex: 1 1 auto; }
+  #menuScreen { background: linear-gradient(0deg, rgba(14,9,7,0.97) 0%, rgba(14,9,7,0.9) 52%, rgba(14,9,7,0.15) 100%), url('assets/collection/dustline-menu.webp') 74% top / auto 62% no-repeat, var(--ink); align-items: flex-end; } #menuScreen .panel { padding: 18px 18px 26px; box-sizing: border-box; max-width: none; width: 100%; } #menuScreen .title { font-size: 84px; } #menuScreen .subtitle { font-size: 16px; margin: 12px 0 18px; } .fac { height: 124px; } .fac .crew { transform: scale(0.72); right: 8px; } .choice { display: grid; grid-template-columns: 1fr 1fr; } .choice span { min-width: 0; }
+  .force { padding: 10px 8px 4px; } .force li { grid-template-columns: 54px 28px 1fr; font-size: 13px; line-height: 1.15; } .force.foe li { grid-template-columns: 1fr 28px 54px; } .force li img { max-width: 54px; height: auto; } .force li b { font-size: 23px; }
+  .stat { grid-template-columns: 1fr 1fr; } #endScreen .title { font-size: 68px; } .facts div { padding: 10px; font-size: 13px; }
+}
 @media (prefers-reduced-motion: reduce) { .panel, .overlay, #coach { animation: none; } }
 </style>
 </head>
@@ -186,11 +261,22 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
     </div>
     <div class="hint" id="recruitNote" style="font-size:13px;line-height:1.35;margin-top:7px"></div>
     <button class="btn secondary hidden" id="raidBtn">Raid convoy</button>
+    <button class="btn secondary hidden" id="halfBtn">Send half</button>
     <button class="btn" id="endTurn">End turn</button>
   </section>
   <div id="log"></div>
   <div class="help"><span><span class="key">Click</span>Select, move</span><span><span class="key">Shift</span>Send half</span><span><span class="key">Enter</span>End turn</span><span><span class="key">P</span>Menu <span class="key" style="margin-left:8px">M</span>Mute</span></div>
 </div>
+<!-- phones: squads and orders beside the field, thumbs for the raids, the way into the menu -->
+<div id="deck" class="hidden">
+  <button class="dk" data-t="inf"><i></i><b></b><small></small></button>
+  <button class="dk" data-t="veh"><i></i><b></b><small></small></button>
+  <button class="dk" data-t="art"><i></i><b></b><small></small></button>
+  <button class="dk wide" id="dkAll">All</button>
+  <button class="dk act" id="dkAct">Volley</button>
+</div>
+<div id="pads" class="hidden"><div id="pStick"><span id="pKnob"></span></div><button id="pDuck">Duck</button><button id="pJump">Jump</button></div>
+<button id="tMenu" class="hidden" aria-label="Menu"><span></span><span></span></button>
 <div id="phase" class="hidden"></div>
 <div id="coach" class="hidden"></div>
 <div id="tip" class="hidden"></div>
@@ -255,15 +341,19 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
     <div class="subtitle" id="pauseSub">The campaign is saved each turn.</div>
     <div class="actions" id="pauseMenu" style="flex-direction:column;align-items:stretch">
       <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn secondary hidden" id="retreatBtn">Retreat from the field</button>
       <button class="btn secondary" id="helpBtn">Controls</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
       <button class="btn secondary" id="quitBtn">Quit to menu</button>
     </div>
     <div class="pause-help hidden" id="pauseHelp">
-      <div class="hint"><b>Map</b>: <span class="key">Click</span> select, move · <span class="key">Shift</span> send half · <span class="key">Enter</span> end turn · <span class="key">Right click</span> deselect</div>
-      <div class="hint"><b>Field battle</b>: <span class="key">Click</span> select, drag a box · <span class="key">Right click</span> move or attack · <span class="key">Shift</span>+<span class="key">Right click</span> move the guns · <span class="key">Space</span> volley · <span class="key">1 2 3</span> infantry, vehicles, guns · <span class="key">Q</span> all · <span class="key">A D</span> scroll · <span class="key">R</span> retreat</div>
-      <div class="hint"><b>Convoy raid and bunker</b>: <span class="key">A D</span> run · <span class="key">W</span> jump · <span class="key">S</span> duck · <span class="key">F</span> fire. <b>Bunker</b>: hold <span class="key">E</span> at the blast door</div>
+      <div class="hint finger"><b>Map</b>: tap an army, then a glowing region. Gold is a march, red a battle. <b>Send half</b> splits the army.</div>
+      <div class="hint finger"><b>Field battle</b>: tap an enemy to attack, the ground to move. The squad buttons pick who goes. Guns alone shell the spot you tap. Drag to look around.</div>
+      <div class="hint finger"><b>Convoy raid and bunker</b>: left thumb runs, a tap on the right jumps, <b>Duck</b> under gantries and fire. You shoot by yourself, and plant the charge when you stand at the blast door.</div>
+      <div class="hint mouse"><b>Map</b>: <span class="key">Click</span> select, move · <span class="key">Shift</span> send half · <span class="key">Enter</span> end turn · <span class="key">Right click</span> deselect</div>
+      <div class="hint mouse"><b>Field battle</b>: <span class="key">Click</span> select, drag a box · <span class="key">Right click</span> move or attack · <span class="key">Shift</span>+<span class="key">Right click</span> move the guns · <span class="key">Space</span> volley · <span class="key">1 2 3</span> infantry, vehicles, guns · <span class="key">Q</span> all · <span class="key">A D</span> scroll · <span class="key">R</span> retreat</div>
+      <div class="hint mouse"><b>Convoy raid and bunker</b>: <span class="key">A D</span> run · <span class="key">W</span> jump · <span class="key">S</span> duck · <span class="key">F</span> fire. <b>Bunker</b>: hold <span class="key">E</span> at the blast door</div>
       <div class="actions" style="margin-top:12px"><button class="btn secondary" id="helpBackBtn">Back</button></div>
     </div>
     <div class="hint" id="fxNote"></div>
@@ -285,18 +375,20 @@ html, body { height: 100%; background: var(--ink); color: var(--text); font: 400
 <script src="assets/sprites-hq/dustline-hq.bundle.js?v=20261225a"></script>
 <script src="assets/sprites-hq/desert-props.bundle.js?v=20261225a"></script>
 <script src="assets/sprites-hq/dustline-props.bundle.js?v=20261225a"></script>
-<script src="shared/forge.js?v=20261226g"></script>
-<script src="shared/util.js?v=20261226g"></script>
-<script src="shared/sheet.js?v=20261226g"></script>
-<script src="dustline/00-core.js?v=20261226g"></script>
-<script src="dustline/00-art.js?v=20261226g"></script>
-<script src="dustline/01-audio.js?v=20261226g"></script>
-<script src="dustline/02-campaign.js?v=20261226g"></script>
-<script src="dustline/03-map.js?v=20261226g"></script>
-<script src="dustline/04-battle.js?v=20261226g"></script>
-<script src="dustline/05-battle-view.js?v=20261226g"></script>
-<script src="dustline/05b-battle-gl.js?v=20261226g"></script>
-<script src="dustline/07-minigames.js?v=20261226g"></script>
-<script src="dustline/06-main.js?v=20261226g"></script>
+<script src="shared/forge.js?v=20270101a"></script>
+<script src="shared/band.js?v=20270101a"></script>
+<script src="shared/util.js?v=20270101a"></script>
+<script src="shared/sheet.js?v=20270101a"></script>
+<script src="dustline/00-core.js?v=20270101a"></script>
+<script src="dustline/00-art.js?v=20270101a"></script>
+<script src="dustline/01-audio.js?v=20270101a"></script>
+<script src="dustline/02-campaign.js?v=20270101a"></script>
+<script src="dustline/03-map.js?v=20270101a"></script>
+<script src="dustline/04-battle.js?v=20270101a"></script>
+<script src="dustline/05-battle-view.js?v=20270101a"></script>
+<script src="dustline/05b-battle-gl.js?v=20270101a"></script>
+<script src="dustline/05c-touch.js?v=20270101a"></script>
+<script src="dustline/07-minigames.js?v=20270101a"></script>
+<script src="dustline/06-main.js?v=20270101a"></script>
 </body>
 </html>

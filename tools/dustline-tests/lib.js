@@ -16,8 +16,8 @@ async function suite(fn, { launch } = {}) {
   const ok = (name, cond, info) => { console.log(cond ? 'ok  ' : 'FAIL', name, info === undefined ? '' : JSON.stringify(info)); if (!cond) bad++; };
   const browser = await chromium.launch(launch);
   // a fresh page with an empty save; `store` presets localStorage
-  const open = async ({ viewport = { width: 1200, height: 760 }, scale = 1, store = { 'dustline.coachMap': 'true', 'dustline.coachBattles': '9' } } = {}) => {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: scale });
+  const open = async ({ viewport = { width: 1200, height: 760 }, scale = 1, store = { 'dustline.coachMap': 'true', 'dustline.coachBattles': '9' }, touch = false } = {}) => {
+    const page = await browser.newPage({ viewport, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });
     page.on('pageerror', (e) => ok('page error', false, e.message));
     await page.goto('file://' + ROOT + '/dustline.html');
     await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, store);

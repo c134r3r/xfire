@@ -19,7 +19,7 @@ const other = (i) => 1 - i;
 function makePlayer(id, who) {
   const side = id ? 1 : -1;
   return { id, who, st: MUTANTS[who], side, face: -side, p: [0, side * 11.4], v: [0, 0], z: 0, vz: 0, in: { x: 0, y: 0, hit: false, special: false }, was: { hit: false, special: false },
-    brain: null, holding: false, charge: 0, cramp: 0, late: 0, swing: null, busy: 0, state: '', t: 0, dur: 0, safe: 0, rage: 0.2, armed: false, turn: 0, long: 0, soot: 0, muck: 0, lag: [], hand: 1, pull: null, won: 0, lost: 0 };
+    brain: null, holding: false, charge: 0, cramp: 0, late: 0, swing: null, busy: 0, state: '', t: 0, dur: 0, safe: 0, rage: 0.2, armed: false, turn: 0, long: 0, soot: 0, muck: 0, lag: [], hand: 1, pull: null, aim: null, won: 0, lost: 0 };
 }
 
 const Game = {
@@ -121,18 +121,20 @@ const Game = {
   },
 
   // ---------- swing ----------
+  // where the shot should go: with the legs, or (touch) with a drag of its own
+  steer: (P) => P.aim || [P.in.x, P.in.y],
   release(P, auto) {
     const c = this.coming(P), R = this.reach(P); P.holding = false;
     if (!c || c.d > R + DIVE || c.i * TICK > SOON) { P.swing = { t: 0, hitAt: 0.08, whiff: true, charge: P.charge, dur: WHIFF }; P.charge = 0; this.emit('whiff', P, !!c); return; }
     const early = c.i * TICK, perfect = !auto && early <= PERFECT, dive = c.d > R, hitAt = Math.max(early, 0.07);
-    P.swing = { t: 0, hitAt, b: c.b, perfect, auto, dive, charge: P.charge, q: auto ? 0.9 : perfect ? 1 : lerp(0.94, 0.62, (early - PERFECT) / (SOON - PERFECT)), ax: P.in.x, ay: P.in.y, dur: hitAt + (dive ? 0.12 : 0.26), spot: c.p, done: false };
+    P.swing = { t: 0, hitAt, b: c.b, perfect, auto, dive, charge: P.charge, q: auto ? 0.9 : perfect ? 1 : lerp(0.94, 0.62, (early - PERFECT) / (SOON - PERFECT)), ax: this.steer(P)[0], ay: this.steer(P)[1], dur: hitAt + (dive ? 0.12 : 0.26), spot: c.p, done: false };
     P.hand = this.handOf(P, c.p); P.charge = 0;
     const far = Math.max(0, c.d - (dive ? 1 : 1.05)), dx = c.p[0] - P.p[0], dy = c.p[1] - P.p[1] - P.face * 0.4, l = Math.hypot(dx, dy) || 1; P.pull = far > 0.05 ? [dx / l * far / hitAt, dy / l * far / hitAt] : null;
     if (P.pull) { const v = Math.hypot(P.pull[0], P.pull[1]); if (v > 12) P.pull = P.pull.map((q) => q * 12 / v); }
     if (dive) this.emit('dive', P);
   },
   swinging(P) {
-    const s = P.swing; s.t += TICK; if (Math.hypot(P.in.x, P.in.y) > 0.3 && !s.done) { s.ax = P.in.x; s.ay = P.in.y; }
+    const s = P.swing; s.t += TICK; if (!P.aim && Math.hypot(P.in.x, P.in.y) > 0.3 && !s.done) { s.ax = P.in.x; s.ay = P.in.y; }
     if (s.serve) { const b = s.b; if (!s.done) { const k = clamp(s.t / s.hitAt, 0, 1); b.p = [P.p[0] + P.face * 0.35, P.p[1] + P.face * 0.45, 1.25 + 2.5 * k * (1.55 - k)]; } if (!s.done && s.t >= s.hitAt) { s.done = true; this.serve(P, s); } }
     else if (!s.whiff && !s.done && s.t >= s.hitAt) {
       s.done = true; P.pull = null; const b = s.b, d = Math.hypot(b.p[0] - P.p[0], b.p[1] - P.p[1]);
@@ -142,7 +144,7 @@ const Game = {
   },
   toss(P) {
     const b = this.balls.find((q) => q.held); P.holding = false; if (!b) return;
-    P.swing = { t: 0, hitAt: 0.42, serve: true, b, charge: P.charge, perfect: P.charge >= FULL && P.cramp < 0.22, ax: P.in.x, ay: P.in.y, dur: 0.72, done: false }; P.hand = 1; P.charge = 0; this.emit('toss', P);
+    P.swing = { t: 0, hitAt: 0.42, serve: true, b, charge: P.charge, perfect: P.charge >= FULL && P.cramp < 0.22, ax: this.steer(P)[0], ay: this.steer(P)[1], dur: 0.72, done: false }; P.hand = 1; P.charge = 0; this.emit('toss', P);
   },
   serve(P, s) {
     const b = s.b, T = this.players[other(P.id)], pow = clamp(0.2 + s.charge * 0.8, 0, 1) * lerp(0.72, 1, P.st.power) * (s.perfect ? 1.12 : 1);
