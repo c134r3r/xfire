@@ -365,7 +365,7 @@ function weaponMultiplier(weapon, entity) {
 const BUILDING_DESC = {
     hq: 'Your command center. Lose it and all your buildings, and the battle is over.',
     powerStation: 'Refines crude oil: each one boosts the income of EVERY derrick by +25% (max 2 count). You start with one.',
-    derrick: 'Your income source. MUST be placed on a dark oil patch! Pumps funds automatically until the patch runs dry.',
+    derrick: 'Your income source. MUST be placed on a dark oil patch! Pumps funds automatically until the patch runs dry. Flamers, shells and rockets can set the oil on fire: it then stands still until the fire is out.',
     barracks: 'Trains infantry: cheap riflemen, anti-infantry flamers and anti-tank rocketeers.',
     factory: 'Builds vehicles: scout bikes, tanks and artillery - the backbone of your army.',
     researchLab: 'Researches Tech Level 2 and 3, unlocking advanced units, the Repair Bay and heavy towers.',
@@ -403,7 +403,7 @@ const UNIT_INFO_DE = {
 const BUILDING_INFO_DE = {
     hq: { role: 'Hauptquartier', desc: 'Deine Kommandozentrale.', use: 'Verlierst du alle Gebäude und Einheiten, ist die Schlacht verloren. Gut verteidigen!' },
     powerStation: { role: 'Wirtschaft · Kraftwerk', desc: 'Raffiniert Rohöl.', use: 'Jedes Kraftwerk steigert die Förderung ALLER Ölpumpen um 25 % (max. 2 zählen). Voraussetzung für fast alles.' },
-    derrick: { role: 'Wirtschaft · Ölpumpe', desc: 'Steht auf einem dunklen Ölfleck und fördert automatisch.', use: 'Deine Einnahmequelle. Wenn das Feld versiegt, auf ein neues Ölfeld ausweichen.' },
+    derrick: { role: 'Wirtschaft · Ölpumpe', desc: 'Steht auf einem dunklen Ölfleck und fördert automatisch.', use: 'Deine Einnahmequelle. Wenn das Feld versiegt, auf ein neues Ölfeld ausweichen. Flammenwerfer, Granaten und Raketen können das Öl anzünden: Dann steht die Pumpe, bis das Feuer aus ist.' },
     barracks: { role: 'Produktion · Kaserne', desc: 'Bildet Infanterie aus.', use: 'Gewehrschützen, Flammenwerfer und Raketenschützen. Mehrere Kasernen bilden parallel aus.' },
     factory: { role: 'Produktion · Fabrik', desc: 'Baut Fahrzeuge.', use: 'Aufklärer, Kampfwagen, Panzer, Artillerie und schwere Angriffspanzer.' },
     researchLab: { role: 'Forschung · Labor', desc: 'Erforscht Tech-Stufe 2 und 3.', use: 'Schaltet stärkere Einheiten, die Reparaturstation und schwere Türme frei.' },

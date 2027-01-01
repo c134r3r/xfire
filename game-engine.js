@@ -178,6 +178,7 @@ function generateMap() {
     game.map = [];
     game.fogOfWar = [];
     game.oilTiles = [];
+    game.oilFires = [];
     const mapSize = getMapSize();
 
     // Initialize with grass
@@ -835,6 +836,8 @@ function renderMinimap() {
         const r = 1.5 + BUILDING_TYPES[b.type].size;
         dot(b.x, b.y, r, teamColor(b.playerId), 'rgba(0,0,0,0.7)');
     }
+    // Oil fires
+    for (const f of game.oilFires || []) if (isVisible(f.x, f.y)) dot(f.x, f.y, 2 + Math.sin(f.t * 0.3) * 0.6, f.t % 16 < 8 ? '#ff7a20' : '#ffc040');
     // Units
     const blink = Math.floor(Date.now() / 300) % 2 === 0;
     for (const u of game.units) {
@@ -902,6 +905,7 @@ function update(dt) {
     resolveUnitCollisions();
     updateBuildings(dt);
     updateProjectiles(dt);
+    updateOilFires();
     updateParticles(dt);
     updateDamageNumbers(dt);
     updateAI();
@@ -1500,6 +1504,7 @@ function killUnit(unit, type) {
             createBloodSpray(unit.x, unit.y, getFaction(unit.playerId), true);
         } else {
             createExplosion(unit.x, unit.y, type.size >= 15);
+            if (Math.random() < 0.7) igniteOilNear(unit.x, unit.y, 1.3, -1);
         }
         if (type.category === 'infantry') SoundManager.play(deathSound(unit), { x: unit.x, y: unit.y });
         else SoundManager.play(type.size >= 15 ? 'explosion_large' : 'explosion_small', { x: unit.x, y: unit.y });
@@ -2214,6 +2219,7 @@ function updateBuildings(dt) {
             createExplosion(building.x, building.y, true);
             if (BattleFX.on) BattleFX.collapse(building, type.size);
             SoundManager.play('building_collapse', { x: building.x, y: building.y });
+            if (building.oilTileXY) igniteOil(building.oilTileXY.x, building.oilTileXY.y, -1);   // the well burns on
             blockTilesFor(building, false);
             addDecal({
                 type: 'scorch', x: building.x, y: building.y, life: 60,
@@ -2431,6 +2437,7 @@ function updateProjectiles(dt) {
                 applyHit(proj, proj.target, proj.x + (d > 0 ? dx / d : 0) * Math.max(0, d - hitR),
                     proj.y + (d > 0 ? dy / d : 0) * Math.max(0, d - hitR));
             } else {
+                oilSpark(proj, proj.aimX, proj.aimY);
                 // a miss kicks up dirt where it lands
                 createDustPuff(proj.aimX, proj.aimY);
                 if (proj.weapon === 'mg' || proj.weapon === 'hmg') {
@@ -2463,7 +2470,7 @@ function dealDamage(victim, dmg, proj) {
     if (BUILDING_TYPES[victim.type] && isAlive(src)) alertDefenders(victim, src);
     if (UNIT_TYPES[victim.type] && isAlive(src)) onUnitDamaged(victim, src);
     // Base-under-attack alert (minimap ping + throttled sound + Space jumps there)
-    if (victim.playerId === 0) {
+    if (victim.playerId === 0 && !proj.fire) {
         game.lastAttackAlert = { x: victim.x, y: victim.y, time: Date.now() };
         if (!game._lastAlertSound || Date.now() - game._lastAlertSound > 12000) {
             game._lastAlertSound = Date.now();
@@ -2483,6 +2490,7 @@ function applyHit(proj, target, ix, iy) {
     const dmg = Math.max(1, Math.round(proj.damage * mult));
     dealDamage(target, dmg, proj);
     createDamageNumber(ix, iy, dmg, mult);
+    oilSpark(proj, ix, iy, target);
 
     if (proj.weapon === 'flame') {
         for (let f = 0; f < 3; f++) {
@@ -2536,6 +2544,114 @@ function detonateShell(proj) {
     createExplosion(proj.aimX, proj.aimY, false);
     addDecal({ type: 'crater', x: proj.aimX, y: proj.aimY, life: 40, size: 10 + Math.random() * 4 });
     splashDamage(proj, proj.aimX, proj.aimY, proj.splash || 1, null, 1);
+    oilSpark(proj, proj.aimX, proj.aimY);
+}
+
+// ============================================
+// OIL FIRES
+// Heavy weapons, flamers, blown-up vehicles and dying derricks set a live
+// oil patch ablaze. The fire hurts whoever is in it, stops the derrick on
+// it and can leap to a neighbouring patch, three times at most. Burnt
+// patches rest for a while, so a field never burns forever. Bullets only spark: every derrick
+// stands on oil, and any skirmish would stop all income.
+// ============================================
+const OIL_IGNITE = { flame: 0.3, cannon: 0.4, rocket: 0.5, arty: 1 };   // chance per hit
+const OIL_FIRE = { min: 14, max: 19, rest: 30, reach: 1.25, leap: 2.9, infantry: 8, armor: 4, building: 6 };   // seconds, tiles, damage per second
+
+function oilSpark(proj, x, y, target) {
+    const chance = OIL_IGNITE[proj.weapon];
+    if (!chance || Math.random() > chance) return;
+    const o = target && target.oilTileXY;
+    if (o) igniteOil(o.x, o.y, proj.playerId);
+    else igniteOilNear(x, y, 1.1 + (proj.splash || 0) * 0.4, proj.playerId);
+}
+
+function igniteOilNear(x, y, reach, by) {
+    for (const t of game.oilTiles) if (Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < reach) igniteOil(t.x, t.y, by);
+}
+
+// by: the player whose shot it was (-1: nobody's), leaps: how often it may still spread
+function igniteOil(tx, ty, by = -1, leaps = 3) {
+    const tile = game.map[ty]?.[tx];
+    if (!tile || !tile.oil || (tile.oilAmount ?? 1) <= 0 || tile.fire || game.tick < (tile.restUntil || 0)) return false;
+    // oil under any other building is sealed
+    if (game.buildings.some(b => b.type !== 'derrick' && Math.abs(b.x - tx - 0.5) < BUILDING_TYPES[b.type].size / 2 && Math.abs(b.y - ty - 0.5) < BUILDING_TYPES[b.type].size / 2)) return false;
+    const f = tile.fire = { x: tx + 0.5, y: ty + 0.5, t: 0, by, leaps, tile, life: 60 * (OIL_FIRE.min + Math.random() * (OIL_FIRE.max - OIL_FIRE.min)), leap: 240 + (Math.random() * 300 | 0) };
+    game.oilFires.push(f);
+    SoundManager.play('oil_ignite', { x: f.x, y: f.y });
+    if (BattleFX.on) BattleFX.oilIgnite(f.x, f.y);
+    else createExplosion(f.x, f.y, false);
+    const own = game.buildings.find(b => b.playerId === 0 && b.oilTile === tile && isAlive(b));
+    if (own && !(game.tick < game._oilFireNote)) {
+        game._oilFireNote = game.tick + 900;
+        setBanner('Oil fire! The derrick stands still until it has burnt out', 5, '#ff7a30');
+        if (typeof VoiceManager !== 'undefined') VoiceManager.say('Oil fire', 15000);
+        addPing(f.x, f.y, '#ff7a30');
+    }
+    return true;
+}
+
+const oilOnFire = (derrick) => !!(derrick.oilTile && derrick.oilTile.fire);
+const inOilFire = (x, y, pad = 0) => game.oilFires.some(f => Math.hypot(f.x - x, f.y - y) < OIL_FIRE.reach + pad);
+
+// how high a fire stands right now: 0..1
+function oilFireHeight(f) { return Math.min(1, f.t / 50, (f.life - f.t) / 200); }
+
+function updateOilFires() {
+    const fires = game.oilFires;
+    for (let i = fires.length - 1; i >= 0; i--) {
+        const f = fires[i];
+        f.t++;
+        if (f.t >= f.life || (f.tile.oilAmount ?? 1) <= 0) {
+            f.tile.fire = null;
+            f.tile.restUntil = game.tick + OIL_FIRE.rest * 60;
+            fires.splice(i, 1);
+            continue;
+        }
+        if (f.t === f.leap && f.leaps > 0 && Math.random() < 0.7) {
+            const near = game.oilTiles.filter(o => Math.hypot(o.x + 0.5 - f.x, o.y + 0.5 - f.y) < OIL_FIRE.leap).sort(() => Math.random() - 0.5);
+            for (const o of near) if (igniteOil(o.x, o.y, f.by, f.leaps - 1)) break;
+        }
+        if (f.t % 120 === 40 && f.life - f.t > 90 && isVisible(f.x, f.y)) SoundManager.play('oil_roar', { x: f.x, y: f.y });
+        if (!BattleFX.on && isVisible(f.x, f.y)) oilFireParticles(f);
+        if (f.t % 15 === 0) burnInOilFire(f);
+    }
+}
+
+// four times a second
+function burnInOilFire(f) {
+    // nobody gets the kill when the shooter's own men burn
+    const hurt = (e, perSecond) => dealDamage(e, perSecond / 4, { playerId: e.playerId === f.by ? -1 : f.by, source: null, weapon: 'flame', fire: true });
+    for (const u of [...game.units]) {
+        if (!isAlive(u) || Math.hypot(u.x - f.x, u.y - f.y) > OIL_FIRE.reach) continue;
+        hurt(u, UNIT_TYPES[u.type].category === 'infantry' ? OIL_FIRE.infantry : OIL_FIRE.armor);
+        // whoever has nothing else to do steps out of the flames
+        if (u.targetX === undefined && !u.attackTarget) stepOutOfFire(u, f);
+    }
+    for (const b of [...game.buildings]) {
+        if (b.isUnderConstruction || !isAlive(b)) continue;
+        const r = BUILDING_TYPES[b.type].size / 2 + 0.3;
+        if (Math.abs(b.x - f.x) < r && Math.abs(b.y - f.y) < r) hurt(b, OIL_FIRE.building);
+    }
+}
+
+function stepOutOfFire(u, f) {
+    const a = Math.atan2(u.y - f.y, u.x - f.x);
+    for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1]) {
+        const x = f.x + Math.cos(a + turn) * 2.1, y = f.y + Math.sin(a + turn) * 2.1;
+        if (!isWalkable(x, y) || inOilFire(x, y, 0.3)) continue;
+        u.targetX = x; u.targetY = y; u.path = null;
+        if (u._guard) u._guard.post = { x, y };
+        return;
+    }
+}
+
+// without a GPU: flames, smoke and glow as plain particles
+function oilFireParticles(f) {
+    const k = oilFireHeight(f), P = game.particles, r = () => (Math.random() - 0.5) * 1.1;
+    if (f.t % 2 === 0) P.push({ x: f.x + r() * 0.9, y: f.y + r() * 0.9, z: 3, vx: 0.001, vy: -0.001, vz: 0.4 + Math.random() * 0.6, color: ['#ff5a14', '#ff7a1e', '#ffa02e', '#ff6418'][f.t / 2 % 4], size: (9 + Math.random() * 9) * (0.4 + 0.6 * k), life: 1, decay: 0.03, grow: 0.2, type: 'fire' });
+    if (f.t % 9 === 0) P.push({ x: f.x + r() * 0.6, y: f.y + r() * 0.6, z: 16, vx: 0.005, vy: -0.002, vz: 0.5 + Math.random() * 0.3, color: '#1a1714', size: 10 + 8 * k, life: 1, decay: 0.008, grow: 2, type: 'smoke' });
+    if (f.t % 7 === 0) P.push({ x: f.x, y: f.y, z: 0, vx: 0, vy: 0, vz: 0, color: '#ff8a2a', size: (54 + Math.random() * 18) * k, life: 1, decay: 0.09, type: 'light' });
 }
 
 
@@ -3012,7 +3128,7 @@ function updateResources() {
                 building.oilStart = Math.max(1, building.oilLeft);
             }
 
-            if (building.oilLeft > 0) {
+            if (building.oilLeft > 0 && !oilOnFire(building)) {
                 const psType = BUILDING_TYPES.powerStation;
                 const boost = 1 + Math.min(stationCounts[building.playerId], psType.maxBoostCount) * psType.incomeBoost;
                 const pumped = Math.min((type.pumpRate * boost) / 60, building.oilLeft);
@@ -3554,8 +3670,8 @@ function renderSelectionPanel() {
             const psType = BUILDING_TYPES.powerStation;
             const stations = game.buildings.filter(b => b.playerId === 0 && b.type === 'powerStation' && !b.isUnderConstruction).length;
             const boost = 1 + Math.min(stations, psType.maxBoostCount) * psType.incomeBoost;
-            const rate = e.oilLeft > 0 ? (BUILDING_TYPES.derrick.pumpRate * boost).toFixed(1) : '0';
-            live('derrick').textContent = `+${rate} oil/s · reserves ${e.oilLeft !== undefined ? Math.floor(e.oilLeft) : '?'}`;
+            const rate = e.oilLeft > 0 && !oilOnFire(e) ? (BUILDING_TYPES.derrick.pumpRate * boost).toFixed(1) : '0';
+            live('derrick').textContent = `${oilOnFire(e) ? 'OIL FIRE · ' : ''}+${rate} oil/s · reserves ${e.oilLeft !== undefined ? Math.floor(e.oilLeft) : '?'}`;
         }
         const first = infoEl.querySelector('.sel-qi.first');
         if (first && e.productionQueue && e.productionQueue.length) {
@@ -3602,7 +3718,7 @@ function updateUI() {
     const stations = game.buildings.filter(b => b.playerId === 0 && b.type === 'powerStation' && !b.isUnderConstruction).length;
     const boost = 1 + Math.min(stations, psType.maxBoostCount) * psType.incomeBoost;
     const pumping = game.buildings.filter(b => b.playerId === 0 && b.type === 'derrick' && !b.isUnderConstruction &&
-        (b.oilLeft === undefined || b.oilLeft > 0)).length;
+        (b.oilLeft === undefined || b.oilLeft > 0) && !oilOnFire(b)).length;
     const rate = pumping * BUILDING_TYPES.derrick.pumpRate * boost;
     const rateEl = document.getElementById('oilRate');
     if (rateEl) {
@@ -3775,12 +3891,13 @@ function buildBlockReason(buildingType, tx, ty, playerId = 0) {
 
     // Derricks MUST sit on a live oil patch; nothing else may
     if (type.needsOil) {
-        let oil = false;
+        let oil = false, burns = false;
         for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
             const t = game.map[y]?.[x];
-            if (t && t.oil && (t.oilAmount === undefined || t.oilAmount > 0)) oil = true;
+            if (t && t.oil && (t.oilAmount === undefined || t.oilAmount > 0)) { oil = true; if (t.fire && (playerId !== 0 || isVisible(x, y))) burns = true; }
         }
         if (!oil) return 'Must be placed on an oil patch';
+        if (burns) return 'The oil is burning - wait until it is out';
         if (game.buildings.some(b => b.type === 'derrick' &&
             Math.abs(b.x - r.cx) < 2 && Math.abs(b.y - r.cy) < 2)) return 'Patch already tapped';
     }

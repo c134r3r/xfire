@@ -403,6 +403,23 @@ void main(){
             if (Math.random() < dt * 3 * k) F.emit(7, x, y, 14, rand(-14, 14), rand(-14, 14), rand(20, 50), rand(0.8, 1.8), 1.6, 0.4, 1, 0, 3, 0, WARM);
             if (onScreen(d.x, d.y, 0)) F.heat(x, y, 26, 26, 0.5 * k);
         }
+        for (const f of game.oilFires || []) if (seen(f.x, f.y) && onScreen(f.x, f.y, 320)) oilFire(f);
+    }
+
+    // A burning oil patch: flames all over the pool, a black column that the wind takes along, embers
+    const SOOT = [0.016, 0.014, 0.013];
+    function oilFire(f) {
+        const k = oilFireHeight(f), x = wx(f.x), y = wx(f.y), flick = 0.78 + 0.14 * Math.sin(F.time * 11 + f.x * 7) + 0.08 * Math.sin(F.time * 27 + f.y * 5);
+        // high above the pool: close to it, oil and floor plates would turn white
+        F.light(x + 10 * Math.sin(F.time * 7), y + 10 * Math.cos(F.time * 9), 90, 270, [1, 0.42, 0.13], 0.5 * k * flick);
+        F.glow(x, y, 14, 46, [1, 0.36, 0.08], 0.32 * k * flick);
+        F.heat(x, y, 34, 40, 0.8 * k);
+        if (game.status !== 'PLAYING') return;
+        const rate = dt * [1, 0.8, 0.6, 0.45][F.level], many = (n) => { const v = n * rate; return Math.floor(v) + (Math.random() < v % 1 ? 1 : 0); };
+        const at = (r) => { const a = rand(0, 6.283), d = Math.sqrt(Math.random()) * r; return [x + Math.cos(a) * d, y + Math.sin(a) * d]; };
+        for (let i = many(74); i--;) { const [a, b] = at(23), mid = 1 - Math.hypot(a - x, b - y) / 32, s = rand(10, 18) * (0.45 + 0.55 * k) * (0.6 + 0.6 * mid); F.emit(0, a, b, 2, rand(-4, 7), rand(-5, 4), rand(26, 64) * (0.5 + mid) * (0.5 + 0.5 * k), rand(0.45, 0.95), s, s * 0.45, 0.8, 0, rand(1.5, 2.3), rand(-1, 1), FIREC); }
+        for (let i = many(13 * (0.35 + 0.65 * k)); i--;) { const [a, b] = at(12); F.emit(1, a, b, rand(20, 34), rand(3, 12), rand(-8, 0), rand(34, 58), rand(2.6, 4.4), rand(9, 13), rand(30, 46), 0.5, 0, 0.5 * k, rand(-0.5, 0.5), SOOT, 0.82); }
+        for (let i = many(9 * k); i--;) { const [a, b] = at(18); F.emit(7, a, b, rand(8, 24), rand(-12, 18), rand(-14, 10), rand(30, 86), rand(1, 2.2), rand(1.1, 1.8), 0.4, 0.8, 0, 3.2, 0, WARM); }
     }
 
     // ---------- projectiles ----------
@@ -473,6 +490,14 @@ void main(){
         if (weapon === 'cannon' || weapon === 'rocket' || weapon === 'arty') F.fx.explosion(wx(x), wx(y), 7, 13, { crater: false, smoke: 0.6, dust: 0.5, shock: 0.5 });
         else F.fx.impact(wx(x), wx(y), 9, rand(0, 6.28), 4.4);
     }
+    // the patch goes up: a flat fireball, then the flames run over the pool
+    function oilIgnite(tx, ty) {
+        if (!seen(tx, ty)) return;
+        const x = wx(tx), y = wx(ty);
+        F.fx.explosion(x, y, 5, 24, { crater: false, smoke: 1.5, dust: 0.4, shock: 0.7 });
+        for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, v = rand(30, 62); F.emit(0, x, y, 2, Math.cos(a) * v, Math.sin(a) * v, rand(4, 20), rand(0.45, 0.8), 6, 12, 1.6, 0, 2, rand(-1, 1), FIREC, 1, rand(0, 0.12)); }
+        F.decal(1, x, y, 34, rand(0, 6), 1, 0.5);
+    }
     function blood(x, y, s9, big) {
         if (!seen(x, y)) return;
         const c = s9 ? [0.02, 0.025, 0.035] : [0.2, 0.012, 0.01];
@@ -534,7 +559,7 @@ void main(){
 
     return {
         MT, init, resize, layerScale, build, step, drawLoading, begin, camera, overlay, finish, drawProps, drawWall, oilSpent, projectile, artilleryMark,
-        explosion, collapse, impact, blood, muzzle, tracks, decal, sink, loadProps,
+        explosion, collapse, oilIgnite, impact, blood, muzzle, tracks, decal, sink, loadProps,
         reset() { if (isOn()) { ready = false; jobs = null; walls = []; props = []; F.reset(); game.particles = sink(); } },
         skip: () => isOn() && F.skip(), get on() { return isOn(); }, get loading() { return isOn() && !!jobs; }, get ready() { return isOn() && ready; }, get walls() { return walls; }, get forge() { return F; }, get hour() { return hour; }
     };

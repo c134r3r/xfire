@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20270101a">
+<link rel="stylesheet" href="shared/ui.css?v=20270101b">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -123,9 +123,13 @@ body.touch.ingame #touch { display: block; }
 #stickZone, #jumpZone { position: absolute; top: 0; bottom: 0; pointer-events: auto; }
 #stickZone { left: 0; width: 46%; }
 #jumpZone { right: 0; width: 54%; }
+/* the pad stays where it is; the thumb counts from its middle, wherever it comes down */
 #stickBase, #stickKnob { position: absolute; border-radius: 50%; pointer-events: none; }
-#stickBase { width: 120px; height: 120px; left: max(18px, env(safe-area-inset-left)); bottom: 22px; border: 2px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); }
-#stickKnob { width: 52px; height: 52px; left: calc(max(18px, env(safe-area-inset-left)) + 34px); bottom: 56px; background: rgba(87,224,200,0.55); border: 2px solid rgba(87,224,200,0.9); }
+#stickBase { width: 132px; height: 132px; left: max(18px, env(safe-area-inset-left)); bottom: 22px; border: 2px solid rgba(255,255,255,0.22); background: rgba(20,14,12,0.35); }
+#stickBase::before, #stickBase::after { content: ''; position: absolute; top: 50%; margin-top: -9px; border: 9px solid transparent; opacity: 0.55; }
+#stickBase::before { left: -1px; border-right-color: #fff; } #stickBase::after { right: -1px; border-left-color: #fff; }
+#stickBase.l::before, #stickBase.r::after { opacity: 1; filter: drop-shadow(0 0 6px rgba(87,224,200,0.9)); }
+#stickKnob { width: 56px; height: 56px; left: calc(max(18px, env(safe-area-inset-left)) + 38px); bottom: 60px; background: rgba(87,224,200,0.55); border: 2px solid rgba(87,224,200,0.9); }
 .tb {
   position: absolute; border-radius: 50%; pointer-events: auto;
   display: flex; align-items: center; justify-content: center;
@@ -401,10 +405,10 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20270101a"></script>
-<script src="shared/band.js?v=20270101a"></script>
-<script src="shared/util.js?v=20270101a"></script>
-<script src="underworks-fx.js?v=20270101a"></script>
+<script src="shared/forge.js?v=20270101b"></script>
+<script src="shared/band.js?v=20270101b"></script>
+<script src="shared/util.js?v=20270101b"></script>
+<script src="underworks-fx.js?v=20270101b"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1612,48 +1616,35 @@ window.addEventListener('gamepaddisconnected', e => {
   toast('CONTROLLER DISCONNECTED');
 });
 
-// --- touch: floating stick on the left, slide-able buttons on the right ---
+// --- touch: fixed pad on the left, slide-able buttons on the right ---
 (function setupTouch() {
   const zone = document.getElementById('stickZone');
   const base = document.getElementById('stickBase');
   const knob = document.getElementById('stickKnob');
   const R = 46;
   let stickId = null, ox = 0, oy = 0;
-  const place = (x, y, kx, ky) => {
-    base.style.left = (x - 60) + 'px'; base.style.top = (y - 60) + 'px'; base.style.bottom = 'auto';
-    knob.style.left = (kx - 26) + 'px'; knob.style.top = (ky - 26) + 'px'; knob.style.bottom = 'auto';
+  // the pad never moves: which side of its middle the thumb is on is where the pilot goes
+  const read = (t) => {
+    const dx = t.clientX - ox, dy = t.clientY - oy, k = Math.min(1, 38 / (Math.hypot(dx, dy) || 1)), s = touchState.stick;
+    s.x = dx / R; s.y = clamp(dy / R, -1, 1);   // a thumb resting above the pad still runs
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    base.classList.toggle('l', s.x < -0.24); base.classList.toggle('r', s.x > 0.24);
   };
-  const rel = (t) => ({ x: t.clientX, y: t.clientY });
   zone.addEventListener('touchstart', e => {
     e.preventDefault();
     Snd.init();
     if (anyKeyCb) anyKeyCb();
     const t = e.changedTouches[0];
     stickId = t.identifier; Pilot.on = true;
-    const p = rel(t);
-    ox = p.x; oy = p.y;
-    place(ox, oy, ox, oy);
+    const b = base.getBoundingClientRect();
+    ox = b.left + b.width / 2; oy = b.top + b.height / 2;
+    read(t);
   }, { passive: false });
-  const move = e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier !== stickId) continue;
-      const p = rel(t);
-      let dx = p.x - ox, dy = p.y - oy;
-      const m = Math.hypot(dx, dy);
-      if (m > R) {
-        // base follows a thumb that drifts away
-        ox += dx - dx / m * R; oy += dy - dy / m * R;
-        dx = dx / m * R; dy = dy / m * R;
-      }
-      touchState.stick.x = dx / R; touchState.stick.y = dy / R;
-      place(ox, oy, ox + dx, oy + dy);
-    }
-  };
-  zone.addEventListener('touchmove', e => { e.preventDefault(); move(e); }, { passive: false });
+  zone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === stickId) read(t); }, { passive: false });
   const end = e => {
     for (const t of e.changedTouches) if (t.identifier === stickId) {
       stickId = null; touchState.stick.x = touchState.stick.y = 0;
-      place(ox, oy, ox, oy);
+      knob.style.transform = ''; base.classList.remove('l', 'r');
     }
   };
   zone.addEventListener('touchend', end);

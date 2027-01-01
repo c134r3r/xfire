@@ -1560,6 +1560,7 @@ function hoverTipHTML(e) {
         const guards = isUnit ? 0 : guardsOf(e).length;
         if (guards) html += `<div class="ht-status">Beschützt von ${guards} Einheit${guards === 1 ? '' : 'en'}</div>`;
         if (e._guard) html += `<div class="ht-status">Beschützt: ${buildingDisplayName(e._guard.b.type, faction)}</div>`;
+        if (e.type === 'derrick' && oilOnFire(e)) html += `<div class="ht-status">Ölbrand: fördert erst wieder, wenn das Feuer aus ist</div>`;
         if (e.type === 'derrick' && e.oilLeft !== undefined) html += `<div class="ht-status">Ölreserve: ${Math.floor(e.oilLeft)}</div>`;
         const rank = isUnit ? veterancyRank(e.kills) : 0;
         if (rank) html += `<div class="ht-status">${'★'.repeat(rank)} Veteran · +${rank * 15} % Schaden</div>`;

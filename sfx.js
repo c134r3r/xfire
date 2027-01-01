@@ -239,6 +239,23 @@ const RECIPES = {
         return dur + 0.05;
     },
 
+    // an oil patch catches fire: a soft, deep whoomp that turns into a roar
+    oil_ignite(r) {
+        r.layer(r.osc('sine', r.r(74, 88), 30, 0, 0.7), [], [[0, 0], [0.05, 1.0], [0.7, 0.0001]]);
+        r.layer(r.noise(1.9, 'pink'), [r.filt('lowpass', 260, 0.8, 1500, 0, 0.3)], [[0, 0], [0.16, 0.95], [0.6, 0.5], [1.8, 0.0001]]);
+        r.layer(r.noise(2.1, 'brown'), [r.filt('lowpass', 210)], [[0, 0], [0.12, 0.9], [2.0, 0.0001]]);
+        r.clicks(0.15, 1.9, 34, 1200, 5200, 0.3);
+        return 2.1;
+    },
+    // burning on: played again and again, each one fades into the next
+    oil_roar(r) {
+        const dur = 2.7;
+        r.layer(r.noise(dur, 'brown'), [r.filt('lowpass', 230)], [[0, 0], [0.7, 0.9], [1.9, 0.8], [dur, 0.0001]]);
+        for (let t = 0; t < 2.1; t += r.r(0.22, 0.42)) r.layer(r.noise(0.6, 'pink', t), [r.filt('bandpass', r.r(320, 900), 0.8)], [[t, 0], [t + 0.16, r.r(0.25, 0.6)], [t + 0.55, 0.0001]]);
+        r.clicks(0.2, 2.5, 30, 1100, 5200, 0.34);
+        return dur;
+    },
+
     // --- explosions ---
     explosion_small(r) {
         r.layer(r.noise(0.04), [r.filt('highpass', 1500)], [[0, 0], [0.001, 1.0], [0.03, 0.0001]]);
@@ -532,6 +549,8 @@ const SOUND_DEFS = {
     shell_whistle: [3, 0.15, 30, 4, 0.32, 1.05],
     rocket: [3, 0.3, 36, 6, 0.6, 1.45],
     flame: [3, 0.15, 24, 6, 0.5, 0.85],
+    oil_ignite: [2, 0.35, 50, 3, 0.75, 2.15],
+    oil_roar: [3, 0.12, 24, 3, 0.36, 2.75],
     explosion_small: [4, 0.4, 55, 8, 0.8, 1.75],
     explosion_large: [3, 0.45, 75, 5, 0.95, 3.25],
     building_collapse: [2, 0.45, 90, 3, 1.0, 4.05],

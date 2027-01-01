@@ -191,6 +191,11 @@ Three mirrored sides, KKnD-style — same roles, different flavor:
   The first side to reach one claims a random reward — an oil cache,
   stranded reinforcement units, or combat data that promotes nearby units.
   The AI races you for them.
+- **Oil fires**: flamers, shells, rockets, exploding vehicles and dying derricks set oil
+  patches ablaze (rifles only spark). The fire burns 14 to 19 seconds, hurts everybody in
+  it, stops the derrick on it and can leap to a neighbouring patch, three times at most.
+  Idle troops step out of the flames; nothing can be built on burning oil
+  (`OIL_FIRE` and `OIL_IGNITE` in `game-engine.js`).
 - **Scavengers**: mutant raider packs periodically emerge from the map
   edges and attack whoever is in their way.
 - **Attack warnings**: incoming enemy waves and raids are announced with
@@ -648,7 +653,7 @@ Solo play uses its own keys.
 - Synthesized sound: chiptune with pulse-width leads, vibrato and echo;
   a reverb sized per area; looping ambience (wind, hum, rumble);
   footsteps by surface.
-- Touch: the left thumb runs (pull down to crouch), the whole right side jumps: hold for higher, tap again in the
+- Touch: the left thumb runs (pull down to crouch) on a pad that keeps its place, the whole right side jumps: hold for higher, tap again in the
   air to dash. The pilot aims and fires alone; when an enemy reels, one button turns yellow and smashes it from a few steps away.
 
 ## WARHEAD - Wasteland Pinball (`warhead.html`)
