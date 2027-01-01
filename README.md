@@ -47,6 +47,15 @@ What makes a game part of the edition: `docs/comix-edition.md` (German).
 
 NEON REGENT stands on its own; the other games and the launcher share:
 
+- **`shared/band.js`** - the music, and the heavy shots. About 35 instruments (drum kit, taiko, bass,
+  palm-muted and ringing guitars, strings, brass, choir, synths, explosions, tank guns, rifles) are computed once
+  per note with an OfflineAudioContext and then played like recordings, through one computed room. Nothing
+  is downloaded. A game hands over a table of chords and players (`Band.songs`, format at the top of the file) and
+  says how hot it is (`band.level(0..1)`): players join and leave with the fight. Used by XFIRE, IRONCLAD,
+  WARHEAD, DUSTLINE, BAXHAND and BAXDrive; UNDERWORKS takes drums, bass and guitars from it under its chip tunes.
+  LONGSHOT has its own three pieces. `node tools/collection-tests/music.js [game] [song]` renders
+  every song at every heat and checks loudness, peaks and width (`OUT=folder` writes wav files to listen to).
+
 - **`shared/forge.js`** - one WebGL2 renderer. Lights that throw shadows, ground
   baked from a height field (sand, rock, gravel, craters, tracks, oil), GPU
   particles, bloom, shock waves, heat, day and night. A game keeps drawing its
@@ -86,6 +95,11 @@ behind an open screen is out of reach (`inert`).
 Does it stutter? `?perf=1` on any game page shows refresh rate, late pictures, script
 and GPU time, quality level and graphics card (`shared/perf.js`).
 
+**Phones.** Nobody gets the keyboard as a wall of buttons: each game does by itself what a thumb is bad at (aiming,
+firing, reloading, running into place) and leaves the one or two decisions that make the game. What the
+thumbs do stands in the menus and under each game below. XFIRE, IRONCLAD and UNDERWORKS play lying, the others both ways.
+Layouts are checked at what Safari's bars leave of the screen (750x342, 390x664), not only at the size of the phone.
+
 For tests: `?forge=0` / `?forge=1` switches WebGL off / on (also on software
 renderers), `&flevel=0..3` pins the quality, `&fpx=0.4` caps the picture at 0.4
 megapixels, `&fres=0.4` bakes the ground smaller. Checks of the launcher,
@@ -102,7 +116,12 @@ made-up displays from 50 to 240 Hz: `node tools/collection-tests/pace.js`.
 
 War for the pipelines: a turn-based campaign over 22 wasteland regions with
 real-time field battles, mechanically in the tradition of strategy/action
-hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
+hybrids of the Amiga era, set in the XFire world. Made for a big screen, and playable on a phone.
+
+- **Phones** (`05c-touch.js`): tap an army, tap where it goes; `Send half` is a switch. In battle everybody is picked at the
+  start: a tap on an enemy attacks, on the ground moves, a squad button leads that squad alone, `Volley` is a
+  button, a drag looks around and the view otherwise stays with the troops. In raids the left thumb runs,
+  the right one jumps, one button ducks; the runner fires and plants the charge by himself.
 
 - **Campaign map**: move armies region by region. Oil fields (+60), towns
   (+25) and the capital (+40) pay only while a chain of your own regions links
@@ -136,8 +155,9 @@ hybrids of the Amiga era, set in the XFire world. Laptop/desktop only.
   long shadows, craters, burning wrecks, the oil channel as a trench.
 - Graphics reuse the XFire 3D sprite pack; map and battlefield are lit height
   fields, and horizon, light and bloom are rendered at full device resolution.
-  Type: Barlow and Barlow Condensed (OFL, `assets/fonts/`). Music: three synthesized
-  pieces (menu, map, battle), switchable in the pause menu.
+  Type: Barlow and Barlow Condensed (OFL, `assets/fonts/`). Music: three pieces
+  (menu, map, battle) by the shared band, switchable in the pause menu; the battle plays up with every shot
+  and falls back to the strings when the guns are silent.
 - Regression scripts: `tools/dustline-tests/`. Open chores: `docs/dustline-todo.md`.
 - Code in `dustline/` (core, art kit, audio, campaign, map view, battle, battle view,
   main). The campaign is saved to localStorage after every move and turn.
@@ -314,8 +334,8 @@ repeated shots never sound identical:
   under attack", ...) - toggle in the pause menu.
 - **Ambience**: looping desert wind under the battle.
 
-The soundtrack is still the procedural step-sequencer from `audio.js`:
-its combat layer (drums, driving bass, lead) crossfades in when battle
+The soundtrack (`audio.js`) is one long piece for the shared band (`shared/band.js`):
+strings and low drums over the base, the full band with guitars and brass when battle
 heat rises. The pause menu has a mixer for music / effects / voices.
 
 ## Atmosphere & battlefield persistence
@@ -377,6 +397,10 @@ never attacks in the opening minutes.
 | **Alt** (hold)             | Show all health bars                           |
 | **P** / **Esc**            | Pause / cancel                                 |
 | **F1**                     | Controls overlay                               |
+
+On a phone: drag the map, tap a unit or **ARMY** (everybody), then tap where they shall go or whom they
+shall attack; **x** lets go. A building is tapped in the sidebar, pushed to its place and set with **BUILD**
+(red: does not fit). The house jumps back to the base, two fingers zoom.
 
 The cursor always tells you what a click will do (move, attack, guard,
 can't go there, rally point), and the footer spells out the current mouse
@@ -505,7 +529,8 @@ A standalone top-down tank shooter, started from the collection launcher.
   always drop a power-up.
 - Combo multiplier up to x8 with callouts, hit-stop and screen shake on
   big hits, off-screen arrows, radar, slow-motion death cam.
-- Twin-stick touch controls with aim assist, compact phone HUD, and an
+- Touch: the left thumb drives, the gunner aims and fires by himself, one button boosts and rams;
+  dragging on the right aims by hand. Compact phone HUD, and an
   adaptive particle budget for slow devices.
 - **Pre-rendered vehicles**: every vehicle, turret, barrel and crate is
   baked from a 3D model as 16 lit views (`assets/sprites/ironclad.bundle.js`,
@@ -524,7 +549,8 @@ in the menu, and NEXT LEVEL carries the score on.
 
 **Music** - level 1 has two themes: a new guitar one (chiptune lead over a
 palm-muted, distorted power-chord riff, synthesized, no samples) and the
-classic one. Switch with `MUSIC` in the menu (saved locally).
+classic one. Switch with `MUSIC` in the menu (saved locally). Chip voices carry the tunes, drums, bass and
+guitars come from the shared band; the classic theme stays pure chip.
 
 **Solo keys** - `W A S D` run, aim up and crouch, `.` jump, `M` fire, `N`
 smash, `,` dash, `P` pause, `T` mute. All but pause and mute can be rebound
@@ -622,7 +648,8 @@ Solo play uses its own keys.
 - Synthesized sound: chiptune with pulse-width leads, vibrato and echo;
   a reverb sized per area; looping ambience (wind, hum, rumble);
   footsteps by surface.
-- Touch: floating stick plus slide-able JUMP / FIRE / SMASH / DASH.
+- Touch: the left thumb runs (pull down to crouch), the whole right side jumps: hold for higher, tap again in the
+  air to dash. The pilot aims and fires alone; when an enemy reels, one button turns yellow and smashes it from a few steps away.
 
 ## WARHEAD - Wasteland Pinball (`warhead.html`)
 
@@ -717,7 +744,7 @@ scripts in `warhead/`, no build step, works from `file://`.
   readable. Amber 128x32 dot-matrix display with its own font; backglass
   from the XFire key art.
 - **Sound:** synthesized solenoids, bumpers, ball roll that follows the
-  ball's speed, and a step-sequenced soundtrack that adds layers for
+  ball's speed, explosions in a concrete hall, and a piece for the shared band that adds players for
   missions and multiball.
 - **Controls:** `Shift`/`Z`/`←` and `Shift`/`/`/`→` flippers, `Space`
   plunge (hold and release) / fire the cannon / nudge, `↑`/`W` nudge,
@@ -785,7 +812,8 @@ score kept. Needs WebGL 2; works from `file://`. Open work: `docs/longshot-todo.
 
 Controls: mouse look, right click or `F` scope, left click or `Enter` fire, wheel or
 `Q`/`E` zoom, `1` `2` `3` weapon, `G` barrel, `Space` or `Shift` hold breath, `R` reload, hold `S` or `C` to duck,
-arrow keys aim, `P` pause, `M` mute. Touch: drag to aim, buttons for the rest.
+arrow keys aim, `P` pause, `M` mute. Touch: tap a mutant and the scope opens on it, drag to follow, FIRE; `Duck` when something flies at you,
+the weapon bar changes the weapon, two fingers zoom. Loading, breath and the distance take care of themselves.
 
 Files in load order: `00-core` helpers, `01-ballistics`, `02-city` (boxes, ground, ray
 casts, streets), `02b-bodies` (every body and machine as a list of parts), `03-mutants`
@@ -821,14 +849,16 @@ players on one keyboard. Needs WebGL 2; works from `file://`. Open work: `docs/b
 - **The crowd** smokes, coughs, cheers and heckles; balls that fly into the stands hit someone.
 
 Controls: WASD or arrows run and aim, hold Space (or `Enter`) to hit, `E` or Shift special, `P` pause, `M` mute.
-Two players: WASD + Space + `E` or left Shift against arrows + Enter + right Shift. Gamepads and touch work too.
+Two players: WASD + Space + `E` or left Shift against arrows + Enter + right Shift. Gamepads work too.
+Touch: the mutant runs to the ball by itself. Hold on the right to charge, drag to aim, let go to hit; the special shows up as a
+button when it is ready. Whoever wants to run takes the left thumb.
 
 Files in load order: `00-core` helpers, `01-data` (mutants, balls, levels, everything anyone says), `02-ball` (flight),
 `03-match` (rules), `04-ai` (up to here all runs without a picture), `05-audio`, `06-mesh`, `07-models`, `08-pose` (figures),
 `09-gl` (renderer: ink lines, dots), `09b-effects`, `10-comic` (sound words, bubbles, readouts), `11-main` (input, menus, loop).
 `node tools/collection-tests/baxhand-balance.js [matches] [0|1|2|levels]` lets the opponents play each other.
 
-Sound: 112 recordings (all CC0) in 54 groups under synthesized bass and sparkle. Takes and their sources:
+Sound: 112 recordings (all CC0) in 54 groups under synthesized bass and sparkle; surf rock by the shared band. Takes and their sources:
 `assets/comix/sound/` (`QUELLEN.md`), packed into `assets/comix/baxhand.sound.js` by `python3 tools/sound-packer/pack-comix.py`
 (numpy, ffmpeg; refuses anything without a source and a free licence). Listen to them one by one: `tools/sound-packer/hoeren-comix.html`.
 
@@ -863,8 +893,8 @@ works from `file://`. Open work: `docs/baxdrive-todo.md` (German).
   | Spitney | 18, The Puddle | pick-up; light |
 
 Controls: A/D or left/right steer, hold Space (or `W`, `J`, up) to slide, tap to hop, `E` or Shift uses the crate, `S` or down
-brakes, `P` pause, `M` mute. Touch: left thumb steers (down brakes), the big button slides and hops and says what it wants next, the small
-one uses the crate. Gamepads work too.
+brakes, `P` pause, `M` mute. Touch: left thumb steers (down brakes), the whole right half slides and hops (the big button says what it wants next), the small
+button uses the crate. Gamepads work too.
 
 Files in load order: `00-core` helpers, `01-data` (drivers, items, levels, timing of the button, words), `02-track` (the four roads, the loop), `02b-props` (what stands beside them),
 `03-race` (rules), `04-ai` (up to here all runs without a picture), `05-audio` (all synthesized), `06-cars`, `07-world`, `07b-places` (shapes of mine, city and sea), `08-gl` (renderer),
@@ -937,7 +967,7 @@ screen.
 ## Files
 
 - `index.html` + `assets/collection/` — THE XFIRE COLLECTION launcher
-- `shared/` — renderer, launcher picture, interface styles and helpers for the games
+- `shared/` — renderer, music, launcher picture, interface styles and helpers for the games
 - `battle-fx.js` — XFire's battlefield on the shared renderer
 - `underworks-fx.js` — UNDERWORKS' light and backdrops on the shared renderer
 - `tools/collection-tests/` — checks of the launcher and the games (`node tools/collection-tests/run.mjs`),
@@ -957,6 +987,6 @@ screen.
 - `baxhand.html` + `baxhand/` — BAXHAND tennis (data, ball flight, rules, opponents, sound, meshes, figures, 3D view, effects, comic lettering, menus)
 - `baxdrive.html` + `baxdrive/` — BAXDrive racing (data, road, rules, opponents, sound, cars, world, 3D view, comic lettering, driving lesson, menus)
 - `assets/comix/sound/` + `tools/sound-packer/pack-comix.py` — BAXHAND recordings, their sources and the packer
-- `audio.js` — procedural soundtrack
+- `audio.js` — XFire's score, played by `shared/band.js`
 - `game-engine.js` — simulation (fixed timestep), navigation, combat,
   economy, AI, input, HUD logic
