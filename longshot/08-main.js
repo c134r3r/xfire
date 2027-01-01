@@ -15,7 +15,7 @@ const UI = {
   lock() { if (this.touch) return; try { const p = $('game').requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* the mouse still works without the lock */ } },
   begin() {
     if (!View.on) return; Snd.init(); const de = document.documentElement; if (this.touch && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-    this.paused = false; this.release(); this.open(null); this.lock(); clock.reset(); Game.start(); Hud.say('Longshot', this.touch ? 'Find the glowing eyes, then raise the scope' : 'Find the glowing eyes, then right click for the scope', 3200);
+    this.paused = false; this.release(); this.open(null); this.lock(); clock.reset(); Game.start(); Hud.say('Longshot', this.touch ? 'Tap a mutant: the scope opens on it' : 'Find the glowing eyes, then right click for the scope', 3200);
   },
   pause(on) {
     if (Game.state !== 'play' || on === this.paused) return; this.paused = on; this.release();
@@ -64,14 +64,7 @@ function arrows(dt) {
   if (x || y) { const v = View.perPixel() * innerHeight * 0.75 * UI.ramp * dt; Game.turnBy(x * v, y * v); }
 }
 
-// ---------- touch: drag to aim, buttons for the rest ----------
-let finger = null;
-cv.addEventListener('touchstart', (e) => { e.preventDefault(); if (!playing() || finger) return; const t = e.changedTouches[0]; finger = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: false });
-cv.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (finger && t.identifier === finger.id) { if (playing()) { const k = View.perPixel() * UI.sens * 1.15; Game.turnBy((t.clientX - finger.x) * k, -(t.clientY - finger.y) * k); } finger.x = t.clientX; finger.y = t.clientY; } }, { passive: false });
-for (const n of ['touchend', 'touchcancel']) cv.addEventListener(n, (e) => { for (const t of e.changedTouches) if (finger && t.identifier === finger.id) finger = null; });
-function pad(id, down, up) { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } b.classList.add('down'); if (playing()) down(); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('down'); if (up) up(); }); }
-pad('tFire', () => Game.press(), () => { Game.firing = false; }); pad('tScope', () => Game.setScope(!Game.want)); pad('tDuck', () => Game.setDuck(true), () => Game.setDuck(false)); pad('tBreath', () => { Game.holding = true; }, () => { Game.holding = false; });
-pad('tZoom', () => { if (!Game.gunner) Game.setZoom((Game.zoom + 1) % Game.arm.zooms.length); }); pad('tArm', () => Game.setArm((ARMS.indexOf(Game.arm) + 1) % ARMS.length)); pad('tBarrel', () => Gear.plot(true), () => { if (playing()) Gear.release(); }); pad('tReload', () => Game.startReload()); pad('tPause', () => UI.pause(true));
+// touch: 09-touch.js
 document.body.classList.toggle('touch', UI.touch);
 
 // ---------- menus ----------
@@ -95,7 +88,7 @@ let lastT = 0;
 function frame(now) {
   requestAnimationFrame(frame); const ms = lastT ? now - lastT : 16.7, dt = Math.min(0.1, ms / 1000); lastT = now; if (!View.on || UI.paused) return;
   View.tune(ms); if (playing()) arrows(dt);
-  for (let n = clock.advance(ms); n > 0; n--) Game.tick();
+  for (let n = clock.advance(ms); n > 0; n--) { if (Game.helper) Game.helper(); Game.tick(); }
   Snd.step(Game.t); View.draw(dt); Hud.draw(dt);
 }
 function fail() { $('startBtn').classList.add('hidden'); $('noGl').textContent = View.why + ' LONGSHOT needs it.'; $('noGl').classList.remove('hidden'); UI.paused = false; Game.state = 'menu'; UI.open('menuScreen'); }
