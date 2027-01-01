@@ -323,12 +323,12 @@ void main(){ if(max(abs(v.x),abs(v.y))>1.){ o=vec4(0.,1e-5,0.,0.); return; }
 // ---- particles ----
 // 0 fire 1 smoke 2 spark 3 glow 4 dust 5 ring 6 debris 7 ember 8 muzzle 9 beam 10 splash
 const PART_VS = HEAD + `layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; layout(location=2) in vec4 a2; layout(location=3) in vec4 a3; layout(location=4) in vec4 a4;
-uniform vec4 uM,uO; uniform vec4 uV; uniform float uT; uniform vec2 uWind; uniform sampler2D uL0; uniform vec3 uAmb;
-out vec2 vU; out vec2 vS; flat out vec4 vA; flat out vec4 vC; flat out vec4 vB; flat out vec3 vL;
+uniform vec4 uM,uO; uniform vec4 uV; uniform float uT; uniform vec2 uWind; uniform sampler2D uL0,uL1; uniform vec3 uAmb;
+out vec2 vU; out vec2 vS; flat out vec4 vA; flat out vec4 vC; flat out vec4 vB; flat out vec3 vL; flat out vec2 vD;
 vec2 pj(vec3 p){ return uM.xy*p.x+uM.zw*p.y+uO.xy+uO.zw*p.z; }
 void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; float t=uT-a0.w,L=a1.w,k=t/L; gl_Position=vec4(3.,3.,0.,1.); if(t<0.||t>L) return;
   int kd=int(a3.x+.5); float dr=max(a2.z,.001), ex=exp(-dr*t), e=(1.-ex)/dr; vec3 p=a0.xyz, vel=a1.xyz; vec2 dir=vec2(1.,0.); float spd=0.;
-  if(kd==9){ vec2 A=pj(a0.xyz),B=pj(a1.xyz); vec2 d=B-A; float ln=max(length(d),.01); d/=ln; float w=a2.x*uV.z; vec2 q=mix(A,B,c.x*.5+.5)+d*c.x*w+vec2(-d.y,d.x)*c.y*w; vU=vec2(c.x,c.y); vA=vec4(9.,0.,a3.y,a3.z); vB=vec4(ln,w,0.,0.); vC=a4; vS=q/uV.xy; vL=vec3(0.); gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.); return; }
+  if(kd==9){ vec2 A=pj(a0.xyz),B=pj(a1.xyz); vec2 d=B-A; float ln=max(length(d),.01); d/=ln; float w=a2.x*uV.z; vec2 q=mix(A,B,c.x*.5+.5)+d*c.x*w+vec2(-d.y,d.x)*c.y*w; vU=vec2(c.x,c.y); vA=vec4(9.,0.,a3.y,a3.z); vB=vec4(ln,w,0.,0.); vC=a4; vS=q/uV.xy; vL=vec3(0.); vD=vec2(0.); gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.); return; }
   p.xy+=vel.xy*e; float g=a2.w;
   if(g>0.){ float fl=a3.w; float z0=max(p.z-fl,.01); float vi=sqrt(vel.z*vel.z+2.*g*z0), t1=(vel.z+vi)/g; if(t<t1){ p.z=fl+z0+vel.z*t-.5*g*t*t; vel.z-=g*t; } else { float v2=vi*.34,t2=2.*v2/g,tb=t-t1; if(tb<t2){ p.z=fl+v2*tb-.5*g*tb*tb; vel.z=v2-g*tb; } else { p.z=fl; vel.z=0.; ex*=.05; } } }
   else p.z+=vel.z*e;
@@ -339,21 +339,32 @@ void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; floa
   if(kd==2||kd==8||kd==10){ dir=spd>.01?sv/spd:vec2(1.,0.); float ln=kd==2?max(s,min(spd*.045,s*16.)):s; if(kd==8) ln=s*2.1; q=ctr+dir*(c.x*ln+(kd==8?ln*.72:0.))+vec2(-dir.y,dir.x)*c.y*s; vB=vec4(ln,s,0.,0.); }
   else { float cr=cos(rot),sr=sin(rot); vec2 r=kd==5?c*vec2(1.,uV.w):vec2(c.x*cr-c.y*sr,c.x*sr+c.y*cr); q=ctr+r*s; vB=vec4(cr,sr,s,0.); }
   vU=c; vA=vec4(float(kd),k,a3.y,a3.z); vC=a4; vS=q/uV.xy; vec2 cs=clamp(ctr/uV.xy,0.,1.); vL=textureLod(uL0,vec2(cs.x,1.-cs.y),0.).rgb;
+  vec4 ld=textureLod(uL1,vec2(cs.x,1.-cs.y),0.); vec2 lv=uM.xy*ld.x+uM.zw*ld.y; float ll=length(lv); vD=ll>1e-4?lv/ll*min(1.,length(ld.xy)/max(ld.w,1e-4)*1.4):vec2(0.);   // on the screen, towards the light
   gl_Position=vec4(vS.x*2.-1.,1.-vS.y*2.,0.,1.); }`;
-FS.part = HEAD + `in vec2 vU; in vec2 vS; flat in vec4 vA; flat in vec4 vC; flat in vec4 vB; flat in vec3 vL; out vec4 o;
+FS.part = HEAD + `in vec2 vU; in vec2 vS; flat in vec4 vA; flat in vec4 vC; flat in vec4 vB; flat in vec3 vL; flat in vec2 vD; out vec4 o;
 uniform sampler2D uNoi; uniform float uT; uniform vec3 uAmb; uniform vec2 uSunS;
 vec3 bb(float t){ return vec3(.55,.07,.008)*smoothstep(.02,.4,t)+vec3(.95,.3,.03)*smoothstep(.3,.75,t)+vec3(1.,.62,.2)*1.6*smoothstep(.62,1.05,t)+vec3(.7,.7,.6)*2.*smoothstep(.95,1.4,t); }
 void main(){ int kd=int(vA.x+.5); float k=vA.y,sd=vA.z,I=vA.w,r=length(vU); vec3 c=vC.rgb; o=vec4(0.);
   if(kd==9){ float x=max(0.,(abs(vU.x)*(vB.x*.5+vB.y)-vB.x*.5)/vB.y); float d=length(vec2(x,vU.y)); float a=exp(-d*d*5.)*smoothstep(1.,.7,d); float core=exp(-d*d*42.); o=vec4((c*a+core*1.6)*I*vC.a,0.); return; }
   if(r>1.&&kd!=2&&kd!=6&&kd!=8) discard;
   if(kd==0||kd==1||kd==4){
-    vec2 q=vU*.21+vec2(sd*7.3,sd*3.1); float n=texture(uNoi,q+vec2(0.,k*.10)).r*.62+texture(uNoi,q*2.6-vec2(k*.12,sd)).r*.38;
-    float body=1.-r*r;
-    if(kd==0){ float nh=texture(uNoi,q*5.1+vec2(sd,k*.2)).r; n=n*.78+nh*.22; float d=body*1.5-(1.-n)*mix(.95,2.1,k)-k*.22; float a=smoothstep(.0,.26,d); float T=clamp(d*1.55+(nh-.5)*.35,0.,1.45)*(1.-k*.6)+.12; vec3 f=bb(T)*I*c; float sm=smoothstep(.4,1.,k); o=vec4(f*a*(1.-sm*.7),a*(.86-.5*sm)*vC.a); return; }
-    float d=body*1.45-(1.-n)*mix(.75,1.35,k); float a=smoothstep(.0,kd==4?.95:.6,d)*smoothstep(0.,.1,k)*pow(1.-k,.95)*vC.a;
-    float n2=texture(uNoi,q+vec2(.02,.012)+vec2(0.,k*.10)).r; vec2 nn=vU*.75+vec2(n-n2,(n-n2)*.6)*2.2; vec2 rn=vec2(nn.x*vB.x-nn.y*vB.y,nn.x*vB.y+nn.y*vB.x);
-    float lm=.62+.5*dot(rn,uSunS); vec3 li=uAmb*max(lm,.18)+vL*.8; vec3 col=c*li*(.75+.5*n);
-    if(I>0.){ float h=smoothstep(.45,.0,k)*smoothstep(.1,.8,d); col+=bb(h*.9)*I*h; }
+    vec2 q=vU*.21+vec2(sd*7.3,sd*3.1); float body=1.-r*r;
+    if(kd==0){
+      // a rolling ball of fire: the flow folds the noise, what cools down turns to soot with glowing seams
+      q+=(vec2(texture(uNoi,q*.8+vec2(k*.06,sd)).g,texture(uNoi,q*.8+vec2(sd,-k*.08)).g)-.5)*(.1+.1*k);
+      float n=texture(uNoi,q+vec2(0.,k*.10)).r*.58+texture(uNoi,q*2.6-vec2(k*.12,sd)).r*.28+texture(uNoi,q*6.1+vec2(sd,k*.2)).r*.14;
+      float d=body*1.5-(1.-n)*mix(.95,2.1,k)-k*.2, a=smoothstep(.0,.26,d);
+      float T=clamp(d*1.5+(n-.52)*mix(.5,2.1,k),0.,1.45)*(1.-k*.62)+.1*(1.-k), cold=smoothstep(.5,.12,T)*smoothstep(.12,.5,k);
+      vec3 f=bb(T)*I*c, soot=vec3(.045,.038,.033)*(uAmb*.8+vL*.9)*(.6+.8*n); float fade=1.-smoothstep(.55,1.,k);
+      o=vec4((f*(1.-cold)+soot*cold*a)*a*fade,a*mix(.84,.95,cold)*fade*vC.a); return; }
+    float n=texture(uNoi,q+vec2(0.,k*.10)).r*.62+texture(uNoi,q*2.6-vec2(k*.12,sd)).r*.38;
+    float d=body*1.45-(1.-n)*mix(.75,1.35,k); float a=smoothstep(.0,kd==4?1.1:.62,d)*smoothstep(0.,.1,k)*pow(1.-k,.95)*vC.a;
+    // the puff as a ball of folds: bright towards the sun, lit by fires from their side, dark in between
+    vec2 up=vec2(uSunS.x*vB.x+uSunS.y*vB.y,-uSunS.x*vB.y+uSunS.y*vB.x), sl=vec2(vD.x*vB.x+vD.y*vB.y,-vD.x*vB.y+vD.y*vB.x);   // both into the puff's own frame
+    float n2=texture(uNoi,q+up*.024+vec2(0.,k*.10)).r, fold=(n-n2)*1.9;
+    float lm=clamp(.56+.44*dot(vU,up)+fold,.14,1.5), sd2=clamp(.42+.75*dot(vU,sl)+(n-.5)*.9,.05,1.6);
+    vec3 col=c*(uAmb*lm*1.06+vL*sd2)*(.72+.56*n);
+    if(I>0.){ float h=smoothstep(.45,.0,k)*smoothstep(.1,.8,d)*(.35+1.3*smoothstep(.45,.8,n)); col+=bb(h*.9)*I*h; }
     o=vec4(col*a,a); return; }
   if(kd==2){ float x=vU.x; float w=max(0.,1.-abs(vU.y)*1.05); float t=smoothstep(-1.,.85,x)*smoothstep(1.,.85,x); o=vec4(mix(c,vec3(1.),pow(w,6.)*.6)*w*w*t*I*(1.-k*k),0.); return; }
   if(kd==3){ float f=1.-r; o=vec4(c*f*f*(1.+f*f*2.)*I*(1.-k)*vC.a,0.); return; }
@@ -372,16 +383,26 @@ void main(){ vec3 a=s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)); vec
   o=vec4(kn(a*.125+b*.0625+d*.03125+e*.125),1.); }`;
 FS.up = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uA; uniform vec2 uT; uniform float uG;
 void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) c+=texture(uA,v+vec2(x,y)*uT*1.2).rgb*float((2-abs(x))*(2-abs(y))); o=vec4(c/16.*uG,1.); }`;
+// Very bright light smears sideways, as in a wide film lens: two passes over a small picture
+FS.streak = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uA; uniform vec2 uT; uniform float uTh;
+void main(){ vec3 c=vec3(0.); float s=0.; for(int i=-6;i<=6;i++){ float w=exp(-abs(float(i))*.36); vec3 a=texture(uA,v+uT*float(i)).rgb; if(uTh>0.) a*=smoothstep(uTh,uTh*3.,max(a.r,max(a.g,a.b))); c+=a*w; s+=w; } o=vec4(c/s,1.); }`;
 FS.final = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uA,uB,uNoi; uniform vec2 uView; uniform float uT; uniform vec4 uSh[8]; uniform vec4 uSw[8]; uniform vec4 uHt[8]; uniform int uNs,uNh;
-uniform vec4 uG; uniform vec3 uTint,uLift; uniform vec4 uVg; uniform vec4 uFl; // uG: bloom, exposure, saturation, contrast. uVg: vignette, grain, aberration, pixel. uFl: flash
-vec3 tm(vec3 x){ const float a=.62; vec3 y=max(x-a,0.)/(1.-a); return mix(x,a+(1.-a)*(1.-exp(-y)),step(a,x)); }
+uniform vec4 uG; uniform vec3 uTint,uLift; uniform vec4 uVg; uniform vec4 uFl; uniform sampler2D uC; uniform vec4 uSt; uniform vec3 uShd,uHil; // uG: bloom, exposure, saturation, contrast. uVg: vignette, grain, aberration, sharpness. uFl: flash. uSt: streaks. uShd, uHil: colour of shade and light
+// What is too bright keeps its hue and then goes to white, as film does. Channel by channel alone,
+// every orange fire ends as the same flat yellow; a part of it stays in for the warmth.
+float kn(float x){ const float a=.58; return x<a?x:a+(1.-a)*(1.-exp(-(x-a)/(1.-a))); }
+vec3 tm(vec3 x){ float p=max(max(x.r,max(x.g,x.b)),1e-4), q=kn(p); vec3 h=x*(q/p); h=mix(h,vec3(q),1.-1./(.035*max(p-q,0.)+1.)); return mix(h,vec3(kn(x.r),kn(x.g),kn(x.b)),.5); }
+vec3 sq(vec2 u){ vec3 c=min(texture(uA,u).rgb,vec3(16.)); return c/(1.+max(c.r,max(c.g,c.b))); }
 void main(){ vec2 px=vec2(v.x,1.-v.y)*uView, d=vec2(0.); float ed=0.;
   for(int i=0;i<uNs;i++){ vec2 q=(px-uSh[i].xy)/vec2(1.,uSw[i].x); float l=length(q); float x=(l-uSh[i].z)/uSw[i].y; float a=exp(-x*x)*uSh[i].w; d+=q/max(l,1.)*a*(x<0.?1.:-.6); ed+=a*.012; }
   for(int i=0;i<uNh;i++){ vec2 q=(px-uHt[i].xy)/uHt[i].z; float a=max(0.,1.-dot(q,q)); if(a>0.){ vec2 n=vec2(texture(uNoi,px*.0042+vec2(0.,uT*.33)).g,texture(uNoi,px*.0051+vec2(.4,uT*.41)).g)-.5; d+=n*a*a*uHt[i].w; } }
   vec2 u=v+vec2(d.x,-d.y)/uView; vec2 cc=v-.5; float ca=uVg.z*dot(cc,cc)+ed*.35; vec3 c;
   if(ca>.0004){ vec2 k=cc*ca*.05+vec2(d.x,-d.y)/uView*.1; c=vec3(texture(uA,u+k).r,texture(uA,u).g,texture(uA,u-k).b); } else c=texture(uA,u).rgb;
-  c+=texture(uB,u).rgb*uG.x;
-  c*=uG.y; c=c*uTint+uLift*(1.-min(vec3(1.),c*3.)); float l=dot(c,vec3(.25,.65,.1)); c=max(mix(vec3(l),c,uG.z),0.);
+  // sharper where there is room for it: no halo at hard edges, nothing at the bright end
+  if(uVg.w>0.){ vec2 e=1./vec2(textureSize(uA,0)); vec3 m=sq(u), n0=sq(u+vec2(0.,e.y)), n1=sq(u-vec2(0.,e.y)), n2=sq(u+vec2(e.x,0.)), n3=sq(u-vec2(e.x,0.));
+    vec3 lo=min(m,min(min(n0,n1),min(n2,n3))), hi=max(m,max(max(n0,n1),max(n2,n3))); vec3 w=-sqrt(clamp(min(lo,1.-hi)/max(hi,1e-3),0.,1.))*uVg.w; vec3 s=(m+(n0+n1+n2+n3)*w)/(1.+4.*w); c*=max(s,0.)/max(m,1e-3); }
+  c+=texture(uB,u).rgb*uG.x+texture(uC,u).rgb*uSt.rgb;
+  c*=uG.y; c=c*uTint+uLift*(1.-min(vec3(1.),c*3.)); float l=dot(c,vec3(.25,.65,.1)); c=max(mix(vec3(l),c,uG.z),0.); c*=mix(uShd,uHil,smoothstep(.02,.55,l));
   c=mix(c,uFl.rgb,uFl.a);
   c=sqrt(tm(c)); c=mix(c,c*c*(3.-2.*c),uG.w);
   float vg=dot(cc*vec2(1.1,1.),cc*vec2(1.1,1.)); c*=1.-uVg.x*smoothstep(.12,.62,vg);
@@ -654,8 +675,9 @@ Forge.create = function (opts) {
     const dv = o.lightDiv * q.l * Math.max(.5, w / 1920); T.lw = Math.max(8, Math.round(w / dv)); T.lh = Math.max(8, Math.round(h / dv));
     T.a0 = keep(hdr(T.lw, T.lh)); T.a1 = keep(hdr(T.lw, T.lh)); T.lf = kf(fbo(T.a0, T.a1));
     T.b0 = keep(hdr(T.lw, T.lh)); T.b1 = keep(hdr(T.lw, T.lh)); T.lbf = kf(fbo(T.b0, T.b1));
-    T.mip = []; let mw = w >> 1, mh = h >> 1;
+    T.mip = []; T.st = null; let mw = w >> 1, mh = h >> 1;
     for (let i = 0; i < o.bloomLevels - q.b && mw > 7 && mh > 7; i++) { const t = keep(glow(mw, mh)); T.mip.push({ t, w: mw, h: mh, f: kf(fbo(t)) }); mw >>= 1; mh >>= 1; }
+    if (T.mip.length > 2 && F.level < 2) { const m = T.mip[2], mk = () => { const t = keep(glow(m.w, m.h)); return { t, f: kf(fbo(t)) }; }; T.st = [mk(), mk()]; }
     F.pixels = [w, h];
   }
 
@@ -745,9 +767,21 @@ Forge.create = function (opts) {
       for (let i = cnt(8 * q.smoke); i--;) go(1, rr(0, 6.283), rr(.2, 1.2) * r, rr(.5, 1.6) * r, rr(1.4, 2.9), r * .45, r * rr(1.1, 1.8), 1.9, 0, rr(.3, 1.1), rr(-.5, .5), F.fx.smokeColor, .9, rr(.06, .24), r * .35);
       for (let i = cnt(12); i--;) go(2, rr(0, 6.283), rr(2.5, 8.5) * r, rr(1.2, 5.6) * r, rr(.3, .8), rr(.7, 1.5) * Math.max(1, r * .028), .5, 2.6, q.grav, rr(3, 6), q.floor, SPARKC);
       for (let i = cnt(7); i--;) go(6, rr(0, 6.283), rr(1.2, 4.2) * r, rr(2.2, 5.6) * r, rr(.8, 1.5), rr(.05, .11) * r + .8, rr(.05, .1) * r + .6, .9, q.grav, RND() < .5 ? .8 : 0, q.floor, F.fx.debrisColor);
-      if (q.dust) for (let i = cnt(9 * q.dust); i--;) { const a = i / 9 * 6.283 + rr(-.3, .3), v = rr(2.2, 3.6) * r; E(4, x, y, z + (q.side ? q.floor : 0), Math.cos(a) * v, Math.sin(a) * v * s, rr(.02, .3) * r, rr(.7, 1.3), r * .25, r * rr(.6, 1), 4.6, 0, 0, rr(-.8, .8), F.fx.dustColor, .5); }
-      for (let i = cnt(5); i--;) E(7, x + rr(-r, r) * .5, y + rr(-r, r) * .5 * s, z + r * .3, rr(-1, 1) * r * .7, rr(-1, 1) * r * .7 * s, rr(.6, 2.2) * r, rr(.9, 2.2), rr(1.4, 2.4) * Math.max(.7, r * .02), .4, 1.2, 0, 3, 0, ORANGE);
-      if (q.light) { F.flash(x, y, z + r * .55, r * 7.5 * q.light, [1, .56, .24], 5.5, .5); F.flash(x, y, z + r * .4, r * 4, [1, .8, .55], 7, .1, 0); }
+      // a few glowing pieces fly in an arc and pull smoke behind them: the puffs wait along the way until the piece has come by
+      if (r > 15) for (let i = cnt(Math.min(6, 2 + r * .06) * q.smoke); i--;) {
+        const a = rr(0, 6.283), v = rr(1.8, 4.2) * r, up = rr(2.6, 5) * r, dr = .9, n = 11, T = Math.min(1.1, up * 1.7 / q.grav), sz = r * rr(.07, .13) + 1;
+        for (let j = 1; j <= n; j++) {
+          const s0 = T * j / n, e = (1 - Math.exp(-dr * s0)) / dr * v, zz = up * s0 - .5 * q.grav * s0 * s0, px = x + Math.cos(a) * e, k = 1 - j / n;
+          const py = q.side ? y - Math.abs(Math.sin(a)) * e * .6 - zz * .55 : y + Math.sin(a) * e, pz = q.side ? z : z + r * .2 + zz; if (!q.side && pz < q.floor) break;
+          E(1, px, py, pz, rr(-4, 4), q.side ? 0 : rr(-4, 4), rr(2, 10), rr(.5, .9) + k * .5, sz * (1.1 + k), sz * (2.6 + 2.4 * k), 1.4, 0, .9 * k, rr(-1, 1), F.fx.smokeColor, .5 + .3 * k, s0);
+          if (j < 7) E(0, px, py, pz, 0, 0, 0, .16 + .1 * k, sz * 1.5, sz * .7, 1, 0, 2.2, rr(-1, 1), q.tint, 1, s0);
+        }
+      }
+      // what burns on inside goes up a moment later
+      if (r > 20) for (let i = cnt(3); i--;) { const a = rr(0, 6.283), o = r * rr(.25, .7), dl = rr(.09, .26); E(0, x + Math.cos(a) * o, q.side ? y - Math.abs(Math.sin(a)) * o * .6 : y + Math.sin(a) * o, z + r * .3, 0, 0, r * rr(.5, 1.3) * s, rr(.42, .7), r * .2, r * rr(.6, .85), 2.4, 0, rr(1.5, 2.2), rr(-1, 1), q.tint, 1, dl); }
+      if (q.dust) for (let i = cnt(9 * q.dust); i--;) { const a = i / 9 * 6.283 + rr(-.3, .3), v = rr(2.2, 3.6) * r; E(4, x, y, z + (q.side ? q.floor : 0), Math.cos(a) * v, Math.sin(a) * v * s, rr(.02, .3) * r, rr(.7, 1.3), r * .25, r * rr(.6, 1), 4.6, 0, 0, rr(-.8, .8), F.fx.dustColor, .42); }
+      for (let i = cnt(9); i--;) E(7, x + rr(-r, r) * .5, y + rr(-r, r) * .5 * s, z + r * .3, rr(-1, 1) * r * .7, rr(-1, 1) * r * .7 * s, rr(.6, 2.2) * r, rr(.9, 2.2), rr(1.4, 2.4) * Math.max(.7, r * .02), .4, 1.2, 0, 3, 0, ORANGE);
+      if (q.light) { F.flash(x, y, z + r * .55, r * 7.5 * q.light, [1, .56, .24], 5.5, .5); F.flash(x, y, z + r * .4, r * 4, [1, .8, .55], 7, .1, 0); F.flash(x, y, z + r * .9, r * 5.5 * q.light, [1, .34, .09], 1.5, 1.5); }
       if (q.shock) F.shock(x, y, z, r * 3.1, Math.min(2.4, .35 + r * .02) * q.shock, .34 + r * .0016);
       if (q.crater) F.decal(0, x, y, r * 1.05, rr(0, 6.283), 1, Math.min(1.5, .5 + r * .012));
     },
@@ -871,7 +905,7 @@ Forge.create = function (opts) {
   // so call this in the menu: neither the first blast nor the first map then waits for a shader.
   F.warm = function (ground = false) {
     for (const l of LV) { const n = Math.round(o.shadows * l.sh); prewarm('light' + n, LIGHT_VS, lightFS(n)); }
-    prewarm('blur', QUAD_VS, FS.blur); prewarm('part', PART_VS, FS.part); prewarm('down', QUAD_VS, FS.down); prewarm('up', QUAD_VS, FS.up); prewarm('final', QUAD_VS, FS.final);
+    prewarm('blur', QUAD_VS, FS.blur); prewarm('part', PART_VS, FS.part); prewarm('down', QUAD_VS, FS.down); prewarm('up', QUAD_VS, FS.up); prewarm('streak', QUAD_VS, FS.streak); prewarm('final', QUAD_VS, FS.final);
     for (const lite of [false, true]) prewarm(sceneKey(ground, lite), QUAD_VS, sceneSrc(ground, lite));
     if (ground) { prewarm('detail', QUAD_VS, FS.detail); prewarm('height', QUAD_VS, FS.height); prewarm('surface', QUAD_VS, FS.surface); prewarm('decal', DECAL_VS, FS.decal); prewarm('copy', QUAD_VS, FS.copy);
       setTimeout(() => { if (!F.dead) { detailTex(); gl.flush(); } }, 900); }   // the close-up sand, rock and gravel, once their shader stands
@@ -931,7 +965,8 @@ Forge.create = function (opts) {
   // frame
   // ============================================================
   const D = { amb: [1, 1, 1], sun: [1, .93, .8], gamb: [.42, .47, .58], sky: [.5, .6, .75], fog: [0, 0, 0], wind: [.8, .3], cloud: 0, cloudScale: .00032,
-    relief: 3, rim: 1, gain: 1, keep: .86, unitH: 0, bloom: .8, threshold: .82, exposure: 1, saturation: 1.06, contrast: .12, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .5, grain: .03, aberration: 0, flash: [0, 0, 0, 0], ringSquash: 1, partAmb: null, srcStep: 1 };
+    relief: 3, rim: 1, gain: 1, keep: .86, unitH: 0, bloom: .8, threshold: .82, exposure: 1, saturation: 1.06, contrast: .12, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .5, grain: .03, aberration: 0, flash: [0, 0, 0, 0], ringSquash: 1, partAmb: null, srcStep: 1,
+    sharp: .16, streak: .3, streakTint: [1, .66, .42], shade: [.94, .99, 1.08], light: [1.03, 1, .96] };
   F.look = Object.assign({}, D);
   function upload(src) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
@@ -997,7 +1032,7 @@ Forge.create = function (opts) {
     // ---- particles ----
     gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     use(prog('part', PART_VS, FS.part)); gl.uniform4fv(K.cur.uM, M); gl.uniform4fv(K.cur.uO, O4); f4('uV', viewW, viewH, unit, L.ringSquash); f1('uT', F.time); f2('uWind', L.wind[0], L.wind[1]);
-    tex(1, 'uL0', T.b0); tex(3, 'uNoi', noise); f3('uAmb', L.partAmb || L.amb); f2('uSunS', L.sunScreen ? L.sunScreen[0] : -.6, L.sunScreen ? L.sunScreen[1] : -.7);
+    tex(1, 'uL0', T.b0); tex(2, 'uL1', T.b1); tex(3, 'uNoi', noise); f3('uAmb', L.partAmb || L.amb); f2('uSunS', L.sunScreen ? L.sunScreen[0] : -.6, L.sunScreen ? L.sunScreen[1] : -.7);
     gl.bindBuffer(gl.ARRAY_BUFFER, partBuf.b);
     if (dirtyN) {
       if (dirtyN >= MAXP) gl.bufferSubData(gl.ARRAY_BUFFER, 0, partBuf.data);
@@ -1018,6 +1053,8 @@ Forge.create = function (opts) {
     // ---- bloom ----
     gl.disable(gl.BLEND); const mp = T.mip; use(prog('down', QUAD_VS, FS.down));
     for (let i = 0; i < mp.length; i++) { const sT = i ? mp[i - 1].t : T.scene, sw = i ? mp[i - 1].w : T.w, sh = i ? mp[i - 1].h : T.h; bind(mp[i].f, mp[i].w, mp[i].h); tex(0, 'uA', sT); f2('uT', 1 / sw, 1 / sh); f2('uTh', i ? 0 : L.threshold, .6); tri(); }
+    const streak = T.st && L.streak > 0;
+    if (streak) { const m = mp[2]; use(prog('streak', QUAD_VS, FS.streak)); for (const [i, src, step] of [[0, m.t, 1.5], [1, T.st[0].t, 8]]) { bind(T.st[i].f, m.w, m.h); tex(0, 'uA', src); f2('uT', step / m.w, 0); f1('uTh', i ? 0 : .5); tri(); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); use(prog('up', QUAD_VS, FS.up));
     for (let i = mp.length - 1; i > 0; i--) { bind(mp[i - 1].f, mp[i - 1].w, mp[i - 1].h); tex(0, 'uA', mp[i].t); f2('uT', 1 / mp[i].w, 1 / mp[i].h); f1('uG', .82); tri(); }
     gl.disable(gl.BLEND);
@@ -1027,9 +1064,9 @@ Forge.create = function (opts) {
     for (let i = shocks.length - 1; i >= 0; i--) { const s = shocks[i], k = (F.time - s.t0) / s.life; if (k >= 1 || k < 0) { shocks.splice(i, 1); continue; } const p = F.project(s.x, s.y, s.z), R = s.r * unit; shA[ns * 4] = p[0]; shA[ns * 4 + 1] = p[1]; shA[ns * 4 + 2] = R * (1 - Math.pow(1 - k, 2.4)); shA[ns * 4 + 3] = 15 * s.k * unit * (1 - k) * (1 - k); swA[ns * 4] = L.ringSquash; swA[ns * 4 + 1] = Math.max(6, R * .16); ns++; }
     for (const h of heats) { const p = F.project(h[0], h[1], h[2]); htA.set([p[0], p[1], h[3] * unit, h[4] * 14 * unit], nh++ * 4); }
     heats.length = 0;
-    bind(null, T.w, T.h); use(prog('final', QUAD_VS, FS.final)); tex(0, 'uA', T.scene); tex(1, 'uB', mp.length ? mp[0].t : blankTex); tex(3, 'uNoi', noise);
+    bind(null, T.w, T.h); use(prog('final', QUAD_VS, FS.final)); tex(0, 'uA', T.scene); tex(1, 'uB', mp.length ? mp[0].t : blankTex); tex(2, 'uC', streak ? T.st[1].t : blankTex); tex(3, 'uNoi', noise);
     f2('uView', viewW, viewH); f1('uT', F.time); gl.uniform4fv(K.cur.uSh, shA); gl.uniform4fv(K.cur.uSw, swA); gl.uniform4fv(K.cur.uHt, htA); i1('uNs', ns); i1('uNh', nh);
-    f4('uG', L.bloom, L.exposure, L.saturation, L.contrast); f3('uTint', L.tint); f3('uLift', L.lift); f4('uVg', L.vignette, L.grain, L.aberration, 0); f4('uFl', L.flash[0], L.flash[1], L.flash[2], L.flash[3]); tri();
+    f4('uG', L.bloom, L.exposure, L.saturation, L.contrast); f3('uTint', L.tint); f3('uLift', L.lift); f4('uVg', L.vignette, L.grain, L.aberration, F.level < 2 ? L.sharp : 0); const sk = streak ? L.streak : 0; f4('uSt', L.streakTint[0] * sk, L.streakTint[1] * sk, L.streakTint[2] * sk, 0); f3('uShd', L.shade); f3('uHil', L.light); f4('uFl', L.flash[0], L.flash[1], L.flash[2], L.flash[3]); tri();
     F.frames = (F.frames || 0) + 1;
   }
 
