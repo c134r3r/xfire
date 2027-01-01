@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0708">
 <title>IRONCLAD - Underworks</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230a0708'/><text x='50' y='72' font-size='64' fill='%2357e0c8' text-anchor='middle' font-weight='900' font-family='Arial Black'>U</text></svg>">
-<link rel="stylesheet" href="shared/ui.css?v=20270101b">
+<link rel="stylesheet" href="shared/ui.css?v=20270101d">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
@@ -405,10 +405,10 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   </div>
 </div>
 
-<script src="shared/forge.js?v=20270101b"></script>
-<script src="shared/band.js?v=20270101b"></script>
-<script src="shared/util.js?v=20270101b"></script>
-<script src="underworks-fx.js?v=20270101b"></script>
+<script src="shared/forge.js?v=20270101d"></script>
+<script src="shared/band.js?v=20270101d"></script>
+<script src="shared/util.js?v=20270101d"></script>
+<script src="underworks-fx.js?v=20270101d"></script>
 <script>
 'use strict';
 // ============================================================
@@ -1452,8 +1452,8 @@ const Pilot = {
       else if (d < 20 || this.queue === 0) { P.face = sign(e.x - P.x) || P.face; P.prs.melee = 8; P.meleeCd = 0; P.dashT = 0; P.vx *= 0.3; this.queue = 0; }
       else { P.face = sign(e.x - P.x) || P.face; P.dashT = 2; P.inv = Math.max(P.inv, 6); }
     }
-    // a second tap in the air: dash on in the direction of travel
-    if (P.prs.jump === 8 && !P.onGround && P.coyote <= 0 && P.wallT <= 0 && !P.inp.down && P.airDash && P.dashCd <= 0) { P.prs.jump = 0; P.jumpBuf = 0; P.prs.dash = 8; }
+    // a second tap in the air: dash on in the direction of travel (the bike knows no onGround: there every tap is a jump)
+    if (S.mode === 'run' && P.prs.jump === 8 && !P.onGround && P.coyote <= 0 && P.wallT <= 0 && !P.inp.down && P.airDash && P.dashCd <= 0) { P.prs.jump = 0; P.jumpBuf = 0; P.prs.dash = 8; }
     if (S.time % 4) return;
     const q = S.mode === 'run' ? this.prey(P) : null, hot = !!q && (q.dazed > 0 || q.shield), l = S.mode === 'bike' ? 'DUCK' : q ? 'SMASH' : S.mode === 'run' ? 'DASH' : '';
     if (l + hot !== this.label) { this.label = l + hot; this.el.textContent = l; this.el.style.display = l ? '' : 'none'; this.el.classList.toggle('hot', hot); }
@@ -2969,8 +2969,8 @@ function moveBody(b, dx, dy, opts = {}) {
       }
     }
   }
-  // moving platforms (boss arena)
-  if (dy >= 0 && !b.onGround) {
+  // moving platforms; they must not hold a body that has just jumped off (the sideways move has dy 0)
+  if (dy >= 0 && !b.onGround && !(b.vy < 0)) {
     for (const e of S.ents) {
       if (e.type !== 'mplat') continue;
       if (b.x + b.w / 2 > e.x - e.w / 2 && b.x - b.w / 2 < e.x + e.w / 2 && b.y >= e.y && b.y - dy <= e.y + 1) {
@@ -4790,7 +4790,8 @@ function meltFloor() {
   for (const q of S.players) q.lastSafe = { x: 5 * T + 8, y: 13 * T };
   S.checkpoint = { x: 5 * T + 8, y: 13 * T };
   for (const [x, sp, r] of [[8.5, 0.018, 28], [15, 0.024, 40], [21.5, 0.02, 28]]) {
-    S.ents.push({ type: 'mplat', x: x * T, x0: x * T, y: 12 * T - 4, w: 44, h: 6, hp: 999, t: rand(0, 100), speed: sp, range: r, dx: 0 });
+    const t = rand(0, 100);   // starts where its swing is, or the first tick would pull it from under the pilot
+    S.ents.push({ type: 'mplat', x: x * T + Math.sin(t * sp) * r, x0: x * T, y: 12 * T - 4, w: 44, h: 6, hp: 999, t, speed: sp, range: r, dx: 0 });
   }
   addTrauma(0.8);
   for (let i = 0; i < 20; i++) glow(rand(64, 400), BOSS_FLOOR, rand(8, 14), '#ff6a1a', 40, 0, -0.5);
