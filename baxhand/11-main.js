@@ -9,7 +9,7 @@ const clock = Forge.ticker(60, 5);
 const ONE = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], hit: ['Space', 'KeyJ', 'Enter', 'NumpadEnter'], special: ['KeyE', 'KeyK', 'ShiftLeft', 'ShiftRight'] };
 const TWO = [{ up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], hit: ['Space'], special: ['KeyE', 'ShiftLeft'] }, { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], hit: ['Enter', 'NumpadEnter'], special: ['ShiftRight', 'Numpad0'] }];
 const Input = {
-  keys: {}, tap: [{}, {}], pads: [], was: [], stick: { x: 0, y: 0, hit: false, special: false },
+  keys: {}, tap: [{}, {}], pads: [], was: [], stick: { x: 0, y: 0, hit: false, special: false }, aim: null, legs: null,
   map(i) { return UI.match && UI.match.mode === 'two' ? TWO[i] : i ? null : ONE; },
   clear() { this.keys = {}; this.tap = [{}, {}]; Object.assign(this.stick, { x: 0, y: 0, hit: false, special: false }); for (const P of Game.players) if (!P.brain) Object.assign(P.in, { x: 0, y: 0, hit: false, special: false }); },
   down(code) { this.keys[code] = true; for (let i = 0; i < 2; i++) { const m = this.map(i); if (m) for (const k of ['hit', 'special']) if (m[k].includes(code)) this.tap[i][k] = true; } },
@@ -29,7 +29,9 @@ const Input = {
     for (const P of Game.players) {
       const m = this.map(P.id); if (P.brain || !m) continue; const K = (n) => m[n].some((c) => this.keys[c]), p = this.pad(P.id), s = P.id ? null : this.stick, t = this.tap[P.id];
       let x = (K('right') ? 1 : 0) - (K('left') ? 1 : 0), y = (K('up') ? 1 : 0) - (K('down') ? 1 : 0); if (p && !x && !y) { x = p.x; y = p.y; } if (s && !x && !y) { x = s.x; y = s.y; }
-      P.in.x = x; P.in.y = y; for (const k of ['hit', 'special']) { P.in[k] = K(k) || !!(p && p[k]) || !!(s && s[k]) || !!t[k]; t[k] = false; }
+      P.in.x = x; P.in.y = y; P.aim = null;
+      if (s && UI.device === 'touch') { P.aim = this.aim || (x || y ? null : [0, 0]); if (!x && !y) { if (!this.legs || this.legs.P !== P) this.legs = new Legs(P); this.legs.step(Game); } }
+      for (const k of ['hit', 'special']) { P.in[k] = K(k) || !!(p && p[k]) || !!(s && s[k]) || !!t[k]; t[k] = false; }
     }
   }
 };
@@ -108,7 +110,7 @@ const Hints = {
     if (k && k === this.now) this.age += dt;
     this.t -= dt; if (k === this.now || (!k && this.t > 0 && !this.did)) return;
     this.now = k; this.age = 0; this.did = false; this.t = 1.2; if (!k) { this.hide(); return; }
-    this.left[k] = 1; store.set('hints', this.left); $('hint').innerHTML = { frozen: `Hammer <span class="key">${b}</span> to break the ice!`, serve: `Hold <span class="key">${b}</span> to charge, let go to serve. Steer left or right to aim.`, hold: `Stand beside the marker, hold <span class="key">${b}</span>, let go when the ring closes. Longer means harder.`, special: `You are furious! <span class="key">${this.device()}</span> and your next hit is special.`, boom: 'That is a bomb. Whoever has it when the fuse is through loses the point.' }[k]; $('hint').classList.remove('hidden');
+    this.left[k] = 1; store.set('hints', this.left); const tc = UI.device === 'touch'; $('hint').innerHTML = { frozen: `Hammer <span class="key">${b}</span> to break the ice!`, serve: tc ? 'Hold on the right to charge, drag to aim, let go to serve.' : `Hold <span class="key">${b}</span> to charge, let go to serve. Steer left or right to aim.`, hold: tc ? 'You run by yourself. Hold on the right, drag to aim, let go when the ring closes.' : `Stand beside the marker, hold <span class="key">${b}</span>, let go when the ring closes. Longer means harder.`, special: `You are furious! <span class="key">${this.device()}</span> and your next hit is special.`, boom: 'That is a bomb. Whoever has it when the fuse is through loses the point.' }[k]; $('hint').classList.remove('hidden');
   },
   device() { return UI.device === 'touch' ? 'SPECIAL' : UI.specialKey(0); }
 };
@@ -149,12 +151,18 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
 
-// ---------- touch: a stick wherever the left thumb lands, two buttons for the right one ----------
+// ---------- touch: the right thumb swings - hold, drag to aim, let go. The left one may run, but need not ----------
 const zone = $('stick'), knob = $('knob'); let thumb = null;
 zone.addEventListener('pointerdown', (e) => { if (thumb) return; e.preventDefault(); UI.use('touch'); try { zone.setPointerCapture(e.pointerId); } catch { /* released already */ } thumb = { id: e.pointerId, x: e.clientX, y: e.clientY }; knob.style.left = e.clientX + 'px'; knob.style.top = e.clientY + 'px'; knob.classList.add('on'); });
 zone.addEventListener('pointermove', (e) => { if (!thumb || e.pointerId !== thumb.id) return; const R = 52, x = e.clientX - thumb.x, y = e.clientY - thumb.y, l = Math.hypot(x, y), k = l > R ? R / l : 1; knob.firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`; const d = l < 9; Input.stick.x = d ? 0 : x * k / R; Input.stick.y = d ? 0 : -y * k / R; if (l > R * 1.7) { thumb.x += x * (1 - R * 1.7 / l); thumb.y += y * (1 - R * 1.7 / l); knob.style.left = thumb.x + 'px'; knob.style.top = thumb.y + 'px'; } });
 for (const n of ['pointerup', 'pointercancel']) zone.addEventListener(n, (e) => { if (!thumb || e.pointerId !== thumb.id) return; thumb = null; Input.stick.x = Input.stick.y = 0; knob.classList.remove('on'); knob.firstElementChild.style.transform = ''; });
-for (const [id, k] of [['tHit', 'hit'], ['tSpecial', 'special']]) { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); UI.use('touch'); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } b.classList.add('down'); Input.stick[k] = true; Input.tap[0][k] = true; }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('down'); Input.stick[k] = false; }); }
+const hold = (b) => b.setPointerCapture ? (e) => { e.preventDefault(); UI.use('touch'); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } } : () => {};
+{ const b = $('swing'), h = $('tHit'), R = 58; let f = null;
+  const draw = (x, y) => { h.classList.toggle('aim', !!Input.aim); h.style.setProperty('--a', Math.atan2(y, x) + 'rad'); h.firstElementChild.style.transform = Input.aim ? `translate(${x * 20}px,${y * 20}px)` : ''; };
+  b.addEventListener('pointerdown', (e) => { hold(b)(e); if (f) return; f = { id: e.pointerId, x: e.clientX, y: e.clientY }; Input.aim = null; draw(0, 0); h.classList.add('down'); if (Game.phase === 'intro') Input.tap[0].hit = true; else { Input.stick.hit = true; Input.tap[0].hit = true; } });
+  b.addEventListener('pointermove', (e) => { if (!f || e.pointerId !== f.id) return; const x = (e.clientX - f.x) / R, y = (e.clientY - f.y) / R, l = Math.hypot(x, y); if (l < 0.28) { Input.aim = null; draw(0, 0); return; } const k = l > 1 ? 1 / l : 1; Input.aim = [x * k, -y * k]; draw(x * k, y * k); if (l > 1.6) { f.x += x * R * (1 - 1.6 / l); f.y += y * R * (1 - 1.6 / l); } });
+  for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, (e) => { if (!f || e.pointerId !== f.id) return; f = null; Input.stick.hit = false; h.classList.remove('down', 'aim'); h.firstElementChild.style.transform = ''; }); }
+{ const b = $('tSpecial'); b.addEventListener('pointerdown', (e) => { hold(b)(e); b.classList.add('down'); Input.stick.special = true; Input.tap[0].special = true; }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('down'); Input.stick.special = false; }); }
 $('game').addEventListener('pointerdown', () => { if (UI.playing() && Game.phase === 'intro') Input.tap[0].hit = true; });      // a touch skips the introduction
 $('tPause').addEventListener('click', () => UI.pause(true)); document.body.classList.toggle('touch', UI.touch); if (UI.touch) UI.device = 'touch'; document.body.dataset.device = UI.device; document.addEventListener('contextmenu', (e) => { if (UI.playing()) e.preventDefault(); });
 

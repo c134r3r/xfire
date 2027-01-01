@@ -11,7 +11,8 @@ uniform vec3 uSun,uEye; uniform mat4 uView,uSM; uniform highp sampler2DShadow uS
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oG;
 float dots(float p){ vec2 f=fract(mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy/p)-.5; return length(f)*1.4142; }
 float sunlit(vec3 p, vec3 n){ vec4 q=uSM*vec4(p+n*.07,1.); vec3 c=q.xyz*.5+.5; float e=max(abs(q.x),abs(q.y)); if(e>.98||c.z>1.) return 1.; c.z-=.0016; float s=0.; vec2 t=1./vec2(textureSize(uShadow,0)); for(int i=0;i<4;i++) s+=texture(uShadow,vec3(c.xy+(vec2(float(i&1),float(i>>1))-.5)*t*1.3,c.z)); return mix(s*.25,1.,smoothstep(.85,.98,e)); }
-vec3 toon(vec3 a, vec3 n, float s, float soft){ float v=clamp((dot(n,uSun)+.12)/soft,0.,1.)*s, d=dots(uDot); float k=smoothstep(d-.16,d+.16,v*1.36-.16); return a*mix(uShade,uLit,k); }
+float gFill=.7;
+vec3 toon(vec3 a, vec3 n, float s, float soft){ float v=clamp((dot(n,uSun)+.12)/soft,0.,1.)*s, d=dots(uDot); float k=smoothstep(d-.16,d+.16,v*1.36-.16); return a*mix(uDark>.5?uShade:mix(uShade,vec3(.84,.56,.56),clamp(.15-n.z,0.,1.)*gFill),uLit,k); }
 // where there is no sun: what the lamps reach, in two steps with a dotted edge
 vec3 night(vec3 c, vec3 p){ if(uDark<.5) return c; vec3 l=vec3(0.); float j=(dots(uDot)-.5)*.2; for(int i=0;i<10;i++){ float r=uLamp[i].w; if(r<=0.) continue; float k=1.-length((p-uLamp[i].xyz)*vec3(1.,1.,.8))/r+j; l=max(l,uLampC[i]*(step(.0,k)*.42+step(.36,k)*.58)); } return c*(uAmb+l*(1.25-uAmb*.6)); }
 void out_(vec3 c, vec3 n, vec3 p, float id){ float d=length(p-uEye); if(id!=3.) c=night(c,p); c=mix(c,uHaze,smoothstep(uFogR.x,uFogR.y,d)*uFogR.z*uFog); oC=vec4(c,1.); vec3 m=mat3(uView)*n; oG=vec4(m.xy,-(uView*vec4(p,1.)).z,id); }
@@ -35,7 +36,7 @@ void main(){
     if(uLid.w<.5){ if(dot(d,l)>.86) c=vec3(.13,.08,.11); if(length(q-vec2(-.17,.2))<.13&&dot(d,l)>.5) c=vec3(1.); } else { vec2 r=vec2(d.x,d.z); if(d.y>.25&&(abs(r.x-r.y)<.2||abs(r.x+r.y)<.2)&&length(r)<.75) c=vec3(.13,.08,.11); }
     if(uLid.w<.5){ float t=d.z+d.x*side*uLid.y; if(t>1.-uLid.x*1.9||-d.z>1.-uLid.z*1.6){ c=toon(mix(uLidCol,vec3(.12,.09,.1),uSoot*.8),n,s,.5)*.93; id+=45.; } } }
   if(m==1){ vec3 h=normalize(uSun+e); c=mix(c,vec3(1.),smoothstep(.95,.965,dot(n,h))*.85*(1.-uSoot)*s); vec3 r=reflect(-e,n); c=mix(c,mix(vec3(1.,.93,.75),vec3(.62,.93,.95),step(.3,r.z)),step(.06,r.z)*step(.55,1.-abs(dot(n,e)))*.32*(1.-uSoot)); }
-  float rim=1.-max(0.,dot(n,e)); c+=smoothstep(.62,.7,rim)*step(.05,dot(n,uSun))*s*.09*(1.-uSoot); c=mix(c,vec3(1.,.42,.1),uHot*.45);
+  float rim=1.-max(0.,dot(n,e)), edge=smoothstep(.60,.68,rim)*step(.05,dot(n,uSun))*s*(1.-uSoot); c=mix(c,min(vec3(1.),c*1.22+vec3(.20,.15,.05)),edge*.8); c=mix(c,vec3(1.,.42,.1),uHot*.45);
   out_(c,n,vP,id);
 }`;
 const GL_SHADERS = (H) => {
@@ -53,7 +54,7 @@ const GL_SHADERS = (H) => {
   // salt breaks into plates: how far it is to the next crack
   float crack(vec2 p){ vec2 i=floor(p), f=fract(p); float a=9., b=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)); float d=length(g+.15+.7*h2(i+g)-f); if(d<a){ b=a; a=d; } else if(d<b) b=d; } return b-a; }
   void main(){
-    vec2 p=vP.xy; vec3 n=normalize(vN); float far=length(vP-uEye), aa=clamp(far*.0016,.012,.12); vec4 t1=texture(uN,p*.013), t2=texture(uN,p*.071); float ns=t2.g, id=1.; bool own=false;
+    gFill=0.; vec2 p=vP.xy; vec3 n=normalize(vN); float far=length(vP-uEye), aa=clamp(far*.0016,.012,.12); vec4 t1=texture(uN,p*.013), t2=texture(uN,p*.071); float ns=t2.g, id=1.; bool own=false;
     // sand: two tones and what the wind draws
     vec3 a=mix(vec3(1.,.79,.42),vec3(.98,.69,.33),step(.52,t1.g+(ns-.5)*.3)); float rip=sin(p.y*2.1+sin(p.x*.31+t1.g*9.)*1.9+t1.g*14.); a=mix(a,vec3(.90,.55,.27),smoothstep(.86,.95,rip)*smoothstep(.45,.6,t1.r+ns*.3)*(1.-smoothstep(60.,130.,far))); a=mix(a,vec3(.84,.47,.30),smoothstep(.80,.68,n.z)); float road=0.;
     if(uWorld==1.){ a=mix(vec3(.50,.37,.34),vec3(.42,.31,.31),step(.5,t1.g+(ns-.5)*.5)); a=mix(a,vec3(.20,.16,.21),smoothstep(.62,.66,texture(uN,p*.19).g)*(1.-smoothstep(40.,80.,far))); }
@@ -71,7 +72,7 @@ const GL_SHADERS = (H) => {
         // hot spots: arrows that run
         for(int i=0;i<4;i++){ vec4 h=uPad[i]; if(h.z<=0.) continue; vec2 d=vec2(s-h.x,l*h.w-h.y); if(abs(d.x)<3.6&&abs(d.y)<2.5){ float v=fract((d.x-abs(d.y)*.8)*.33-uTime*2.2); r=mix(vec3(1.,.30,.12),vec3(1.,.92,.35),step(.5,v)); id=3.; if(abs(d.x)>3.4||abs(d.y)>2.3) r=vec3(.13,.08,.11); } }
         a=r; } }
-    float s=sunlit(vP,vec3(0.,0.,1.)); vec3 c=toon(a,n,s,.35); if(id==3.) c=a; if(own){ c=a; id=3.; }
+    float s=sunlit(vP,vec3(0.,0.,1.)); if(uWorld==0.||uWorld==3.){ float cs=texture(uN,p*.0036+vec2(uTime*.0032,uTime*.0012)).g*.7+texture(uN,p*.011+vec2(uTime*.004,0.)).g*.3; s*=1.-.6*smoothstep(.585,.635,cs)*(1.-.75*road); } vec3 c=toon(a,n,s,.35); if(id==3.) c=a; if(own){ c=a; id=3.; }
     for(int i=0;i<6;i++){ vec4 h=uHole[i]; if(h.z<=0.) continue; vec2 d=p-h.xy; float r=length(d)/h.z, an=atan(d.y,d.x), z=1.+.13*sin(an*5.+h.w)+.07*sin(an*11.+h.w*2.); if(r<z*1.6) c=mix(c,vec3(.30,.17,.17),(1.-smoothstep(z*.6,z*1.6,r+(dots(uDot)-.5)*.5))*.85); }
     for(int i=0;i<6;i++){ vec4 h=uGoo[i]; if(h.z<=0.) continue; vec2 d=p-h.xy; if(dot(d,d)>h.z*h.z*3.) continue; float an=atan(d.y,d.x), g=min(1.,h.w*5.), z=(1.+.12*sin(an*3.+h.x*9.+uTime)+.1*sin(an*7.-uTime*.7))*g, r=length(d)/h.z; if(r<z){ id=4.; c=vec3(.52,.88,.25)*mix(uShade,vec3(1.),s); if(length(d-vec2(-.35,.4)*h.z)<.2*h.z*g||length(d-vec2(.3,-.25)*h.z)<.1*h.z*g) c=vec3(.93,1.,.75); if(r>z*.86) c*=.72; } }
     out_(c,n,vP,id);
@@ -97,11 +98,11 @@ const GL_SHADERS = (H) => {
     if(uWorld!=3.){ float tx=fract(az*5.0930), ti=mod(floor(az*5.0930)+64.,32.), th=fract(sin(ti*17.3)*91.), tw=th>.62?.03+.12*th:0.; if(abs(tx-.5)<.045*(1.2-el*4.)&&el<tw) c=ink*1.4; if(th>.8&&length(vec2((tx-.5)/5.093,el-tw))<.012) c=ink*1.4; }
     if(el<h2){ c=mix(uWorld==3.?vec3(.90,.74,.70):vec3(.93,.52,.34),uWorld==3.?vec3(.97,.84,.76):vec3(.99,.65,.38),step(.5,fract(el*55.+.12*sin(az*27.)))); if(el>h2-px*2.) c=ink; } if(el<.004) c=uHaze; oC=vec4(c,1.); oG=vec4(0.,0.,900.,-2.); }`;
   const QUAD = H + `out vec2 v; void main(){ v=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(v*2.-1.,0.,1.); }`;
-  const INKFS = H + `in vec2 v; out vec4 o; uniform sampler2D uC,uG; uniform vec2 uPx,uOff,uScale; uniform float uW,uFlash,uPix; uniform sampler2D uN;
+  const INKFS = H + `in vec2 v; out vec4 o; uniform sampler2D uC,uG; uniform vec2 uPx,uOff,uScale; uniform float uW,uFlash,uPix,uCorner,uFast; uniform sampler2D uN;
   void main(){ vec2 uv=uOff+v*uScale; vec4 g=texture(uG,uv); float e=0., nd=g.z; vec2 lo=uOff+uPx, hi=uOff+uScale-uPx; float room=g.z*uPix, w=uW*mix(1.35,.7,smoothstep(8.,60.,g.z))*mix(1.,.5,smoothstep(.009,.026,room)), fine=1.-smoothstep(.007,.021,room);   // fine: how much room there is for lines inside a figure
     for(int i=0;i<8;i++){ float a=float(i)*.7854; vec4 h=texture(uG,clamp(uv+vec2(cos(a),sin(a))*uPx*w,lo,hi)); if(h.w==-1.||g.w==-1.) continue; nd=min(nd,h.z); float d=abs(h.z-g.z), k=0.; if(abs(h.w-g.w)>.25) k=mix(fine,1.,smoothstep(.012,.05,d/min(h.z,g.z))); else if(g.w>-1.5){ bool gr=g.w<4.5; k=smoothstep(gr?.13:.03,gr?.22:.05,d/min(h.z,g.z)); if(!gr){ vec3 a1=vec3(g.xy,sqrt(max(0.,1.-dot(g.xy,g.xy)))), b1=vec3(h.xy,sqrt(max(0.,1.-dot(h.xy,h.xy)))); k=max(k,(1.-smoothstep(.35,.62,dot(a1,b1)))*fine); } } e+=k; }
     e=clamp(e*.42,0.,1.)*mix(1.,.28,smoothstep(45.,190.,nd));
-    vec2 m=uPx*vec2(.9,-.6)*step(2.,uW*1.6); vec3 c=vec3(texture(uC,clamp(uv+m,lo,hi)).r,texture(uC,uv).g,texture(uC,clamp(uv-m,lo,hi)).b); float pap=texture(uN,gl_FragCoord.xy/vec2(311.,287.)).a; c*=.975+.03*pap; c=mix(c,vec3(1.,.97,.86),uFlash); o=vec4(mix(c,vec3(.125,.075,.11),e),dot(c,vec3(.3,.6,.1))*(1.-e)); }`;
+    vec2 m=uPx*vec2(.9,-.6)*step(2.,uW*1.6)+(v-.5)*dot(v-.5,v-.5)*.022*uFast; vec3 c=vec3(texture(uC,clamp(uv+m,lo,hi)).r,texture(uC,uv).g,texture(uC,clamp(uv-m,lo,hi)).b); float pap=texture(uN,gl_FragCoord.xy/vec2(311.,287.)).a; c*=.975+.03*pap; if(uCorner>0.){ vec2 k=(v-.5)*vec2(1.5,1.25); float h=dot(k,k)-.50, pd=max(4.,uW*3.4); vec2 df=fract(mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy/pd)-.5; if(h>0.) c*=mix(vec3(1.),vec3(.70,.56,.74),uCorner*(1.-smoothstep(-.16,.16,length(df)*1.4142-h*1.5))); } c=mix(c,vec3(1.,.97,.86),uFlash); o=vec4(mix(c,vec3(.125,.075,.11),e),dot(c,vec3(.3,.6,.1))*(1.-e)); }`;
   const FINAL = H + `in vec2 v; out vec4 o; uniform sampler2D uC; uniform vec2 uPx,uOff,uScale,uRect; uniform vec4 uPoly; uniform float uEdge;
   void main(){ vec2 uv=uOff+v*uScale; float M=texture(uC,uv).a, a=texture(uC,uv+uPx*vec2(-.5,-.5)).a, b=texture(uC,uv+uPx*vec2(.5,-.5)).a, c=texture(uC,uv+uPx*vec2(-.5,.5)).a, d=texture(uC,uv+uPx*vec2(.5,.5)).a; vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float r=max((a+b+c+d)*.03,.008); g=clamp(g/(min(abs(g.x),abs(g.y))+r),-6.,6.)*uPx;
     vec3 A=.5*(texture(uC,uv+g*(-.1667)).rgb+texture(uC,uv+g*.1667).rgb), Bb=A*.5+.25*(texture(uC,uv-g*.5).rgb+texture(uC,uv+g*.5).rgb); float lb=dot(Bb,vec3(.3,.6,.1)), lo=min(M,min(min(a,b),min(c,d))), hi=max(M,max(max(a,b),max(c,d))); vec3 col=hi-lo<.06?texture(uC,uv).rgb:(lb<lo-.02||lb>hi+.02?A:Bb);
@@ -211,7 +212,7 @@ const View = {
   },
   floor() { const K = this.K, gl = this.gl, set = (n, list, k) => { if (!K.cur[n]) return; const a = new Float32Array(4 * k); list.slice(0, k).forEach((v, i) => a.set(v, i * 4)); gl.uniform4fv(K.cur[n], a); }; set('uHole', Race.holes.map((h) => [h.x, h.y, h.r * Math.min(1, (14 - h.t) * 0.5), h.x * 7]), 6); set('uGoo', Race.goo.filter((g) => g.z < Road.UP / 2).map((g) => [g.x, g.y, g.r * Math.min(1, g.left * 2), g.t]), 6); set('uPad', PADS.map((p) => [p.s, p.lat, 1, Road.w[p.s]]), 4); K.f1('uLen', Road.L); if (K.cur.uCross) { const O = Road.loop; gl.uniform4fv(K.cur.uCross, O ? [O.E[0] - O.e, O.E[1] + O.D / 2, O.cross, O.D / 2] : [0, 0, 0, 0]); } },
   print(r, panel) {
-    const gl = this.gl, K = this.K, T = this.T, o = [r.x / T.w, r.y / T.h], s = [r.w / T.w, r.h / T.h], kx = this.cv.width / T.w, ky = this.cv.height / T.h; gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.8, 1.75 * T.h / 1080)); K.f1('uFlash', panel ? 0 : this.flash); K.f1('uPix', 2 * Math.tan((panel ? panel.cam.fov : this.fov) * DEG / 2) / r.h); K.tri();
+    const gl = this.gl, K = this.K, T = this.T, o = [r.x / T.w, r.y / T.h], s = [r.w / T.w, r.h / T.h], kx = this.cv.width / T.w, ky = this.cv.height / T.h; gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.8, 1.75 * T.h / 1080)); K.f1('uFlash', panel ? 0 : this.flash); K.f1('uCorner', panel || this.bare ? 0 : 1); K.f1('uFast', panel || this.calm ? 0 : Comic.lines); K.f1('uPix', 2 * Math.tan((panel ? panel.cam.fov : this.fov) * DEG / 2) / r.h); K.tri();
     const d = [r.x * kx, r.y * ky, r.w * kx, r.h * ky].map(Math.round); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(...d); gl.scissor(...d); K.use(this.prog('final')); K.tex(0, 'uC', T.i); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f2('uRect', d[2], d[3]); K.f1('uEdge', panel ? panel.edge * this.cv.height / 1080 : 0); if (panel) K.f4('uPoly', ...panel.poly); K.tri(); gl.disable(gl.SCISSOR_TEST);
   },
   props(dt) {

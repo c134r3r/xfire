@@ -12,19 +12,10 @@ class Brain {
     if (P.state === 'frozen') { I.hit = !I.hit && G.rng() < 0.03 + this.lv.wits * 0.09; return; }     // shakes the ice off like a person would
     if (G.phase === 'serve') { if (G.server === P.id) this.serve(G); else I.hit = false; return; }
     if (G.phase !== 'rally') { I.hit = false; this.plan = null; return; }
-    let best = null;
-    for (const b of G.balls) {
-      if (b.dead || b.held || b.by === P.id || b.age < this.lv.react) continue;
-      // a new shot, or one that changed on the way: think again
-      if (!b.think || b.think.way !== b.way || b.think.who !== P.id) b.think = { who: P.id, way: Flight.path(b, G.craters), ex: this.gauss(G) * this.lv.off, ey: this.gauss(G) * this.lv.off * 0.6, leave: G.rng() < this.lv.wits };
-      const e = b.think; if (e.m === undefined || b.wayAt >= e.next) { e.m = this.meet(G, b); e.next = b.wayAt + 4; }
-      if (e.m) { e.m.i = Math.max(0, e.m.at - b.wayAt); if (!best || e.m.cost < best.cost) best = e.m; }
-    }
+    const best = this.pick(G);
     if (P.rage >= 1 && !P.armed && G.rng() < this.lv.wits * 0.02) I.special = true;
     if (!best) { this.home(G); if (P.holding) I.hit = true; else I.hit = false; return; }
-    // stand so that the ball passes beside the body, on the side that is closer
-    const e = best.b.think, side = best.q[0] + e.ex >= P.p[0] ? 1 : -1, gap = Math.min(0.85, P.st.reach * 0.55), tx = best.q[0] + e.ex - side * gap, ty = best.q[1] + e.ey - P.face * 0.4;
-    const dx = tx - P.p[0], dy = ty - P.p[1], d = Math.hypot(dx, dy), t = best.i * TICK; if (d > 0.12) { const k = Math.min(1, d / 0.5); I.x = dx / d * k; I.y = dy / d * k; }
+    const [d, t] = this.run(best);
     if (!P.holding && !P.swing) {
       const slow = P.st.speed * 0.36 * this.lv.legs, will = this.lv.hold;                                    // hold once the rest of the way can be walked with the racket up
       I.hit = t < 1.15 * P.st.charge + 0.25 && (d < 0.35 || d / slow < t * will) || t < 0.09; this.off = Math.abs(this.gauss(G)) * this.lv.late * 1.5; this.shot = null; return;
@@ -33,6 +24,27 @@ class Brain {
       const c = G.coming(P); I.hit = !(c && c.d <= G.reach(P) + DIVE && c.i * TICK <= 0.05 + this.off);
       if (t < 0.4 || !I.hit) this.aim(G, I);
     } else { I.hit = false; this.aim(G, I); }
+  }
+  // the ball to go for next, and where to meet it
+  pick(G) {
+    const P = this.P;
+    let best = null;
+    for (const b of G.balls) {
+      if (b.dead || b.held || b.by === P.id || b.age < this.lv.react) continue;
+      // a new shot, or one that changed on the way: think again
+      if (!b.think || b.think.way !== b.way || b.think.who !== P.id) b.think = { who: P.id, way: Flight.path(b, G.craters), ex: this.gauss(G) * this.lv.off, ey: this.gauss(G) * this.lv.off * 0.6, leave: G.rng() < this.lv.wits };
+      const e = b.think; if (e.m === undefined || b.wayAt >= e.next) { e.m = this.meet(G, b); e.next = b.wayAt + 4; }
+      if (e.m) { e.m.i = Math.max(0, e.m.at - b.wayAt); if (!best || e.m.cost < best.cost) best = e.m; }
+    }
+    return best;
+  }
+  // the legs: metres still to go, seconds until the ball is there
+  run(best) {
+    const P = this.P, I = P.in;
+    // stand so that the ball passes beside the body, on the side that is closer
+    const e = best.b.think, side = best.q[0] + e.ex >= P.p[0] ? 1 : -1, gap = Math.min(0.85, P.st.reach * 0.55), tx = best.q[0] + e.ex - side * gap, ty = best.q[1] + e.ey - P.face * 0.4;
+    const dx = tx - P.p[0], dy = ty - P.p[1], d = Math.hypot(dx, dy), t = best.i * TICK; if (d > 0.12) { const k = Math.min(1, d / 0.5); I.x = dx / d * k; I.y = dy / d * k; }
+    return [d, t];
   }
   // the first spot of its way where the ball can be met in peace, else the least bad one
   meet(G, b) {
@@ -62,4 +74,10 @@ class Brain {
     if (!P.holding) { this.till = clamp(G.r(0.55, 1.08) * lerp(0.7, 1, this.lv.wits), 0.2, 1.02); this.sx = G.r(-1, 1); I.hit = true; } else I.hit = P.charge < Math.min(1, this.till) || (this.till > 1 && P.cramp < 0.1);
     if (!I.hit) { this.idle = 0; I.x = this.sx; }
   }
+}
+// On a phone the figure runs by itself as long as the left thumb does not: legs of a
+// good player, nothing else. When to swing and where to is still up to the person.
+class Legs extends Brain {
+  constructor(P) { super({ react: 0.14, off: 0.04, late: 0, wits: 0.7, hold: 1, legs: 1 }, P); }
+  step(G) { const I = this.P.in; I.x = I.y = 0; if (G.phase !== 'rally' || this.P.state) return; const best = this.pick(G); if (best) this.run(best); else this.home(G); }
 }

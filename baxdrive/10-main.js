@@ -113,7 +113,8 @@ for (const n of ['pointerup', 'pointercancel']) zone.addEventListener(n, (e) => 
 // the big button names what it wants next: slide, steer, let go
 let asks = '';
 function label() { const m = Race.me(); let k = ''; if (m && UI.playing() && Race.phase === 'race' && m.hold >= 0) k = m.side ? (Race.worth(m) === 2 ? 'go' : '') : m.in.fire && !m.air ? 'steer' : ''; if (k === asks) return; asks = k; const b = $('tFire'); b.classList.toggle('go', k === 'go'); b.classList.toggle('steer', k === 'steer'); b.textContent = { go: 'Let go!', steer: 'Steer!' }[k] || 'Slide'; }
-for (const [id, k] of [['tFire', 'fire'], ['tItem', 'item']]) { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); UI.use('touch'); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } b.classList.add('down'); Input.stick[k] = true; Input.tap[k] = true; }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('down'); Input.stick[k] = false; }); }
+// nobody looks for a button while driving: everything on the right slides, only the crate needs its own
+for (const [id, k, show] of [['tFire', 'fire', 'tFire'], ['slide', 'fire', 'tFire'], ['tItem', 'item', 'tItem']]) { const b = $(id), s = $(show); b.addEventListener('pointerdown', (e) => { e.preventDefault(); UI.use('touch'); try { b.setPointerCapture(e.pointerId); } catch { /* released already */ } s.classList.add('down'); Input.stick[k] = true; Input.tap[k] = true; }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { s.classList.remove('down'); Input.stick[k] = false; }); }
 $('tPause').addEventListener('click', () => UI.pause(true)); document.body.classList.toggle('touch', UI.touch); if (UI.touch) UI.device = 'touch'; document.body.dataset.device = UI.device; document.addEventListener('contextmenu', (e) => { if (UI.playing()) e.preventDefault(); });
 
 // ---------- buttons ----------
