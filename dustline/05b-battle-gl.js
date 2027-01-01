@@ -50,7 +50,7 @@ const BattleGL = (() => {
     mask = { data, mw, mh };
     const tex = 3.2e6;
     F.bakeGround({
-      w: W, h: H, res: Math.min(1.1, Math.sqrt(tex / (W * H))), seed, mask: { w: mw, h: mh, data }, sun: SUN, dune: 17, slope: 13, warp: 7, depth: 40, crack: 4, plateau: 4, strata: 0.35, sandTop: 0.8, absorb: 13,
+      macro: 0.4, w: W, h: H, res: Math.min(1.1, Math.sqrt(tex / (W * H))), seed, mask: { w: mw, h: mh, data }, sun: SUN, dune: 17, slope: 13, warp: 7, depth: 40, crack: 4, plateau: 4, strata: 0.35, sandTop: 0.8, absorb: 13,
       detail: [1 / 150, 1 / 110, 1 / 92, 0.62], oil: 0.3, tar: true, sliced: true,
       colors: ['6c5140', '977858', '86674c', '4a372a', '86634a', '0b0907', '7a5438', '0a0808'].map(rgb)
     });
@@ -135,11 +135,22 @@ const BattleGL = (() => {
   const kx = -SUN[0] / SUN[2], ky = -SUN[1] / SUN[2] / SQ;
   function shadow(g, c, x, y, s) { if (!on() || !c) return; g.save(); g.globalAlpha = 0.42; g.transform(1, 0, -kx, -ky, x, y); g.drawImage(shadowOf(c), -c.ax * s, -c.ay * s, c.w * s, c.h * s); g.restore(); }
 
+  // the burning sky in the oil: long streaks that sway, brightest at the far end
+  let gloss = null;
+  function sheen(g, time) {
+    if (!gloss) {
+      gloss = mkCanvas(64, 160); const c = gloss.getContext('2d'), rng = mulberry(23);
+      for (let i = 0; i < 46; i++) { const x = 8 + rng() * 48, y = rng() * rng() * 130, l = 14 + rng() * 46, gr = c.createLinearGradient(0, y, 0, y + l), a = 0.34 * (1 - y / 170); gr.addColorStop(0, 'rgba(255,150,84,0)'); gr.addColorStop(0.4, `rgba(255,${120 + rng() * 60 | 0},80,${a})`); gr.addColorStop(1, 'rgba(255,110,70,0)'); c.fillStyle = gr; c.fillRect(x, y, 0.8 + rng() * 2.6, l); }
+      c.globalCompositeOperation = 'destination-in'; const e = c.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.24, '#000'); e.addColorStop(0.76, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = e; c.fillRect(0, 0, 64, 160);
+    }
+    const a = g.globalAlpha; for (let i = 0; i < 2; i++) { g.globalAlpha = 0.5 + 0.3 * Math.sin(time * 0.9 + i * 2.6); g.drawImage(gloss, CH_X - 50 + Math.sin(time * 0.7 + i * 2) * 3, 6 + i * 26, 100, FH - 40 - i * 30); } g.globalAlpha = a;
+  }
+
   // ---------- frame ----------
   function frame(V, w, h, time, dt, shx, shy) {
     const B = Battle, z = V.z, key = w + '|' + h + '|' + F.level;
     if (key !== sizeKey) {
-      sizeKey = key; const dpr = w / Math.max(1, window.innerWidth); q = Math.min(1, [2, 1.5, 1.25, 1][F.level] / dpr, Math.sqrt(3.4e6 / (w * h)));
+      sizeKey = key; const dpr = DPR; if (TOUCH) { hudC.style.width = w / dpr + 'px'; hudC.style.height = h / dpr + 'px'; } q = Math.min(1, [2, 1.5, 1.25, 1][F.level] / dpr, Math.sqrt(3.4e6 / (w * h)));
       layer.width = Math.round(w * q); layer.height = Math.round(h * q); hudC.width = w; hudC.height = h; hudAge = 9; V.back = null; F.resize(V.viewW, V.viewH);
     }
     const baked = F.bakeStep(9), g = lg, sc = z * q, bx = B.cam.x * 0.6, ox = shx / z, oy = shy / z;
@@ -151,7 +162,7 @@ const BattleGL = (() => {
     if (!haze || haze.z !== sc) { haze = mkCanvas(1, 150); haze.z = sc; const hg = haze.getContext('2d'), gr = hg.createLinearGradient(0, 0, 0, 150); gr.addColorStop(0, 'rgba(240,150,92,0.5)'); gr.addColorStop(0.35, 'rgba(232,142,84,0.2)'); gr.addColorStop(1, 'rgba(232,142,84,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 1, 150); }
     g.drawImage(haze, B.cam.x - 20, -1, V.viewW + 40, 150);
     for (let x = Math.floor(B.cam.x / 240) * 240; x < B.cam.x + V.viewW; x += 240) Art.draw(g, 'pipeline', x, 13);
-    if (B.river) V.drawBridge(g, time);
+    if (B.river) { sheen(g, time); V.drawBridge(g, time); }
     V.drawField(g, time);
     g.restore();
 
@@ -162,9 +173,10 @@ const BattleGL = (() => {
     for (const it of sk.flares) if (it.top !== undefined) { const x = B.cam.x + it.x - bx, f = 0.8 + 0.2 * Math.sin(time * 13 + it.r * 20); if (x > B.cam.x - 60 && x < B.cam.x + V.viewW + 60) { F.glow(x, 0, SKY - it.top + 6, 34, [1, 0.5, 0.18], 1.5 * f); F.light(x, 40, 60, 300, [1, 0.5, 0.2], 0.5 * f, 0); } }
     const L = F.look;
     if (baked) fade = Math.min(1, fade + Math.min(dt || 0.016, 0.05) * 2.4);
-    L.sun = [1.85, 1.24, 0.82]; L.gamb = [0.26, 0.29, 0.43]; L.amb = [1.14, 1.02, 0.94]; L.partAmb = [0.95, 0.72, 0.58]; L.sky = [1.7, 0.85, 0.5]; L.fog = [0.012, 0.008, 0.007];
-    L.sunDir = null; L.cloud = 0.3; L.cloudScale = 0.00042; L.wind = [0.9, 0.12]; L.ringSquash = 0.5; L.unitH = 0; L.relief = 1.7; L.rim = 0.9; L.keep = 0.9; L.bloom = 0.6; L.threshold = 0.9;
-    L.vignette = 0.42; L.saturation = 1.05; L.contrast = 0.13; L.grain = 0.022; L.aberration = Math.min(0.35, B.shake * 0.02); L.sunScreen = [-0.9, -0.3]; L.exposure = 1.05 * fade * fade * (3 - 2 * fade);
+    L.sun = [2.25, 1.38, 0.78]; L.gamb = [0.22, 0.27, 0.46]; L.amb = [1.34, 1.16, 1.04]; L.partAmb = [0.95, 0.72, 0.58]; L.sky = [1.7, 0.85, 0.5]; L.fog = [0.012, 0.008, 0.007];
+    L.sunDir = null; L.cloud = 0.34; L.cloudScale = 0.00042; L.wind = [0.9, 0.12]; L.ringSquash = 0.5; L.unitH = 0; L.relief = 1.5; L.rim = 1.5; L.keep = 0.9; L.bloom = 0.66; L.threshold = 0.9;
+    L.haze = [0.42, 0.2, 0.1, 0.05]; L.shaft = 0.05; L.shaftTint = [1, 0.6, 0.3]; L.streak = 0.34; L.streakTint = [1, 0.6, 0.34]; L.sharp = 0.15; L.shade = [0.9, 0.97, 1.16]; L.light = [1.06, 1, 0.92];
+    L.vignette = 0.46; L.saturation = 1.08; L.contrast = 0.17; L.grain = 0.022; L.aberration = Math.min(0.35, B.shake * 0.02); L.sunScreen = [-0.9, -0.3]; L.exposure = 1.24 * fade * fade * (3 - 2 * fade);
     if (!F.render(dt)) return;
     if (dt > 0) F.tune(dt * 1000);
     // the HUD is text: 20 times a second is plenty unless a box is being dragged or a banner moves

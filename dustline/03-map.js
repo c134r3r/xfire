@@ -377,18 +377,22 @@ const MapView = {
     // labels: set in screen pixels, always light on a dark halo; ownership is the coloured bar
     const sp = (n) => { if (g.letterSpacing !== undefined) g.letterSpacing = n + 'px'; };
     g.lineJoin = 'round';
+    // a small board (a phone) has smaller names, a very small one only the places that matter
+    const cs = v.s / DPR, fs = clamp(cs / 0.5, 0.74, 1), tight = cs < 0.3;
     const halo = (txt, x, y, col) => { g.strokeStyle = 'rgba(18,11,7,0.78)'; g.lineWidth = 3.4 * px; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
     s.regions.forEach((r, i) => {
       const d = RDEF[i], cap = d.type === 'capital', val = RVALUE[d.type];
-      const size = (cap ? 19 : 15) * px, y = d.y - (cap ? 68 : d.type === 'waste' ? 30 : 58);
+      if (tight && d.type === 'waste' && !r.owner) return;
+      const size = (cap ? 19 : 15) * fs * px, y = d.y - (cap ? 68 : d.type === 'waste' ? 30 : 58);
       g.textAlign = 'center'; g.font = `${cap ? 700 : 600} ${size}px ${FONT_HD}`; sp(0.5 * px);
       // name, then what it pays, on one line
-      const sup = !val || !r.owner || !FACTIONS[r.owner].capital || Camp.supplied(r.owner).has(i), pay = val ? (sup ? '+' + val : 'Cut off') : '';
+      const sup = !val || !r.owner || !FACTIONS[r.owner].capital || Camp.supplied(r.owner).has(i), pay = val ? (!sup ? 'Cut off' : tight ? '' : '+' + val) : '';
       const nw = g.measureText(d.name).width, tw = nw + (pay ? 6 * px + g.measureText(pay).width : 0);
       g.textAlign = 'left';
-      halo(d.name, d.x - tw / 2, y, r.owner || val ? '#fff3e2' : 'rgba(244,226,202,0.78)');
-      if (pay) halo(pay, d.x - tw / 2 + nw + 6 * px, y, sup ? '#ffcf7a' : '#ff7a5c');
-      if (r.owner) { g.fillStyle = 'rgba(18,11,7,0.78)'; g.fillRect(d.x - tw / 2 - px, y + 3.2 * px, tw + 2 * px, 4 * px); g.fillStyle = FACTIONS[r.owner].ui; g.fillRect(d.x - tw / 2, y + 4.2 * px, tw, 2 * px); }
+      const lx = clamp(d.x - tw / 2, 5 * px - v.ox / v.s, (w - v.ox) / v.s - tw - 5 * px);   // never over the edge
+      halo(d.name, lx, y, r.owner || val ? '#fff3e2' : 'rgba(244,226,202,0.78)');
+      if (pay) halo(pay, lx + nw + 6 * px, y, sup ? '#ffcf7a' : '#ff7a5c');
+      if (r.owner) { g.fillStyle = 'rgba(18,11,7,0.78)'; g.fillRect(lx - px, y + 3.2 * px, tw + 2 * px, 4 * px); g.fillStyle = FACTIONS[r.owner].ui; g.fillRect(lx, y + 4.2 * px, tw, 2 * px); }
       sp(0);
     });
 
@@ -450,7 +454,7 @@ const MapView = {
   drawArmy(g, a, time, selected) {
     const [x, y] = this.armyPos(a), fac = a.side;
     const moving = this.anims.some((q) => q.a === a);
-    const mine = a.side === Camp.s.player, spent = mine && (a.moved || Camp.s.regions[a.r].storm > 0), px = DPR / this.view.s;
+    const mine = a.side === Camp.s.player, spent = mine && (a.moved || Camp.s.regions[a.r].storm > 0), px = DPR / this.view.s * clamp(this.view.s / DPR / 0.5, 0.78, 1);
     const col = spent ? '#9a948c' : FACTIONS[fac].ui;
     // the squad stands in a ring of its colour, big enough to be read as men and machines
     const rx = 54, ry = 21, cy = y + 16;

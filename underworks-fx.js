@@ -378,6 +378,7 @@ function relief(w, hgt, fill, col, key, mix, seed, linear) {
 }
 
 const FACT = [.1, .28, .55];
+const tintOf = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 // back: name of the backdrop, L: level or null, opt: {range:[x,y], wrap}
 FX.section = function (back, L, opt = {}) {
   if (!FX.on) return;
@@ -404,7 +405,8 @@ function build(back, L, opt) {
   const dust = { surface: [.50, .27, .13], ice: [.60, .72, .82], icecore: [.60, .72, .82], lift: [.5, .6, .7] }[name] || [.17, .145, .125];
   F.fx.dustColor = dust; F.fx.smokeColor = name === 'ice' || name === 'icecore' ? [.10, .115, .14] : [.05, .044, .042]; F.fx.debrisColor = [.10, .085, .07];
   F.tones = { dark: [.05, .044, .042], dust, frost: [.62, .76, .86], toxic: [.20, .42, .07] };
-  Object.assign(F.look, { amb: k.spr, partAmb: k.spr.map(v => v * .75), fog: [k.fogK, k.fogK, k.fogK], relief: 1.6, rim: 1.1, keep: .8, gain: 1, unitH: 26, srcStep: K, bloom: .75, threshold: .8, exposure: k.exp, saturation: k.sat, contrast: .16, vignette: .62, grain: .028, aberration: .12, cloud: 0, wind: name === 'surface' ? [-9, 0] : [0, 0], sunScreen: [k.keyN[0], k.keyN[1]], ringSquash: 1 });
+  Object.assign(F.look, { amb: k.spr, partAmb: k.spr.map(v => v * .75), fog: [k.fogK, k.fogK, k.fogK], relief: 1.6, rim: 1.1, keep: .8, gain: 1, unitH: 26, srcStep: K, bloom: .75, threshold: .8, exposure: k.exp, saturation: k.sat * 1.04, contrast: .22, vignette: .62, grain: .026, aberration: .12, cloud: 0,
+    sharp: .1, streak: .42, streakTint: tintOf(k.lamp[0]), shaft: k.sky ? .07 : .035, shaftTint: k.keyC.map((v) => v / Math.max(...k.keyC)), shade: [.92, .98, 1.12], light: [1.05, 1, .94], wind: name === 'surface' ? [-9, 0] : [0, 0], sunScreen: [k.keyN[0], k.keyN[1]], ringSquash: 1 });
 }
 function bakeTiles(L, wrap, seed, key) {
   const n = L.w * L.h, cells = new Uint8Array(n * 4); for (let i = 0; i < n; i++) cells[i * 4] = L.tiles[i];
