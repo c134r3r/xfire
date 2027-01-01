@@ -503,8 +503,8 @@ A standalone top-down tank shooter, started from the collection launcher.
 
 A dark SNES-style run-and-gun platformer set in the same world, started
 from the collection launcher. Three levels, each harder than the last (tougher
-troops, faster fire, faster shots); finishing a level unlocks the next
-in the menu, and NEXT LEVEL carries the score on.
+troops, faster fire, faster shots). Any of them can be picked in the menu from
+the start; NEXT LEVEL after a win carries the score on.
 
 **Music** - level 1 has two themes: a new guitar one (chiptune lead over a
 palm-muted, distorted power-chord riff, synthesized, no samples) and the

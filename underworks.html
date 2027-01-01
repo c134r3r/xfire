@@ -206,12 +206,10 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
   box-shadow: 0 0 18px color-mix(in srgb, var(--lc) 25%, transparent), inset 0 1px 0 rgba(255,255,255,0.08);
   transition: transform 0.12s, filter 0.12s;
 }
-.lvl:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.15); }
+.lvl:hover { transform: translateY(-2px); filter: brightness(1.15); }
 .lvl .n { font-size: 24px; color: var(--lc); text-shadow: 0 0 14px var(--lc); line-height: 1; }
 .lvl .nm { font-size: 11px; letter-spacing: 2px; margin-top: 6px; }
 .lvl .df { font: 10px var(--font-ui); letter-spacing: 2px; color: var(--muted); margin-top: 4px; }
-.lvl:disabled { cursor: not-allowed; filter: grayscale(0.85) brightness(0.55); }
-.lvl:disabled .df::before { content: '🔒 '; }
 @media (max-width: 960px), (max-height: 560px) { .lvl { padding: 8px 4px; } .lvl .n { font-size: 18px; } .lvl .nm { font-size: 9px; letter-spacing: 1px; } }
 @media (max-width: 960px), (max-height: 560px) {
   .panel { padding: 14px 16px; }
@@ -233,10 +231,9 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
 #menuScreen .tabs .mode[data-mode="2"].on { background: var(--plate-3); border-color: transparent; border-bottom-color: #ff8ec0; }
 #menuScreen .levels { margin: 14px 0 0; gap: 10px; }
 #menuScreen .lvl { padding: 14px 16px 13px; text-align: left; border: 0; border-radius: 0; border-top: 3px solid var(--lc); background: var(--plate-3); box-shadow: none; clip-path: var(--cut); transition: background 0.15s; }
-#menuScreen .lvl:hover:not(:disabled) { transform: none; filter: none; background: color-mix(in srgb, var(--lc) 26%, #2c221c); }
+#menuScreen .lvl:hover { transform: none; filter: none; background: color-mix(in srgb, var(--lc) 26%, #2c221c); }
 #menuScreen .lvl:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff3e0; }
 #menuScreen .lvl .n { display: none; } #menuScreen .lvl .nm { margin: 0; font: 700 22px/1 var(--hd); letter-spacing: 0; text-transform: capitalize; } #menuScreen .lvl .df { font: 400 14px var(--ui); letter-spacing: 0; text-transform: capitalize; }
-#menuScreen .lvl:disabled { filter: none; opacity: 0.55; } #menuScreen .lvl:disabled .df::before { content: ''; }
 #coopScreen .kcol { background: none; border: 0; border-top: 2px solid var(--line-2); border-radius: 0; padding: 10px 0 0; } #coopScreen .krow { font: 400 14px/2.2 var(--ui); letter-spacing: 0; } #coopScreen .kcol h3 { font: 700 19px var(--hd); letter-spacing: 0; }
 .kbtn { font-size: 15px; font-weight: 600; border-radius: 0; }
 </style>
@@ -2676,9 +2673,6 @@ function beginLevel(level, section = 0) {
   for (let i = 0; i < 2; i++) if (G.lives[i] <= 0) G.lives[i] = 1;   // new level: a benched pilot is back with 1 life
   G.levelStart = { score: G.score, kills: G.kills, finishers: G.finishers, deaths: G.deaths, time: G.time };
   startSection(section);
-}
-function unlockedLevels() {
-  try { return clamp(+(localStorage.getItem('underworks_unlocked') || 1), 1, LEVELS.length); } catch { return 1; }
 }
 
 // Co-op: each pilot has an own armor bar (G.php[slot]); the accessor keeps it
@@ -6325,7 +6319,6 @@ function levelComplete() {
   Chip.play('win');
   Snd.ambience(null);
   const lv = LEVELS[G.level], last = G.level + 1 >= LEVELS.length;
-  try { localStorage.setItem('underworks_unlocked', Math.max(unlockedLevels(), Math.min(LEVELS.length, G.level + 2))); } catch { /* private mode */ }
   let best = 0;
   try { best = +(localStorage.getItem('underworks_best') || 0); } catch { /* private mode */ }
   best = Math.max(best, G.score);
@@ -6344,7 +6337,6 @@ function levelComplete() {
   document.getElementById('nextBtn').classList.toggle('hidden', last);
   document.getElementById('winScreen').classList.remove('hidden');
   document.body.classList.remove('ingame');
-  renderLevelSelect();
 }
 
 // ----- animated menu scene: sunset over the wreck city, both pilots idling -----
@@ -6503,11 +6495,11 @@ function startGame(level = 0, keepRun = false, coop = false) {
 const LEVEL_COLORS = ['#ff7a2e', '#7fd8ff', '#9dff4a'];
 const LEVEL_TAGS = ['ROOKIE', 'HARDENED', 'BRUTAL'];
 let menuMode = 1;   // 1 = solo, 2 = co-op (keyboard only)
+// every level can be picked from the start
 function renderLevelSelect() {
-  const un = unlockedLevels();
   const el = document.getElementById('levelSelect');
-  el.innerHTML = LEVELS.map((l, i) => `<button class="lvl" data-level="${i}" style="--lc:${LEVEL_COLORS[i]}"${i >= un ? ' disabled' : ''}>
-    <div class="n">${i + 1}</div><div class="nm">${l.name.toLowerCase()}</div><div class="df">${i >= un ? 'Locked' : LEVEL_TAGS[i].toLowerCase()}</div></button>`).join('');
+  el.innerHTML = LEVELS.map((l, i) => `<button class="lvl" data-level="${i}" style="--lc:${LEVEL_COLORS[i]}">
+    <div class="n">${i + 1}</div><div class="nm">${l.name.toLowerCase()}</div><div class="df">${LEVEL_TAGS[i].toLowerCase()}</div></button>`).join('');
   for (const b of el.querySelectorAll('.lvl')) b.addEventListener('click', () => { if (menuMode === 2) openCoopScreen(+b.dataset.level); else startGame(+b.dataset.level); });
 }
 renderLevelSelect();

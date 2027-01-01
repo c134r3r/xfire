@@ -1,6 +1,6 @@
 'use strict';
-// UNDERWORKS: start level 1 (intro skipped with a key), then every section of every
-// level for 60 pictures, co-op, pause and "restart section".
+// UNDERWORKS: every level can be picked with an empty save, start level 1 (intro skipped
+// with a key), then every section of every level for 60 pictures, co-op, pause and "restart section".
 const { suite, frames, until } = require('./lib');
 
 // the intro ends at a real key press once it has run for a moment
@@ -12,6 +12,11 @@ async function skipIntro(page) {
 
 suite(async ({ ok, open, mode }) => {
   const page = await open('underworks.html');
+  for (const l of [1, 2]) {
+    await page.click(`.lvl[data-level="${l}"]`, { timeout: 5000 });
+    ok(`level ${l + 1} can be picked with an empty save`, await page.evaluate((l) => state === 'play' && G.level === l && G.section === 0, l));
+    await page.reload();
+  }
   await page.click('.lvl[data-level="0"]');
   await skipIntro(page);
   if (mode.gl) ok('GPU stage is on', await page.evaluate(() => FX.on));
