@@ -721,6 +721,16 @@ body.touch-device #touchCmdBar { display: flex; }
 }
 #touchCmdBar #tcRepair { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 54px; padding: 0 9px; border-radius: 27px; background: rgba(31, 79, 99, 0.92); border-color: #8fe8ff; }
 #touchCmdBar #tcRepair.show { display: flex; }
+#touchCmdBar button { display: flex; align-items: center; justify-content: center; gap: 7px; }
+#touchCmdBar #tcArmy, #touchCmdBar #tcBuild { width: auto; min-width: 104px; padding: 0 18px; border-radius: 27px; }
+#touchCmdBar #tcArmy { background: rgba(24, 58, 84, 0.92); border-color: #5aaee6; color: #d8f0ff; }
+#touchCmdBar #tcArmy.on { background: rgba(63, 150, 215, 0.95); color: #fff; }
+#touchCmdBar #tcBuild { background: rgba(38, 110, 52, 0.95); border-color: #8dff9c; color: #eaffea; }
+#touchCmdBar #tcBuild, #touchCmdBar #tcDeselect { display: none; }
+#touchCmdBar #tcBuild.show, #touchCmdBar #tcDeselect.show { display: flex; }
+#touchCmdBar #tcHome.alarm { background: rgba(190, 40, 24, 0.95); border-color: #ffb0a0; color: #fff; animation: tcAlarm 0.5s ease-in-out infinite alternate; }
+@keyframes tcAlarm { to { box-shadow: 0 0 18px rgba(255, 80, 50, 0.8); } }
+#tcArmy small, #tcBuild small { font: 700 17px/1 var(--font-num); letter-spacing: 0.5px; text-transform: uppercase; }
 #touchCmdBar #tcRepair.on { background: rgba(58, 50, 34, 0.92); border-color: var(--amber); }
 #tcRepair small { font: 600 12px/1 var(--font-num); white-space: nowrap; }
 #touchCmdBar button:active { background: rgba(242, 162, 58, 0.35); border-color: var(--amber); }

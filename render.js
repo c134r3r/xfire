@@ -1259,7 +1259,7 @@ function drawBuildingPreview(role) {
     const type = BUILDING_TYPES[role];
     if (!type) return;
     const zoom = getZoom();
-    const w = screenToWorld(game.mouse.x, game.mouse.y);
+    const w = game.ghostAt || screenToWorld(game.mouse.x, game.mouse.y);
     const t = placementTile(role, w.x, w.y);
     const reason = buildBlockReason(role, t.x, t.y, 0) || (game.players[0].oil < type.cost ? 'Not enough oil' : null);
     const ok = !reason;
@@ -1415,6 +1415,7 @@ function drawBanner() {
     const top = (currentObjective() && cx - w / 2 < 430) ? (game.objectiveFlash && Date.now() < game.objectiveFlash.until ? 100 : 62) : 14;
     const y = top + Math.max(0, 1 - age / 150) * -10;
     hudPanel(cx - w / 2, y, w, 32, game.banner.color);
+    game.bannerRect = { x: cx, y: y + 16, w, until: game.banner.until };
     ctx.fillStyle = game.banner.color;
     ctx.fillRect(cx - w / 2, y, 3, 32);
     ctx.fillRect(cx + w / 2 - 3, y, 3, 32);

@@ -98,7 +98,9 @@
     <div id="gameContainer">
         <canvas id="canvas" width="800" height="500"></canvas>
         <div id="touchCmdBar">
-            <button id="tcAttack" title="Attack-move">&#9876;</button>
+            <button id="tcHome" title="Look at the base, or at the alarm"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 3.2 2.6 11h2.6v9h5v-5.600h3.600V20h5v-9h2.600z"/></svg></button>
+            <button id="tcArmy" title="Select the whole army">&#9733;<small>Army</small></button>
+            <button id="tcBuild" title="Build here">&#10003;<small>Build</small></button>
             <button id="tcDeselect" title="Deselect">&#10005;</button>
             <button id="tcRepair" title="Repair"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.6 6.3l-3.7 3.7-3-.9-.9-3 3.7-3.7a6 6 0 0 0-7.6 7.7L2.6 17.6a2.7 2.7 0 0 0 3.8 3.8l7.5-7.5a6 6 0 0 0 7.7-7.6z"/></svg><small></small></button>
         </div>
@@ -302,13 +304,14 @@
                     <b>F1</b><span>Full controls list, in the game</span>
                 </div>
                 <div id="pauseTouch">
-                    <b>Tap a unit or building</b><span>Select it. Hold and drag to box-select</span>
-                    <b>Tap the map</b><span>With units selected: move or attack there</span>
-                    <b>&#9876; button</b><span>Attack-move on the next tap</span>
-                    <b>Drag  ·  pinch</b><span>Pan the camera  ·  zoom</span>
-                    <b>Double-tap</b><span>Select all units of that type</span>
+                    <b>&#9733; Army</b><span>Select everybody. Again: look at them</span>
+                    <b>Tap the map</b><span>They go there and fight what they meet</span>
+                    <b>Double-tap the map</b><span>Run there without stopping</span>
+                    <b>Build menu</b><span>The building stands on a good spot already: drag it or press Build</span>
+                    <b>Tap a unit or building</b><span>Select it. Double-tap: all of its type. Hold and drag: a group</span>
+                    <b>Drag  ·  pinch</b><span>Move the view  ·  zoom</span>
+                    <b>House button</b><span>Back to the base, or to the fight when it flashes</span>
                     <b>&#9654; button</b><span>Open or close the build menu</span>
-                    <b>Wrench</b><span>Repair a damaged building (tap it first)</span>
                 </div>
                 <div class="menu-buttons">
                     <button id="helpBackBtn" class="menu-btn secondary">Back</button>

@@ -17,6 +17,7 @@ try {
 }
 // Wording of hints: no keys or mouse buttons where a finger is the main pointer (a laptop with a touch screen keeps them)
 const FINGER_ONLY = window.matchMedia('(pointer: coarse)').matches;
+const IS_TOUCH_DEVICE = FINGER_ONLY || 'ontouchstart' in window;
 // Cap the backing-store resolution on touch devices: phone DPRs of 3-4
 // quadruple the pixel load for no visible gain at RTS zoom levels.
 const dpr = window.matchMedia('(pointer: coarse)').matches
@@ -2468,7 +2469,7 @@ function dealDamage(victim, dmg, proj) {
             game._lastAlertSound = Date.now();
             SoundManager.play('alert');
             if (typeof VoiceManager !== 'undefined') VoiceManager.say(BUILDING_TYPES[victim.type] ? 'Our base is under attack' : 'Our units are under attack', 15000);
-            const jump = FINGER_ONLY ? '' : ' (Space: jump there)';
+            const jump = FINGER_ONLY ? ' Tap to look' : ' (Space: jump there)';
             if (BUILDING_TYPES[victim.type]) setBanner('Our base is under attack!' + jump, 4, '#ff5533');
             else setBanner('Our units are under attack!' + jump, 3, '#ff8855');
         }
@@ -3167,9 +3168,41 @@ function selectBuildingRole(role) {
         return;
     }
     game.placingBuilding = game.placingBuilding === role ? null : role;
+    game.ghostAt = null;
+    if (game.placingBuilding && IS_TOUCH_DEVICE && game.fingers) offerSite(role);
     game.attackMoveMode = false;
     SoundManager.play('ui_click');
     updateCursorEmoji();
+}
+
+// With a finger nobody hunts for a free spot: the ghost stands on the best one right away
+// (next to the base, derricks on the nearest live oil) and a tick builds it there.
+function offerSite(role) {
+    const hq = game.buildings.find(b => b.playerId === 0 && b.type === 'hq') || game.buildings.find(b => b.playerId === 0);
+    if (!hq) return;
+    const type = BUILDING_TYPES[role], ms = getMapSize(), off = type.size % 2 ? 0.5 : 0;
+    // towers look towards the enemy, everything else stays close
+    const foe = game.buildings.find(b => b.playerId !== 0), lean = type.range ? 7 : 0, fl = foe ? Math.hypot(foe.x - hq.x, foe.y - hq.y) || 1 : 1;
+    const cx = hq.x + (foe ? (foe.x - hq.x) / fl * lean : 0), cy = hq.y + (foe ? (foe.y - hq.y) / fl * lean : 0);
+    let best = null, bd = 1e9;
+    for (let y = 1; y < ms - 1; y++) for (let x = 1; x < ms - 1; x++) {
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < bd && !buildBlockReason(role, x, y, 0)) { bd = d; best = { x: x + off, y: y + off }; }
+    }
+    if (!best) return;
+    game.ghostAt = best;
+    const s = worldToScreen(best.x, best.y);
+    if (s.x < 90 || s.y < 90 || s.x > viewW - 90 || s.y > viewH - 90) centerCameraOn(best.x, best.y);
+}
+
+// which of the thumb's buttons are of use right now
+function touchBar(sel) {
+    if (!IS_TOUCH_DEVICE) return;
+    const on = (id, v) => { const b = document.getElementById(id); if (b) b.classList.toggle('show', !!v); return b; };
+    const put = !!(game.placingBuilding && game.ghostAt), al = game.lastAttackAlert;
+    on('tcBuild', put); on('tcDeselect', put || game.placingBuilding || sel.length);
+    document.getElementById('tcArmy')?.classList.toggle('on', sel.length > 1);
+    document.getElementById('tcHome')?.classList.toggle('alarm', !!al && Date.now() - al.time < 9000);
 }
 
 function setSidebarTab(id) {
@@ -3429,6 +3462,7 @@ function renderSelectionPanel() {
     const faction0 = game.players[0].faction;
 
     // on a phone the panel can be off the screen: a wrench next to the thumb
+    touchBar(sel);
     const tc = document.getElementById('tcRepair'), fix = sel.length === 1 && canRepair(sel[0]);
     if (tc) {
         tc.classList.toggle('show', fix);
@@ -4166,8 +4200,8 @@ function guardOffer(ent) {
     return movers.length && movers.some(u => u._guard?.b !== ent) ? ent : null;
 }
 
-function tryPlaceBuilding(sx, sy, keepPlacing) {
-    const world = screenToWorld(sx, sy);
+function tryPlaceBuilding(sx, sy, keepPlacing, at = null) {
+    const world = at || screenToWorld(sx, sy);
     const role = game.placingBuilding;
     const tile = placementTile(role, world.x, world.y);
     const type = BUILDING_TYPES[role];
@@ -4177,7 +4211,7 @@ function tryPlaceBuilding(sx, sy, keepPlacing) {
         game.players[0].oil -= type.cost;
         SoundManager.play('ui_build');
         // Shift keeps the ghost for placing several (towers, derricks)
-        if (!keepPlacing || game.players[0].oil < type.cost) game.placingBuilding = null;
+        if (!keepPlacing || game.players[0].oil < type.cost) { game.placingBuilding = null; game.ghostAt = null; }
     } else {
         SoundManager.play('denied');
         setBanner(reason || 'Not enough oil', 2, '#ff6655');
@@ -4452,15 +4486,18 @@ function initializeEventHandlers() {
 
 // ============================================
 // TOUCH CONTROLS (mobile / tablet)
-// Tap = select; tap with selection = command (move/attack/rally);
-// drag = pan camera; long-press then drag = box select;
-// pinch = zoom; double-tap = select all of type.
+// Made for thumbs, not a copy of the mouse: ARMY selects everybody, a tap
+// sends them there and they fight whatever they meet. A double tap on the
+// ground makes them run without stopping. New buildings offer their own
+// place (offerSite), BUILD confirms it.
+// Tap = select; drag = pan; long-press then drag = box select; pinch =
+// zoom; double-tap on a unit = all of its type.
 // Synthesizes the existing mouse events so all command logic
 // stays in one place.
 // ============================================
-const IS_TOUCH_DEVICE = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (IS_TOUCH_DEVICE) {
     document.body.classList.add('touch-device');
+    game.fingers = FINGER_ONLY;
     // phones start closer in - units are hard to tap at 1.0
     gameSettings.zoom = Math.max(gameSettings.zoom, 1.25);
 }
@@ -4489,6 +4526,7 @@ if (IS_TOUCH_DEVICE && canvas) {
     canvas.addEventListener('touchstart', (e) => {
         e.preventDefault();
         if (game.status !== 'PLAYING') return;
+        game.fingers = true;
         if (e.touches.length === 2) {
             if (touchState) clearTimeout(touchState.longPressTimer);
             touchState = null;
@@ -4551,6 +4589,10 @@ if (IS_TOUCH_DEVICE && canvas) {
         } else if (touchState.mode === 'box' && game.selectionBox) {
             game.selectionBox.x2 = p.x;
             game.selectionBox.y2 = p.y;
+        } else if (touchState.mode === 'ghost' && game.ghostAt) {
+            // the ghost is pulled along relative to the finger, so it is never hidden under it
+            const a = screenToWorld(p.x, p.y), b = screenToWorld(touchState.lx ?? touchState.startX, touchState.ly ?? touchState.startY);
+            game.ghostAt = { x: game.ghostAt.x + a.x - b.x, y: game.ghostAt.y + a.y - b.y }; touchState.lx = p.x; touchState.ly = p.y;
         } else if (touchState.mode === 'ghost') {
             // drag positions the building ghost before committing
             fakeMouse('mousemove', 0, p.cx, p.cy);
@@ -4581,8 +4623,20 @@ if (IS_TOUCH_DEVICE && canvas) {
         const isDouble = now - lastTapTime < 320 &&
             Math.hypot(st.startX - lastTapX, st.startY - lastTapY) < 30;
         lastTapTime = now; lastTapX = st.startX; lastTapY = st.startY;
-        if (isDouble) {
-            fakeMouse('dblclick', 0, st.cx, st.cy);
+        // the alarm at the top: a tap looks at the place
+        const br = game.bannerRect, al = game.lastAttackAlert;
+        if (br && Date.now() < br.until && al && Date.now() - al.time < 15000 && Math.abs(st.startX - br.x) < br.w / 2 + 10 && Math.abs(st.startY - br.y) < 30) {
+            centerCameraOn(al.x, al.y); game.banner = null;
+            return;
+        }
+        if (isDouble && !game.placingBuilding) {
+            if (!ownEntityAt(st.startX, st.startY) && game.selection.some(s => s.playerId === 0 && UNIT_TYPES[s.type])) {
+                fakeMouse('mousedown', 2, st.cx, st.cy); fakeMouse('mouseup', 2, st.cx, st.cy);   // run
+            } else fakeMouse('dblclick', 0, st.cx, st.cy);
+            return;
+        }
+        if (game.placingBuilding && game.ghostAt) {   // the ghost comes to the finger, BUILD puts it down
+            game.ghostAt = screenToWorld(st.startX, st.startY);
             return;
         }
         if (game.placingBuilding || game.attackMoveMode) {
@@ -4599,6 +4653,13 @@ if (IS_TOUCH_DEVICE && canvas) {
              BUILDING_TYPES[game.selection[0].type] &&
              BUILDING_TYPES[game.selection[0].type].produces.length > 0);
         if (!own && canCommand) {
+            // on the way they fight: nobody watches every squad on a small screen
+            const movers = game.selection.some(s => s.playerId === 0 && UNIT_TYPES[s.type] && UNIT_TYPES[s.type].damage > 0);
+            if (movers && !pickEntity(st.startX, st.startY, ent => isHostileTo(ent, 0))) {
+                const w = screenToWorld(st.startX, st.startY);
+                commandSelection(w.x, w.y, null, true);
+                return;
+            }
             fakeMouse('mousedown', 2, st.cx, st.cy);
             fakeMouse('mouseup', 2, st.cx, st.cy);
         } else {
@@ -4614,20 +4675,28 @@ if (IS_TOUCH_DEVICE && canvas) {
         game.selectionBox = null;
     });
 
-    // floating command buttons (attack-move / deselect)
-    const tcAttack = document.getElementById('tcAttack');
-    const tcDeselect = document.getElementById('tcDeselect');
-    if (tcAttack) tcAttack.addEventListener('click', () => {
-        if (game.selection.some(s => s.playerId === 0 && UNIT_TYPES[s.type])) {
-            game.attackMoveMode = true;
-        }
+    // the thumb's buttons: whole army, home (or to the alarm), put the building down, drop it all
+    document.getElementById('tcArmy').addEventListener('click', () => {
+        const all = game.units.filter(u => u.playerId === 0 && UNIT_TYPES[u.type].damage > 0);
+        const have = all.length && all.every(u => game.selection.includes(u));
+        game.placingBuilding = null; game.ghostAt = null;
+        if (!all.length) { setBanner('No army yet: train units in the barracks', 2.5, '#9fd4ff'); return; }
+        if (have) { const n = all.length; centerCameraOn(all.reduce((s, u) => s + u.x, 0) / n, all.reduce((s, u) => s + u.y, 0) / n); }   // again: look at them
+        else { selectAllArmy(); setBanner(`${all.length} unit${all.length === 1 ? '' : 's'}: tap where they shall go`, 2.2, '#9fd4ff'); }
     });
-    if (tcDeselect) tcDeselect.addEventListener('click', () => {
+    document.getElementById('tcHome').addEventListener('click', () => {
+        const al = game.lastAttackAlert, hot = al && Date.now() - al.time < 9000, hq = game.buildings.find(b => b.playerId === 0 && b.type === 'hq') || game.buildings.find(b => b.playerId === 0);
+        const at = hot ? al : hq; if (at) centerCameraOn(at.x, at.y);
+    });
+    document.getElementById('tcBuild').addEventListener('click', () => { if (game.placingBuilding && game.ghostAt) tryPlaceBuilding(0, 0, false, game.ghostAt); });
+    document.getElementById('tcDeselect').addEventListener('click', () => {
         game.selection = [];
         game.attackMoveMode = false;
         game.placingBuilding = null;
         game.placingBuildingFrom = null;
+        game.ghostAt = null;
     });
+    setInterval(() => { if (game.status === 'PLAYING') touchBar(game.selection); }, 200);
     document.getElementById('tcRepair')?.addEventListener('click', () => toggleRepair(game.selection[0]));
     const tcPause = document.getElementById('tcPause');
     if (tcPause) tcPause.addEventListener('click', () => togglePause());
