@@ -110,7 +110,7 @@ void main(){
 }`;
 
 FS.surface = HEAD + NOISE + `in vec2 v; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-uniform sampler2D uH; uniform vec2 uW; uniform vec2 uTx; uniform vec3 uSun; uniform float uSeed,uHk; uniform vec3 uC[8]; uniform vec2 uStrata; uniform float uOil;
+uniform sampler2D uH; uniform vec2 uW; uniform vec2 uTx; uniform vec3 uSun; uniform float uSeed,uHk; uniform vec3 uC[8]; uniform vec2 uStrata; uniform float uOil,uMac;
 float H(vec2 w){ return texture(uH,w/uW).r; }
 void main(){
   vec2 w=v*uW, s=w+uSeed*131.7; vec4 c=texelFetch(uH,ivec2(gl_FragCoord.xy),0); float h=c.r, e=uTx.x;
@@ -133,6 +133,11 @@ void main(){
   vec3 cl=wor(s*.052+fbm(s*.03)); float clay=smoothstep(.6,.72,fbm(s*.0075+71.))*smoothstep(1.,-3.,h);
   sand=mix(sand,uC[2]*(.82+cl.z*.3)*(1.-.4*smoothstep(.09,.0,cl.y-cl.x)),clay*.75);
   sand*=.9+m3*.22;
+  // from far away no desert is one colour: iron-red and pale salt regions, gravel fans drawn out by the wind
+  if(uMac>0.){ float r1=fbm(s*.0019+140.), r2=fbm(vec2(s.x*.0016+s.y*.0009,s.y*.0062-s.x*.003)+(m1-.5)*1.6+17.), fan=smoothstep(.5,.72,r2);
+    sand*=mix(vec3(1.),mix(vec3(1.13,.93,.78),vec3(.9,.98,1.08),smoothstep(.36,.64,r1)),uMac);
+    sand*=1.-uMac*.42*fan*(.55+.6*m3); float pb=vn(s*.55)*.6+vn(s*1.3)*.4; sand*=1.+uMac*fan*smoothstep(.56,.75,pb)*.55-uMac*fan*smoothstep(.42,.25,pb)*.3;
+    sand*=1.-uMac*.3*smoothstep(1.5,-4.,h); }
   float band=vn(vec2(h*uStrata.x+m2*3.,2.)), band2=vn(vec2(h*uStrata.x*2.7+m2*2.,9.));
   vec3 rk=mix(uC[3],uC[4],clamp(band*.75+band2*.35-.05,0.,1.));
   float flat_=smoothstep(.55,.9,N.z);
@@ -184,11 +189,14 @@ FS.blur = HEAD + `in vec2 v; layout(location=0) out vec4 o0; layout(location=1) 
 void main(){ vec4 a=vec4(0.),b=vec4(0.); float s=0.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.); vec2 q=v+vec2(x,y)*uT*1.35; a+=texture(uA,q)*w; b+=texture(uB,q)*w; s+=w; } o0=a/s; o1=b/s; }`;
 
 // ---- scene: ground or frame, lit ----
-const sceneFS = (o) => HEAD + (o.ground ? '#define GROUND\n' : '') + (o.layer ? '#define LAYER\n' : '') + (o.lite ? '#define LITE\n' : '') + (o.stage ? '#define STAGE\n' : '') + (o.pixelated ? '#define PIXELATED\n' : '') + `
+const sceneFS = (o) => HEAD + (o.ground ? '#define GROUND\n' : '') + (o.layer ? '#define LAYER\n' : '') + (o.lite ? '#define LITE\n' : '') + (o.stage ? '#define STAGE\n' : '') + (o.pixelated ? '#define PIXELATED\n' : '') + (o.veil ? '#define VEIL\n' : '') + `
 in vec2 v; out vec4 o;
 uniform sampler2D uSrc,uL0,uL1,uNoi; uniform vec2 uView; uniform vec4 uM; uniform vec4 uO; uniform vec4 uInv; uniform float uT; uniform vec2 uSrcPx;
 uniform vec3 uAmb,uSunC,uSunD,uFog; uniform vec4 uK; // uK: relief, rim, lit gain, keep-bright
 uniform vec4 uCloud; uniform vec2 uWind; uniform vec4 uSR;
+#ifdef VEIL
+uniform sampler2D uVeil; uniform vec4 uVR; uniform vec3 uVS,uVA;
+#endif
 #ifdef GROUND
 uniform sampler2D uT0,uT1,uT2,uDec; uniform sampler2DArray uDet; uniform vec4 uOw; uniform vec3 uGAmb; uniform vec2 uDecPx; uniform vec4 uDetS,uLod; uniform vec3 uSky; uniform vec3 uSoot; uniform float uUnit,uOil,uTar;
 #endif
@@ -295,6 +303,18 @@ void main(){
 #ifdef STAGE
   hdr=front(hdr,w,l0.rgb*uK.z);
 #endif
+#ifdef VEIL
+  // What nobody has seen lies under slow clouds, what was seen before is dim and cold.
+  { vec2 ts=uVR.zw*vec2(textureSize(uVeil,0)), k=uWind*uT; vec2 wb=vec2(textureLod(uNoi,w*.0013+k*.004,0.).g,textureLod(uNoi,w.yx*.0013-k*.003,0.).g)-.5;
+    #define VL(p) (textureLod(uVeil,((p)-uVR.xy)*uVR.zw,0.).a)
+    vec2 q=w+wb*64., h=.5/ts; float vv=(VL(q+h)+VL(q-h)+VL(q+vec2(h.x,-h.y))+VL(q+vec2(-h.x,h.y)))*.25;
+    if(vv>.004){ float dim=smoothstep(.0,.58,vv); hdr=mix(hdr,mix(hdr,vec3(lum(hdr)),.55)*vec3(.16,.18,.235),dim);
+      if(vv>.45){ vec2 p=w*.00085+k*.0035+wb*.035, sd=normalize(uM.xy*uVS.x+uM.zw*uVS.y); vec2 up=vec2(uVS.xy)*.016;
+        #define CL(a) (textureLod(uNoi,a,0.).g*.56+textureLod(uNoi,(a)*2.3-k*.004,0.).r*.28+textureLod(uNoi,(a)*5.9+k*.006,0.).r*.16)
+        float n=CL(p), n2=CL(p+up), cv=smoothstep(.62,.9,vv+(n-.5)*.7), re=clamp(.42+(n-n2)*5.5,0.,1.);
+        vec3 cc=uVA*(.15+3.2*n*n)+uVS.z*vec3(1.,.8,.58)*re*re*(.2+1.3*n*n)*(.5+5.*cv*(1.-cv)); cc+=l0.rgb*uK.z*.1*(.4+re);
+        hdr=mix(hdr,cc,cv); } } }
+#endif
   o=vec4(hdr,1.);
 }`.replace('uC_dust(bs)', '(uSky*.25+.2)*smoothstep(.3,.52,bs)*.07');
 
@@ -387,7 +407,7 @@ void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) c+=te
 FS.streak = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uA; uniform vec2 uT; uniform float uTh;
 void main(){ vec3 c=vec3(0.); float s=0.; for(int i=-6;i<=6;i++){ float w=exp(-abs(float(i))*.36); vec3 a=texture(uA,v+uT*float(i)).rgb; if(uTh>0.) a*=smoothstep(uTh,uTh*3.,max(a.r,max(a.g,a.b))); c+=a*w; s+=w; } o=vec4(c/s,1.); }`;
 FS.final = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uA,uB,uNoi; uniform vec2 uView; uniform float uT; uniform vec4 uSh[8]; uniform vec4 uSw[8]; uniform vec4 uHt[8]; uniform int uNs,uNh;
-uniform vec4 uG; uniform vec3 uTint,uLift; uniform vec4 uVg; uniform vec4 uFl; uniform sampler2D uC; uniform vec4 uSt; uniform vec3 uShd,uHil; // uG: bloom, exposure, saturation, contrast. uVg: vignette, grain, aberration, sharpness. uFl: flash. uSt: streaks. uShd, uHil: colour of shade and light
+uniform vec4 uG; uniform vec3 uTint,uLift; uniform vec4 uVg; uniform vec4 uFl; uniform sampler2D uC; uniform vec4 uSt; uniform vec3 uShd,uHil; uniform vec4 uHz,uSfD,uSfC; uniform vec2 uOff; // uG: bloom, exposure, saturation, contrast. uVg: vignette, grain, aberration, sharpness. uFl: flash. uSt: streaks. uShd, uHil: colour of shade and light
 // What is too bright keeps its hue and then goes to white, as film does. Channel by channel alone,
 // every orange fire ends as the same flat yellow; a part of it stays in for the warmth.
 float kn(float x){ const float a=.58; return x<a?x:a+(1.-a)*(1.-exp(-(x-a)/(1.-a))); }
@@ -401,6 +421,11 @@ void main(){ vec2 px=vec2(v.x,1.-v.y)*uView, d=vec2(0.); float ed=0.;
   // sharper where there is room for it: no halo at hard edges, nothing at the bright end
   if(uVg.w>0.){ vec2 e=1./vec2(textureSize(uA,0)); vec3 m=sq(u), n0=sq(u+vec2(0.,e.y)), n1=sq(u-vec2(0.,e.y)), n2=sq(u+vec2(e.x,0.)), n3=sq(u-vec2(e.x,0.));
     vec3 lo=min(m,min(min(n0,n1),min(n2,n3))), hi=max(m,max(max(n0,n1),max(n2,n3))); vec3 w=-sqrt(clamp(min(lo,1.-hi)/max(hi,1e-3),0.,1.))*uVg.w; vec3 s=(m+(n0+n1+n2+n3)*w)/(1.+4.*w); c*=max(s,0.)/max(m,1e-3); }
+  if(uHz.a>0.){ float n=texture(uNoi,(px-uOff)*vec2(.00042,.0009)+uT*vec2(.006,.001)).g; float z=smoothstep(.25,1.05,v.y)*uHz.a*(.45+1.1*n); c=mix(c,uHz.rgb,clamp(z,0.,.9)); }
+  // beams through gaps in the clouds: they lie still over the land and breathe slowly
+  if(uSfC.a>0.){ vec2 q=(px-uOff)/uView.y; float a=dot(q,vec2(-uSfD.y,uSfD.x)), b=dot(px/uView.y-vec2(.5*uView.x/uView.y,.5),uSfD.xy);
+    float s=texture(uNoi,vec2(a*.11+uT*.0016,uSfD.z+uT*.0023)).g*.6+texture(uNoi,vec2(a*.41-uT*.002,uSfD.z+.37)).g*.4; s=smoothstep(.47,.74,s);
+    c+=uSfC.rgb*uSfC.a*s*(1.-smoothstep(-.75,.8,b))*(.55+.9*texture(uNoi,q*.33+uT*vec2(.01,.004)).g); }
   c+=texture(uB,u).rgb*uG.x+texture(uC,u).rgb*uSt.rgb;
   c*=uG.y; c=c*uTint+uLift*(1.-min(vec3(1.),c*3.)); float l=dot(c,vec3(.25,.65,.1)); c=max(mix(vec3(l),c,uG.z),0.); c*=mix(uShd,uHil,smoothstep(.02,.55,l));
   c=mix(c,uFl.rgb,uFl.a);
@@ -851,9 +876,9 @@ Forge.create = function (opts) {
   }
   F.freeGround = function () { if (!G) return; [G.t0, G.t1, G.t2, G.hm, G.dec].forEach(t => t && gl.deleteTexture(t)); [G.df].forEach(f => gl.deleteFramebuffer(f)); G = null; if (occ && !occ.own) occ = null; };
   // spec: w,h world size; res texels per world unit; mask {w,h,data} (see FS.height);
-  //       sun direction; colors 8 x rgb (srgb 0..1): sand lo, sand hi, clay, rock lo, rock hi, road, liquid rim, liquid
+  //       macro: how far regions differ in colour; sun direction; colors 8 x rgb (srgb 0..1): sand lo, sand hi, clay, rock lo, rock hi, road, liquid rim, liquid
   F.bakeGround = function (spec) {
-    const s = Object.assign({ res: 1, seed: 1, sun: [-.52, -.5, .69], dune: 9, slope: 20, warp: 26, depth: 6, ledges: 1, crack: 7, plateau: 5, strata: .42, sandTop: .7, detail: [1 / 150, 1 / 120, 1 / 95, .62], occlude: true, absorb: 14, keepHeight: false }, spec);
+    const s = Object.assign({ res: 1, seed: 1, sun: [-.52, -.5, .69], dune: 9, slope: 20, warp: 26, depth: 6, ledges: 1, crack: 7, plateau: 5, strata: .42, sandTop: .7, detail: [1 / 150, 1 / 120, 1 / 95, .62], occlude: true, absorb: 14, keepHeight: false, macro: .6 }, spec);
     F.freeGround();
     const cap = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192), k = Math.min(s.res * Forge.testRes, cap / s.w, cap / s.h), w = Math.round(s.w * k), h = Math.round(s.h * k);
     const sl = Math.hypot(...s.sun), sun = s.sun.map(v => v / sl);
@@ -871,7 +896,7 @@ Forge.create = function (opts) {
       f4('uP', s.dune, s.slope, s.warp, s.depth); f4('uR', s.ledges, s.crack, 0, s.plateau); tri(); }); });
     for (let i = 0; i < strips; i++) jobs.push(() => strip(i, () => {
       bind(sf, w, h); use(prog('surface', QUAD_VS, FS.surface)); tex(0, 'uH', hm); f2('uW', s.w, s.h); f2('uTx', 1 / k, 1 / k); f3('uSun', sun); f1('uSeed', s.seed); f1('uHk', hk);
-      f2('uStrata', s.strata, s.sandTop); f1('uOil', s.oil ? 1 : 0); gl.uniform3fv(K.cur.uC, new Float32Array(s.colors.flat())); tri(); }));
+      f2('uStrata', s.strata, s.sandTop); f1('uOil', s.oil ? 1 : 0); f1('uMac', s.macro); gl.uniform3fv(K.cur.uC, new Float32Array(s.colors.flat())); tri(); }));
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     for (const t of [t0, t1, t2]) jobs.push(() => { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
     jobs.push(() => { gl.deleteTexture(mask); gl.deleteFramebuffer(hf); gl.deleteFramebuffer(sf); if (!s.keepHeight) gl.deleteTexture(hm); });
@@ -898,8 +923,8 @@ Forge.create = function (opts) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sync1.f); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
 
-  const sceneKey = (ground, lite) => 'scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : '') + (o.stage ? o.stage.key : '');
-  const sceneSrc = (ground, lite) => sceneFS({ ground, layer: o.layer, lite, stage: o.stage, pixelated: o.pixelated });
+  const sceneKey = (ground, lite) => 'scene' + (ground ? 'g' : '') + (o.layer ? 'l' : '') + (lite ? 's' : '') + (o.veil ? 'v' : '') + (o.stage ? o.stage.key : '');
+  const sceneSrc = (ground, lite) => sceneFS({ ground, layer: o.layer, lite, stage: o.stage, pixelated: o.pixelated, veil: o.veil });
   const sceneProg = (ground, lite) => prog(sceneKey(ground, lite), QUAD_VS, sceneSrc(ground, lite));
   // Hand every program the game can need to the driver. It compiles them on its own threads,
   // so call this in the menu: neither the first blast nor the first map then waits for a shader.
@@ -966,7 +991,7 @@ Forge.create = function (opts) {
   // ============================================================
   const D = { amb: [1, 1, 1], sun: [1, .93, .8], gamb: [.42, .47, .58], sky: [.5, .6, .75], fog: [0, 0, 0], wind: [.8, .3], cloud: 0, cloudScale: .00032,
     relief: 3, rim: 1, gain: 1, keep: .86, unitH: 0, bloom: .8, threshold: .82, exposure: 1, saturation: 1.06, contrast: .12, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .5, grain: .03, aberration: 0, flash: [0, 0, 0, 0], ringSquash: 1, partAmb: null, srcStep: 1,
-    sharp: .16, streak: .3, streakTint: [1, .66, .42], shade: [.94, .99, 1.08], light: [1.03, 1, .96] };
+    haze: [0, 0, 0, 0], shaft: 0, shaftTint: [1, .78, .5], veil: null, sharp: .16, streak: .3, streakTint: [1, .66, .42], shade: [.94, .99, 1.08], light: [1.03, 1, .96] };
   F.look = Object.assign({}, D);
   function upload(src) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
@@ -986,6 +1011,14 @@ Forge.create = function (opts) {
   F.stop = function (why) { F.dead = true; F.on = false; F.why = why; Forge.why = why; if (cv.parentNode) cv.parentNode.removeChild(cv); if (F.onstop) F.onstop(why); };
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); F.stop('context lost'); });
 
+  // the veil: a small canvas, one pixel per tile; its alpha says how hidden a tile is. _v counts its changes.
+  let veilTex = null, veilSrc = null, veilV = -1;
+  function veil(c) {
+    if (veilSrc === c && veilV === c._v) return;
+    if (!veilTex) veilTex = mkTex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D, veilTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    veilSrc = c; veilV = c._v;
+  }
   const srcRect = () => { const r = F.look.srcRect; r ? f4('uSR', r[0], r[1], r[2], r[3]) : f4('uSR', 0, 0, 0, 0); };
   function draw(dt) {
     const L = F.look; F.time += dt;
@@ -1020,6 +1053,7 @@ Forge.create = function (opts) {
     f2('uView', viewW, viewH); gl.uniform4fv(K.cur.uM, M); gl.uniform4fv(K.cur.uO, O4); K.cur.uInv && gl.uniform4fv(K.cur.uInv, INV); f1('uT', F.time); f2('uSrcPx', L.srcStep / srcW, L.srcStep / srcH);
     f3('uAmb', L.amb); f3('uFog', L.fog); f4('uK', L.relief, L.rim, L.gain, L.keep); f4('uCloud', .012, 0, L.cloudScale, L.cloud); f2('uWind', L.wind[0], L.wind[1]); srcRect();
     if (o.stage) o.stage.bind(F, F.helpers);
+    if (o.veil) { const V = L.veil; if (V) { veil(V.src); f4('uVR', V.x, V.y, 1 / V.w, 1 / V.h); const d = L.sunDir || G && G.sun || [-.5, -.5, .6], m = 1 / Math.hypot(d[0], d[1]); f3('uVS', [d[0] * m, d[1] * m, V.sun]); f3('uVA', V.amb); } tex(9, 'uVeil', V ? veilTex : blankTex); }
     if (ground) {
       tex(4, 'uT0', G.t0); tex(5, 'uT1', G.t1); tex(6, 'uT2', G.t2); tex(7, 'uDec', G.dec); tex(8, 'uDet', detail, gl.TEXTURE_2D_ARRAY);
       f4('uOw', 0, 0, G.w, G.h); f3('uGAmb', L.gamb); f3('uSunC', L.sun); f3('uSunD', L.sunDir || G.sun); f3('uSky', L.sky); f3('uSoot', G.soot); f2('uDecPx', 1 / G.dw, 1 / G.dh); f4('uDetS', ...G.detail);
@@ -1066,7 +1100,7 @@ Forge.create = function (opts) {
     heats.length = 0;
     bind(null, T.w, T.h); use(prog('final', QUAD_VS, FS.final)); tex(0, 'uA', T.scene); tex(1, 'uB', mp.length ? mp[0].t : blankTex); tex(2, 'uC', streak ? T.st[1].t : blankTex); tex(3, 'uNoi', noise);
     f2('uView', viewW, viewH); f1('uT', F.time); gl.uniform4fv(K.cur.uSh, shA); gl.uniform4fv(K.cur.uSw, swA); gl.uniform4fv(K.cur.uHt, htA); i1('uNs', ns); i1('uNh', nh);
-    f4('uG', L.bloom, L.exposure, L.saturation, L.contrast); f3('uTint', L.tint); f3('uLift', L.lift); f4('uVg', L.vignette, L.grain, L.aberration, F.level < 2 ? L.sharp : 0); const sk = streak ? L.streak : 0; f4('uSt', L.streakTint[0] * sk, L.streakTint[1] * sk, L.streakTint[2] * sk, 0); f3('uShd', L.shade); f3('uHil', L.light); f4('uFl', L.flash[0], L.flash[1], L.flash[2], L.flash[3]); tri();
+    f4('uG', L.bloom, L.exposure, L.saturation, L.contrast); f3('uTint', L.tint); f3('uLift', L.lift); f4('uVg', L.vignette, L.grain, L.aberration, F.level < 2 ? L.sharp : 0); const sk = streak ? L.streak : 0; f4('uSt', L.streakTint[0] * sk, L.streakTint[1] * sk, L.streakTint[2] * sk, 0); f3('uShd', L.shade); f3('uHil', L.light); f4('uHz', ...L.haze); { const s = L.sunScreen || [-.6, -.7], m = -1 / Math.hypot(s[0], s[1]); f4('uSfD', s[0] * m, s[1] * m, .13, 0); f4('uSfC', ...L.shaftTint, F.level < 3 ? L.shaft : 0); f2('uOff', O4[0], O4[1]); } f4('uFl', L.flash[0], L.flash[1], L.flash[2], L.flash[3]); tri();
     F.frames = (F.frames || 0) + 1;
   }
 

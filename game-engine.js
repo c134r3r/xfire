@@ -449,6 +449,7 @@ function drawFog(frameDt = 1 / 60) {
         fogCanvas.getContext('2d').putImageData(fogImage, 0, 0);
         fogCanvas._v++;
     }
+    if (BattleFX.on) return;   // the GPU lays clouds over what is hidden
     const zoom = getZoom(), N = fogCanvas.width, FM = (N - getMapSize()) / 2;
     const o = worldToScreen(0, 0);
     const a = (TILE_WIDTH / 2) * zoom;
