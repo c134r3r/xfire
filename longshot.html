@@ -53,7 +53,7 @@ body.playing:not(.touch) #game { cursor: none; }
 #banner.on { opacity: 1; }
 .scoped #banner { font-size: clamp(26px, 5vh, 44px); }
 .note { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font: 600 clamp(20px, 3vh, 28px) var(--hd); color: var(--text); text-shadow: 0 1px 8px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.3s; white-space: pre; }
-.scoped .note { top: 24%; }
+.scoped .note { top: 24%; } .touch #banner.on ~ .note { top: auto; bottom: calc(118px + env(safe-area-inset-bottom)); }
 .note.on { opacity: 1; transition: none; } .note.hot { color: #ff8a55; } .note.bad { color: var(--bad); }
 #hint { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(56vw, 640px); text-align: center; font: 600 clamp(18px, 2.6vh, 24px)/1.25 var(--hd); color: #ffe9cf; background: rgba(16, 11, 9, 0.85); border-bottom: 3px solid var(--accent); padding: 7px 16px 8px; }
 .touch #hint { bottom: auto; top: 56px; }
@@ -62,7 +62,7 @@ body.playing:not(.touch) #game { cursor: none; }
 #banner.on ~ #hint { visibility: hidden; }
 #incoming { position: absolute; left: 50%; top: 80%; transform: translateX(-50%); width: 230px; text-align: center; font: 700 22px var(--hd); color: #d9ff6a; background: rgba(16, 11, 9, 0.85); padding: 5px 14px 10px; }
 .touch #incoming { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); }
-@media (orientation: portrait) { .touch #incoming { bottom: calc(244px + env(safe-area-inset-bottom)); } #banner { padding: 0 20px; } }
+@media (orientation: portrait) { .touch #incoming { bottom: calc(244px + env(safe-area-inset-bottom)); } .touch #banner.on ~ .note { bottom: calc(306px + env(safe-area-inset-bottom)); } #banner { padding: 0 20px; } }
 #incoming .meter { width: 100%; } #incomingBar { background: #b6ff3a; }
 
 .pads { display: none; }

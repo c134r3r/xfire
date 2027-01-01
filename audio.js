@@ -1,74 +1,63 @@
 // ============================================
 // XFire Krossfire - Procedural Audio
-// Everything is synthesized in code: a chiptune
-// step-sequencer soundtrack that reacts to combat
-// intensity, and per-faction radio-chatter voices.
+// The soundtrack: a song for the shared band that
+// follows the fight. Nothing is recorded, everything
+// is computed in the browser.
 // ============================================
 
 // ---------------------------------------------
 // MUSIC ENGINE
-// A 16-step sequencer at ~100 BPM. The calm layer
-// (pads + sparse bass) always plays in-game; the
-// combat layer (drums + lead) fades in and out
-// with the battle heat, staying in the same groove
-// so the transition is seamless.
+// One song for the shared band (shared/band.js), D minor, 104 BPM: a lonely guitar,
+// strings and hand drums over the desert while it is quiet; drums, bass and low guitars
+// join when the shooting starts (battle heat), horns and a lead guitar when it gets bad.
+// It is one song all the time, so the change never breaks the groove.
 // ---------------------------------------------
+Band.songs = {
+    krossfire: {
+        bpm: 104, pump: 0.3, v: 0.68, form: 'AABACB', echo: 3,
+        sec: { A: 'Dm Dm Bb C Dm Dm Gm A', B: 'Bb C Dm Dm Bb C A A', C: 'Dm Eb Dm Eb Gm Bb A A' },
+        t: [
+            { i: 'strings', as: 'chord', o: 57, p: 'x_______________', v: 0.31, r: 0.5, duck: 1 },
+            { i: 'bass', o: 33, p: '0_____________0_ 0_______7___5___', v: 0.41, to: 0.3, r: 0.1 },
+            { i: 'shaker', p: 'x-o-x-o-x-o-x-oo', v: 0.8, pan: 0.35, r: 0.1 },
+            { i: 'taiko', p: '0.....7...0..7.. 0.....7...0.7.e.', v: 0.18, r: 0.4, pan: -0.2, to: 0.3 },
+            { i: 'pluck', as: 'arp', o: 62, p: '0...2...3...2... 0...2...4.3.2...', v: 0.61, pan: 0.4, r: 0.4, d: 0.3, to: 0.6 },
+            { i: 'twang', v: 0.81, r: 0.45, d: 0.4, pan: -0.15, l: {
+                A: 'a4:6 f4:2 d4:8 | e4:2 f4:2 a4:4 g4:8 | f4:6 d4:2 bb3:8 | c4:4 e4:4 g4:8 | a4:6 d5:2 a4:8 | c5:4 a4:4 f4:8 | g4:4 bb4:4 d5:8 | c#5:6 a4:2 e4:8',
+                B: 'd5:8 f5:4 d5:4 | e5:8 g5:4 e5:4 | f5:6 e5:2 d5:8 | a4:12 d5:4 | d5:8 f5:4 bb5:4 | g5:8 e5:4 c5:4 | c#5:8 e5:8 | a5:16' } },
+            { i: 'kick', p: 'x..x..x...x..x.. x..x..x...x.x.x.', v: 0.4, at: 0.3 },
+            { i: 'snare', p: '....x.......x... ....x.......x..-', f: '....x..x..x.xxxx', v: 0.42, r: 0.16, at: 0.3 },
+            { i: 'hat', p: 'x-o-x-o-x-o-x-o-', v: 0.85, pan: 0.25, at: 0.3 },
+            { i: 'tom', p: { A: '................', B: '................', C: 'e...7...0...0... e...7...0.0.0.0.' }, f: '........e.e.7700', v: 0.2, r: 0.2, at: 0.3 },
+            { i: 'crash', p: 'x...............', ev: 4, v: 0.51, r: 0.2, at: 0.3 },
+            { i: 'rise', p: 'x...............', ev: 8, ph: 7, v: 0.36, at: 0.3 },
+            { i: 'anvil', p: '............x... ......x.........', v: 0.77, pan: -0.45, r: 0.4, d: 0.2, at: 0.3 },
+            { i: 'bass', o: 33, p: { A: '0.00.0.00.00.0.. 0.00.0.0..3_5_3_', B: '0.0.0.0.0.0.0.0.', C: '0.0.000.0.0.000.' }, v: 0.41, at: 0.3 },
+            { i: 'chug', o: 38, p: { A: '0.00.0.00.00.0.. 0.00.0.0..3_5_3_', B: '....00.0..00.0.0', C: '0.0.000.0.0.000.' }, v: 0.4, at: 0.3, r: 0.05 },
+            { i: 'power', o: 38, p: { B: '0_______________', C: '............0___ ................' }, v: 0.48, at: 0.3, r: 0.1 },
+            { i: 'brass', as: 'chord', o: 55, p: { B: 'x_______x___x___', C: 'x__..x__..x_x_..' }, v: 0.5, r: 0.4, at: 0.6, duck: 1 },
+            { i: 'choir', as: 'chord', o: 64, p: { A: 'x_______________', C: 'x_______________' }, v: 0.28, r: 0.6, at: 0.6, duck: 1 },
+            { i: 'lead', v: 0.84, r: 0.3, d: 0.35, pan: 0.12, at: 0.6, l: {
+                B: 'd5:8 f5:4 d5:4 | e5:8 g5:4 e5:4 | f5:6 e5:2 d5:8 | a5:12 d5:4 | d5:8 f5:4 bb5:4 | g5:8 e5:4 c5:4 | c#5:8 e5:8 | a5:16',
+                C: 'a4:3 d5:3 a4:2 f5:4 d5:4 | bb4:3 eb5:3 bb4:2 g5:4 eb5:4 | a4:3 d5:3 f5:2 a5:4 f5:4 | g5:6 eb5:2 bb4:8 | d5:3 g5:3 bb5:2 a5:4 g5:4 | f5:3 bb5:3 d6:2 bb5:8 | a5:4 c#6:4 e6:8 | c#6:4 a5:4 e5:8' } }
+        ]
+    }
+};
 const MusicEngine = {
     ctx: null,
     musicGain: null,
-    calmGain: null,
-    combatGain: null,
+    band: null,
     playing: false,
-    step: 0,
-    nextStepTime: 0,
-    timer: null,
     volume: 0.5,
     combat: false,
     _quietSince: 0,
-
-    // Original patterns (composed for this game): A-minor-ish groove.
-    // Frequencies are derived from a small scale table.
-    SCALE: [110.0, 130.81, 146.83, 164.81, 196.0, 220.0, 261.63, 293.66, 329.63], // A C D E G A C D E
-    STEPS: 16,
-    STEP_TIME: 60 / 100 / 4, // 100 BPM, 16th notes
-
-    // calm layer - two sections (A/B) that alternate every 4 bars, so the
-    // ambience slowly breathes instead of looping one 4-bar phrase forever
-    padChordsA: [
-        [0, 2, 4],   // A-D-G stack
-        [1, 3, 5],   // C-E-A
-        [0, 2, 4],
-        [2, 4, 6]    // D-G-C
-    ],
-    padChordsB: [
-        [1, 3, 5],   // C-E-A
-        [3, 5, 7],   // E-A-D
-        [2, 4, 6],   // D-G-C
-        [0, 2, 4]    // home again
-    ],
-    calmBassA: [0, -1, -1, -1, 0, -1, 4, -1, 1, -1, -1, -1, 2, -1, 1, -1],
-    calmBassB: [1, -1, -1, -1, -1, -1, 3, -1, 2, -1, -1, 5, -1, -1, 0, -1],
-
-    // combat layer - lead alternates between two phrases per cycle
-    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1],
-    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-    hatA: [1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0],
-    hatB: [0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1],
-    combatBass: [0, 0, -1, 0, 3, -1, 0, 0, 1, 1, -1, 1, 4, -1, 3, 2],
-    leadA: [-1, -1, 7, -1, 5, -1, 4, -1, -1, 7, -1, 8, -1, 5, 4, -1],
-    leadB: [-1, 4, -1, 5, -1, -1, 7, -1, 8, -1, 7, -1, 5, -1, -1, 4],
 
     init(ctx) {
         this.ctx = ctx;
         this.musicGain = ctx.createGain();
         this.musicGain.gain.value = this.volume;
         this.musicGain.connect(ctx.destination);
-        this.calmGain = ctx.createGain();
-        this.calmGain.gain.value = 1;
-        this.calmGain.connect(this.musicGain);
-        this.combatGain = ctx.createGain();
-        this.combatGain.gain.value = 0;
-        this.combatGain.connect(this.musicGain);
+        this.band = new Band(ctx, this.musicGain, { songs: Band.songs, size: 2.6, bright: 0.4, quiet: () => this.volume <= 0 });
     },
 
     setVolume(v) {
@@ -81,188 +70,31 @@ const MusicEngine = {
     start() {
         if (!this.ctx || this.playing) return;
         this.playing = true;
-        this.step = 0;
-        this.nextStepTime = this.ctx.currentTime + 0.1;
-        // lookahead scheduler: queue notes slightly ahead of time
-        this.timer = setInterval(() => this._schedule(), 30);
+        this.combat = false;
+        this.band.level(0.1);
+        this.band.play('krossfire');
     },
 
     stop() {
         this.playing = false;
-        if (this.timer) {
-            clearInterval(this.timer);
-            this.timer = null;
-        }
+        if (this.band) this.band.stop();
     },
 
-    // Battle heat drives the layer crossfade with hysteresis
+    // Battle heat brings in the players with hysteresis
     setHeat(heat) {
         if (!this.ctx || !this.playing) return;
         const now = performance.now();
-        if (!this.combat && heat > 0.35) {
-            this.combat = true;
-            this.combatGain.gain.setTargetAtTime(1, this.ctx.currentTime, 1.2);
-            this.calmGain.gain.setTargetAtTime(0.45, this.ctx.currentTime, 1.2);
-        } else if (this.combat) {
-            if (heat > 0.1) {
-                this._quietSince = now;
-            } else if (now - this._quietSince > 8000) {
-                this.combat = false;
-                this.combatGain.gain.setTargetAtTime(0, this.ctx.currentTime, 2.5);
-                this.calmGain.gain.setTargetAtTime(1, this.ctx.currentTime, 2.5);
-            }
+        if (heat > (this.combat ? 0.1 : 0.35)) {
+            if (!this.combat) { this.combat = true; this.band.level(0.5); }
+            this._quietSince = now;
+        } else if (this.combat && now - this._quietSince > 8000) {
+            this.combat = false;
+            this.band.level(0.1, 1.2);
         }
-    },
-
-    _schedule() {
-        if (!this.playing) return;
-        while (this.nextStepTime < this.ctx.currentTime + 0.12) {
-            this._playStep(this.step, this.nextStepTime);
-            this.nextStepTime += this.STEP_TIME;
-            this.step = (this.step + 1) % (this.STEPS * 8); // 8-bar super-loop
-        }
-    },
-
-    _playStep(globalStep, t) {
-        const s = globalStep % this.STEPS;
-        const bar8 = Math.floor(globalStep / this.STEPS) % 8; // position in the super-loop
-        const bar = bar8 % 4;
-        const sectionB = bar8 >= 4;
-
-        // ---- calm layer ----
-        // pad chord at the start of each bar; bar 7 rests (breathing space)
-        const chords = sectionB ? this.padChordsB : this.padChordsA;
-        if (s === 0 && bar8 !== 7) {
-            for (const deg of chords[bar]) {
-                this._pad(this.SCALE[deg], t, this.STEP_TIME * this.STEPS * 0.95,
-                    sectionB ? 900 : 700); // section B opens the filter a touch
-            }
-        }
-        // sparse bass
-        const calmBass = sectionB ? this.calmBassB : this.calmBassA;
-        const cb = calmBass[s];
-        if (cb >= 0 && bar % 2 === 0) {
-            this._bass(this.SCALE[cb] / 2, t, 0.28, this.calmGain, 0.18);
-        }
-        // occasional soft pluck from the current chord - rare and quiet,
-        // just enough that two minutes of calm never sound identical
-        if (s % 2 === 0 && Math.random() < 0.09) {
-            const deg = chords[bar][(Math.random() * 3) | 0];
-            this._pluck(this.SCALE[deg] * 2, t);
-        }
-
-        // ---- combat layer ----
-        const fillBar = bar8 === 3 || bar8 === 7; // cycle turnaround
-        if (this.kick[s]) this._kick(t);
-        if (this.snare[s]) this._snare(t);
-        // drum fill: extra snare stutter into the next cycle
-        if (fillBar && s >= 12 && Math.random() < 0.55) this._snare(t);
-        const hat = sectionB ? this.hatB : this.hatA;
-        if (hat[s]) this._hat(t, s % 4 === 2 ? 0.05 : 0.03);
-        const bb = this.combatBass[s];
-        if (bb >= 0) this._bass(this.SCALE[bb] / 2, t, 0.14, this.combatGain, 0.22);
-        const lead = sectionB ? this.leadB : this.leadA;
-        const ld = lead[s];
-        if (ld >= 0 && bar >= 1) this._lead(this.SCALE[ld] * 2, t, 0.16);
-    },
-
-    // soft triangle pluck for the calm layer's sparse ornaments
-    _pluck(freq, t) {
-        const ctx = this.ctx;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        const f = ctx.createBiquadFilter();
-        o.type = 'triangle';
-        o.frequency.value = freq;
-        f.type = 'lowpass';
-        f.frequency.value = 1600;
-        this._env(g, t, 0.005, 0.045, 0.5);
-        o.connect(f); f.connect(g); g.connect(this.calmGain);
-        o.start(t); o.stop(t + 0.6);
-    },
-
-    _env(gainNode, t, attack, peak, decay) {
-        gainNode.gain.setValueAtTime(0.0001, t);
-        gainNode.gain.linearRampToValueAtTime(peak, t + attack);
-        gainNode.gain.exponentialRampToValueAtTime(0.001, t + attack + decay);
-    },
-
-    _pad(freq, t, dur, cutoff = 700) {
-        const ctx = this.ctx;
-        for (const det of [-4, 4]) {
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            const f = ctx.createBiquadFilter();
-            o.type = 'sawtooth';
-            o.frequency.value = freq;
-            o.detune.value = det;
-            f.type = 'lowpass';
-            f.frequency.value = cutoff;
-            g.gain.setValueAtTime(0.0001, t);
-            g.gain.linearRampToValueAtTime(0.05, t + dur * 0.3);
-            g.gain.linearRampToValueAtTime(0.0001, t + dur);
-            o.connect(f); f.connect(g); g.connect(this.calmGain);
-            o.start(t); o.stop(t + dur + 0.05);
-        }
-    },
-
-    _bass(freq, t, dur, dest, vol) {
-        const ctx = this.ctx;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.value = freq;
-        this._env(g, t, 0.01, vol, dur);
-        o.connect(g); g.connect(dest);
-        o.start(t); o.stop(t + dur + 0.05);
-    },
-
-    _lead(freq, t, dur) {
-        const ctx = this.ctx;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        const f = ctx.createBiquadFilter();
-        o.type = 'square';
-        o.frequency.value = freq;
-        f.type = 'lowpass';
-        f.frequency.setValueAtTime(2400, t);
-        f.frequency.exponentialRampToValueAtTime(900, t + dur);
-        this._env(g, t, 0.008, 0.07, dur);
-        o.connect(f); f.connect(g); g.connect(this.combatGain);
-        o.start(t); o.stop(t + dur + 0.05);
-    },
-
-    _kick(t) {
-        const ctx = this.ctx;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(120, t);
-        o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-        this._env(g, t, 0.003, 0.5, 0.13);
-        o.connect(g); g.connect(this.combatGain);
-        o.start(t); o.stop(t + 0.16);
-    },
-
-    _noiseBurst(t, dur, filterType, filterFreq, vol, dest) {
-        const ctx = this.ctx;
-        const len = Math.max(1, (ctx.sampleRate * dur) | 0);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const f = ctx.createBiquadFilter();
-        f.type = filterType;
-        f.frequency.value = filterFreq;
-        const g = ctx.createGain();
-        g.gain.value = vol;
-        src.connect(f); f.connect(g); g.connect(dest);
-        src.start(t);
-    },
-
-    _snare(t) { this._noiseBurst(t, 0.12, 'highpass', 1400, 0.22, this.combatGain); },
-    _hat(t, vol) { this._noiseBurst(t, 0.04, 'highpass', 6000, vol, this.combatGain); }
+        if (this.combat && heat > 0.7 && this.band.heat < 1) { this.band.level(1); this._hotSince = now; }
+        if (heat > 0.5) this._hotSince = now;
+        if (this.combat && this.band.heat === 1 && now - this._hotSince > 12000) this.band.level(0.5, 0.9);
+    }
 };
 
 // Radio voices + announcer now live in sfx.js (VoiceManager)

@@ -18,7 +18,8 @@ const Snd = {
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(comp).connect(ac.destination);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
-    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.34 : 0; this.music.connect(this.master);
+    Band.space(ac, this.sfx, this.master, 0.13, { size: 1.1, bright: 0.6 }); Band.ask([['blast'], ['gun'], ['sub'], ['rifle']]);   // a hall with a concrete floor
+    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.3 : 0; this.music.connect(this.master);
     const len = ac.sampleRate * 2;
     this.noise = ac.createBuffer(1, len, ac.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -151,6 +152,7 @@ const SFX = {
   servo(v) { if (!Snd.gate('servo', 0.25)) return; Snd.tone(180, 0.22, { type: 'sawtooth', vol: 0.025, to: 240, pan: -0.6 }); },
   cannonLoad() { solenoid(1, -0.6, 100); Snd.tone(200, 0.5, { type: 'sawtooth', vol: 0.04, to: 600, pan: -0.6 }); },
   boom(v = 1) {
+    if (Band.noise(Snd.ac, Snd.sfx, 'blast', 0.46 * v)) { Band.noise(Snd.ac, Snd.sfx, 'sub', 0.22 * v); return; }
     Snd.tone(90, 0.7, { vol: 0.5 * v, to: 30 });
     Snd.hiss(0.9, { vol: 0.35 * v, type: 'lowpass', f: 1800, to: 120 });
     Snd.hiss(0.08, { vol: 0.25 * v, type: 'highpass', f: 2500 });
@@ -170,6 +172,7 @@ const SFX = {
   // explosions and specials
   blast(k = 1, pan) {
     if (!Snd.gate('blast', 0.06)) return;
+    if (Band.noise(Snd.ac, Snd.sfx, 'blast', 0.34 + k * 0.1, pan, 1.25 - k * 0.12)) return;
     Snd.tone(70 - k * 6, 0.5 + k * 0.25, { vol: 0.35 + k * 0.1, to: 28, pan });
     Snd.hiss(0.6 + k * 0.3, { vol: 0.22 + k * 0.06, type: 'lowpass', f: 1600, to: 90, pan });
     Snd.hiss(0.05, { vol: 0.2, type: 'highpass', f: 3000, pan });
@@ -177,6 +180,7 @@ const SFX = {
   alarm() { for (let i = 0; i < 4; i++) { Snd.tone(660, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 }); Snd.tone(880, 0.12, { type: 'square', vol: 0.05, when: i * 0.24 + 0.12 }); } },
   lockOn(v, pan) { Snd.tone(1900, 0.04, { type: 'square', vol: 0.025, pan }); },
   mg(v, pan) {
+    if (Band.noise(Snd.ac, Snd.sfx, 'rifle', 0.3, pan)) return;
     Snd.hiss(0.05, { vol: 0.28, type: 'bandpass', f: 1300, q: 0.7, pan });
     Snd.tone(150, 0.06, { vol: 0.28, to: 55, pan });
   },
@@ -186,86 +190,47 @@ const SFX = {
 };
 
 // ============================================================
-// Music: a small step sequencer with layers that follow the game
-// (attract: pad and slow arp; play: drums and bass; mode / multiball
-// add a lead). Scheduled ahead on the audio clock.
+// Music: one song for the shared band (shared/band.js), E minor, 134 BPM, synthwave with
+// guitars. The mood of the table is the level: attract (pads and a slow arpeggio), play
+// (drums, bass, the wall of saws), mode (guitars), multiball (everybody, with the lead guitar).
 // ============================================================
+Band.songs = {
+  redphone: {
+    bpm: 134, pump: 0.5, v: 1, form: 'AABACB', echo: 3,
+    sec: { A: 'Em C D Bm Em C D B', B: 'C D Em G C D B B', C: 'Am Em C D Am Em B B' },
+    t: [
+      { i: 'pad', as: 'chord', o: 60, p: 'x_______________', v: 0.35, r: 0.4, duck: 1 },
+      { i: 'bell', as: 'arp', o: 72, p: '0.......2....... 4.......1.......', v: 0.38, r: 0.5, d: 0.5, pan: 0.3, to: 0.6 },
+      { i: 'arp', as: 'arp', o: 64, p: '0.1.2.3.2.1.2.1.', v: 0.48, d: 0.5, r: 0.3, pan: -0.3, to: 0.3 },
+      { i: 'arp', as: 'arp', o: 64, p: '0123210121032123', v: 0.46, d: 0.3, r: 0.15, pan: -0.35, at: 0.3, duck: 1 },
+      { i: 'synth', o: 28, p: '0.c00.c00.c00.c0 0.c00.c00.c07.a0', v: 0.72, at: 0.3, duck: 1 },
+      { i: 'kick', p: 'x...x...x...x...', v: 0.42, at: 0.3 },
+      { i: 'gated', p: '....x.......x...', f: '....x.......x.oo ....x..x....x.xx', v: 0.31, r: 0.2, at: 0.3 },
+      { i: 'open', p: '..x...x...x...x.', v: 0.65, pan: 0.2, at: 0.3 },
+      { i: 'hat', p: 'x-o-x-o-x-o-x-o-', v: 0.85, pan: -0.2, at: 0.6 },
+      { i: 'tom', p: '................', f: '........e.e.7700', v: 0.14, r: 0.25, at: 0.3 },
+      { i: 'crash', p: 'x...............', ev: 8, v: 0.52, r: 0.2, at: 0.3 },
+      { i: 'rise', p: 'x...............', ev: 8, ph: 7, v: 0.36, at: 0.3 },
+      { i: 'saws', as: 'chord', o: 64, p: { A: 'x__x__x_..x_x_..', B: 'x_______________', C: 'x_______x___x___' }, v: 0.49, r: 0.3, at: 0.3, duck: 1 },
+      { i: 'chug', o: 28, p: { A: '0.00..00..00.0.0', C: '0.0.0.0.0.0.0.0.' }, v: 0.36, at: 0.6, r: 0.05 },
+      { i: 'power', o: 28, p: { B: '0_____0_____0___' }, v: 0.32, at: 0.6, r: 0.12 },
+      { i: 'lead', v: 0.83, r: 0.3, d: 0.4, pan: 0.08, at: 0.6, in: 'B', l: 'g5:6 e5:2 g5:4 c6:4 | a5:6 f#5:2 a5:4 d6:4 | b5:12 g5:4 | b5:4 d6:8 b5:4 | c6:6 b5:2 g5:8 | a5:4 f#5:4 a5:4 d6:4 | d#6:12 b5:4 | f#5:4 a5:4 b5:4 d#6:4' },
+      { i: 'lead', v: 0.82, r: 0.3, d: 0.4, pan: 0.08, at: 0.9, l: {
+        A: 'b4:3 e5:3 g5:2 f#5:8 | e5:3 g5:3 c6:2 b5:8 | a5:3 f#5:3 d5:2 a5:4 g5:4 | f#5:12 b4:4 | b4:3 e5:3 g5:2 f#5:4 g5:4 | e5:3 g5:3 c6:2 b5:4 a5:4 | a5:3 b5:3 c6:2 d6:8 | b5:16',
+        C: 'e5:8 c5:4 a4:4 | b4:12 g4:4 | c5:4 e5:4 g5:8 | f#5:8 a5:8 | c6:8 a5:4 e5:4 | g5:12 e5:4 | d#5:8 f#5:8 | b5:16' } },
+      { i: 'choir', as: 'chord', o: 66, p: 'x_______________', v: 0.3, r: 0.6, at: 0.9, duck: 1 }
+    ]
+  }
+};
 const Music = {
-  bpm: 134, step: 0, next: 0, timer: null, mood: 'attract', bus: null,
-  init() {
-    const ac = Snd.ac;
-    this.bus = ac.createBiquadFilter();
-    this.bus.type = 'lowpass'; this.bus.frequency.value = 9000;
-    this.bus.connect(Snd.music);
-    this.next = ac.currentTime + 0.1;
-    this.timer = setInterval(() => this.schedule(), 30);
-  },
-  setMood(m) { this.mood = m; },
-  note(n) { return 440 * Math.pow(2, (n - 69) / 12); },
-  voice(freq, t, dur, type, vol, cutoff) {
-    const ac = Snd.ac;
-    const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
-    o.type = type; o.frequency.value = freq;
-    f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t); f.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.25), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(f).connect(g).connect(this.bus);
-    o.start(t); o.stop(t + dur + 0.02);
-  },
-  drum(kind, t, vol) {
-    const ac = Snd.ac;
-    if (kind === 'k') {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-      o.connect(g).connect(this.bus); o.start(t); o.stop(t + 0.32);
-      return;
-    }
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = Snd.noise;
-    f.type = kind === 's' ? 'bandpass' : 'highpass';
-    f.frequency.value = kind === 's' ? 1800 : 7000;
-    const dur = kind === 's' ? 0.16 : 0.04;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.bus); s.start(t, Math.random(), dur + 0.02);
-    if (kind === 's') this.voice(190, t, 0.08, 'triangle', vol * 0.6, 2000);
-  },
-  schedule() {
-    const ac = Snd.ac;
-    if (!ac || Snd.muted) { if (ac) this.next = ac.currentTime + 0.05; return; }
-    const sp = 60 / this.bpm / 4;
-    while (this.next < ac.currentTime + 0.15) {
-      this.play(this.step, this.next, sp);
-      this.next += sp;
-      this.step = (this.step + 1) % 256;
-    }
-  },
-  play(st, t, sp) {
-    const m = this.mood;
-    if (m === 'off') return;
-    const bar = (st >> 4) & 3, s = st & 15;
-    const roots = [40, 36, 38, 35];             // E, C, D, B (bass octave)
-    const root = roots[bar];
-    const chord = [[0, 3, 7], [0, 4, 7], [0, 4, 7], [0, 3, 7]][bar];
-    if (m === 'attract') {
-      if (s === 0) for (const iv of chord) this.voice(this.note(root + 24 + iv), t, sp * 15, 'triangle', 0.05, 1400);
-      if (s % 4 === 2) this.voice(this.note(root + 36 + chord[(s >> 2) % 3]), t, sp * 3, 'square', 0.03, 2400);
-      return;
-    }
-    const busy = m === 'mode' || m === 'multiball';
-    // drums
-    if (s % 4 === 0) this.drum('k', t, 0.55);
-    if (m === 'multiball' && s % 4 === 2 && s > 8) this.drum('k', t, 0.35);
-    if (s === 4 || s === 12) this.drum('s', t, 0.32);
-    if (s % 2 === 1 || busy) this.drum('h', t, s % 2 ? 0.12 : 0.06);
-    // bass: driving eighths with octave jumps
-    const bassPat = [0, null, 0, 12, null, 0, 7, null, 10, null, 0, null, 12, null, 7, 5];
-    const iv = bassPat[s];
-    if (iv !== null) this.voice(this.note(root + iv), t, sp * 1.6, 'sawtooth', 0.12, 900 + (busy ? 900 : 0));
-    // lead arps for modes and multiball
-    if (busy && s % 2 === 0) {
-      const arp = [0, 1, 2, 1, 0, 2, 1, 2][(s >> 1) & 7];
-      this.voice(this.note(root + 36 + chord[arp] + (m === 'multiball' && bar === 3 ? 12 : 0)), t, sp * 1.8, 'square', 0.035, 3200);
-    }
-    if (m === 'multiball' && s === 0) for (const c of chord) this.voice(this.note(root + 24 + c), t, sp * 14, 'sawtooth', 0.025, 2000);
+  mood: 'attract', band: null,
+  LEVEL: { attract: 0, play: 0.35, mode: 0.65, multiball: 1 },
+  init() { this.band = new Band(Snd.ac, Snd.music, { songs: Band.songs, size: 2.3, bright: 0.5, quiet: () => !MusicToggle.on || Snd.muted }); this.setMood(this.mood); },
+  setMood(m) {
+    this.mood = m;
+    if (!this.band) return;
+    if (m === 'off') { this.band.stop(0.4); return; }
+    this.band.level(this.LEVEL[m], m === 'attract' ? 1.2 : 0.35);
+    this.band.play('redphone');
   }
 };

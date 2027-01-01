@@ -18,7 +18,7 @@ const more = ['Audio', 'sessionStorage', 'getComputedStyle', 'matchMedia', 'devi
   'cancelAnimationFrame', 'createImageBitmap', 'ImageData', 'Path2D', 'CanvasRenderingContext2D', 'HTMLCanvasElement', 'WebGL2RenderingContext',
   'ResizeObserver', 'fetch', 'atob', 'queueMicrotask', 'Symbol', 'WeakMap', 'WeakSet', 'Uint16Array', 'Int16Array',
   'OfflineAudioContext', 'speechSynthesis', 'SpeechSynthesisUtterance', 'MouseEvent', 'MutationObserver',
-  'Forge', 'Stage'];   // the two that shared/ hangs on window
+  'Forge', 'Stage', 'Band'];   // the three that shared/ hangs on window
 const config = [{ languageOptions: { ...base.languageOptions, globals: { ...base.languageOptions.globals, ...Object.fromEntries(more.map((g) => [g, 'readonly'])) } }, rules: base.rules }];
 
 // the page's scripts in document order, without the picture and sound packs

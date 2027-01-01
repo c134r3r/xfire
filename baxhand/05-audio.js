@@ -144,30 +144,40 @@ const Snd = {
   }
 };
 
-// a surf band that only knows the desert: twang, bass, drums. One bar is 16 steps
-const TUNE = {
-  bpm: 152, bars: ['Em', 'Em', 'G', 'D', 'Em', 'Em', 'C', 'B', 'Am', 'Am', 'Em', 'Em', 'C', 'D', 'Em', 'B'],
-  root: { Em: 40, G: 43, D: 38, C: 36, B: 35, Am: 45 },
-  lead: ['4.4.7.4.9.7.4.2.', '4.4.7.4.b...9...', '7.7.b.7.c.b.7.4.', '6.6.9.6.b...9...', '4.4.7.4.9.7.4.2.', '4.4.7.4.b...e...', 'c.c.g.c.e.c.9.7.', 'b...b.b.9.8.6.3.', '9...c...9.7.4...', '9.c.e.c.9.......', '4...7...4.2.0...', '4.7.9.b.7.......', 'c.c.b.9.7...4...', '6.6.9.6.b.9.6.2.', '4.4.7.4.b.b.e...', 'b.b.b.b.b.a.9.8.'],
-  drum: ['x..xs..x.x.xs...', 'x..xs..x.x.xs.ss']
+// a surf band that only knows the desert, played by the shared band (shared/band.js): a guitar with a
+// bright pickup through the springs of an old amplifier, bass, drums, a garage organ. C is for fast fingers
+Band.opts = { size: 1.7, bright: 0.6, drip: 0.5 };
+Band.songs = {
+  sand: {
+    bpm: 152, v: 1, form: 'AABAC', echo: 2,
+    sec: { A: 'Em Em G D Em Em C B Am Am Em Em C D Em B', B: 'Am Am Em Em C D B B', C: 'E E E E Am Am Am B' },
+    t: [
+      { i: 'bass', o: 35, p: '0..0..7.0..0..7a', v: 0.45 },
+      { i: 'hat', p: 'x-o-x-o-x-o-x-o-', v: 0.84, pan: 0.3 },
+      { i: 'rim', p: '....x.......x...', v: 0.8, r: 0.3, to: 0.3 },
+      { i: 'kick', p: 'x.......x.x.....', v: 0.4, at: 0.3 },
+      { i: 'snare', p: '....x.o.....x... ....x.o.....x..-', f: '....x.o.....x... x.xxx.xxx.xxxxxx', v: 0.36, r: 0.2, at: 0.3 },
+      { i: 'tom', p: { C: '0...0.7.0...7.e.' }, v: 0.16, r: 0.2, at: 0.3 },
+      { i: 'crash', p: 'x...............', ev: 8, v: 0.5, r: 0.2, at: 0.3 },
+      { i: 'twang', as: 'chord', o: 64, p: '..x_..x_..x_..x_', v: 0.4, pan: 0.45, r: 0.35, at: 0.3, len: 0.7 },
+      { i: 'twang', v: 0.57, r: 0.5, d: 0.16, pan: -0.15, len: 1.7, as: 'abs', o: 60, in: 'A', p: '4.4.7.4.9.7.4.2. 4.4.7.4.b_..9_.. 7.7.b.7.c.b.7.4. 6.6.9.6.b_..9_.. 4.4.7.4.9.7.4.2. 4.4.7.4.b_..e_.. c.c.g.c.e.c.9.7. b_..b.b.9.8.6.3. 9_..c_..9.7.4_.. 9.c.e.c.9_______ 4_..7_..4.2.0_.. 4.7.9.b.7_______ c.c.b.9.7_..4_.. 6.6.9.6.b.9.6.2. 4.4.7.4.b.b.e_.. b.b.b.b.b.a.9.8.' },
+      { i: 'twang', v: 0.8, r: 0.5, d: 0.2, pan: -0.15, in: 'B', l: 'a4:4 c5:4 e5:6 c5:2 | a4:4 e5:4 c5:8 | g4:4 b4:4 e5:6 b4:2 | g4:16 | c5:4 e5:4 g5:6 e5:2 | d5:4 f#5:4 a5:8 | b5:8 a5:4 f#5:4 | d#5:16' },
+      { i: 'twang', v: 0.45, r: 0.5, pan: -0.15, in: 'C', trem: 1, l: 'e4:4 f4:4 g#4:4 a4:4 | b4:12 c5:4 | b4:4 a4:4 g#4:4 f4:4 | g#4:8 e4:8 | a4:4 b4:4 c5:4 d5:4 | e5:12 d5:4 | c5:4 b4:4 a4:4 g4:4 | f#4:8 d#4:8' },
+      { i: 'organ', as: 'chord', o: 67, p: { A: 'x_x_..x_x_..x_..', B: 'x_______________', C: 'x_..x_..x_..x_..' }, v: 0.51, pan: 0.25, r: 0.25, at: 0.8 },
+      { i: 'open', p: '..x...x...x...x.', v: 0.65, pan: -0.3, at: 0.8 }
+    ]
+  }
 };
 const Music = {
-  on: store.get('music', true), next: 0, i: 0, bank: {}, hot: 0,
-  init() { this.gain = Snd.ac.createGain(); this.gain.gain.value = this.on ? 0.3 : 0; this.lp = Snd.ac.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 0.4; this.lp.frequency.value = 18000; this.gain.connect(this.lp).connect(Snd.dip); },
+  on: store.get('music', true), band: null, hot: 0,
+  init() { this.gain = Snd.ac.createGain(); this.gain.gain.value = this.on ? 0.34 : 0; this.lp = Snd.ac.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 0.4; this.lp.frequency.value = 18000; this.gain.connect(this.lp).connect(Snd.dip); this.band = new Band(Snd.ac, this.gain, { songs: Band.songs, quiet: () => !this.on || Snd.muted, ...Band.opts }); },
   // as if heard through a block of ice
   muffle(on) { this.lp.frequency.setTargetAtTime(on ? 420 : 18000, Snd.ac.currentTime, on ? 0.03 : 0.25); },
-  toggle() { this.on = !this.on; store.set('music', this.on); if (Snd.ac) this.gain.gain.value = this.on ? 0.3 : 0; },
-  // one plucked string: a burst of noise going round in a loop that softens it
-  string(m) { if (this.bank[m]) return this.bank[m]; const ac = Snd.ac, R = 22050, f = 440 * 2 ** ((m - 69) / 12), n = Math.round(R / f), len_ = Math.round(R * 1.1), b = ac.createBuffer(1, len_, R), d = b.getChannelData(0), r = new Float32Array(n), q = mulberry(m); for (let i = 0; i < n; i++) r[i] = (q() * 2 - 1) * (i < n * 0.5 ? 1 : 0.6); let last = 0; for (let i = 0; i < len_; i++) { const k = i % n, v = r[k]; r[k] = (v * 0.62 + last * 0.38) * 0.9965; last = v; d[i] = v * Math.min(1, (len_ - i) / 2000) * 0.7; } return (this.bank[m] = b); },
-  play(m, t, vol, to = this.gain, dur = 1) { const ac = Snd.ac, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = this.string(m); s.playbackRate.value = 1; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(g).connect(to); s.start(t); s.stop(t + dur + 0.02); },
-  drum(kind, t) { const ac = Snd.ac, g = ac.createGain(); g.connect(this.gain); if (kind === 'x') { const o = ac.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); o.start(t); o.stop(t + 0.2); return; } const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = Snd.noise; f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1700 : 7000; f.Q.value = 0.6; g.gain.setValueAtTime(kind === 's' ? 0.5 : 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 's' ? 0.16 : 0.045)); s.connect(f).connect(g); s.start(t, Math.random()); s.stop(t + 0.2); },
-  // hot 0: bass and hats; 1: drums; 2: the guitar as well
+  toggle() { this.on = !this.on; store.set('music', this.on); if (Snd.ac) this.gain.gain.value = this.on ? 0.34 : 0; },
+  // hot 0: bass and hats; 0.5: drums and the second guitar; 1: the organ as well
   step() {
-    if (!this.on) return; const ac = Snd.ac, st = 60 / TUNE.bpm / 4; if (this.next < ac.currentTime - 0.3) this.next = ac.currentTime + 0.05; const g = Game.phase === 'menu' || Game.demo ? 2 : Game.phase === 'rally' ? (Game.rally > 8 ? 2 : 1) : Game.phase === 'over' ? 2 : 1;
-    while (this.next < ac.currentTime + 0.12) {
-      const bar = (this.i >> 4) % 16, s = this.i % 16, t = this.next, root = TUNE.root[TUNE.bars[bar]], b = [0, -1, -1, 0, -1, -1, 7, -1, 0, -1, -1, 0, -1, -1, 7, 10][s]; if (b >= 0) this.play(root + b - (root > 42 ? 12 : 0), t, 0.85, this.gain, 0.32); if (s % 2 === 0) this.drum('h', t);
-      if (g > 0) { const d = TUNE.drum[bar % 4 === 3 ? 1 : 0][s]; if (d !== '.') this.drum(d, t); } if (g > 1 || (bar & 4) === 0) { const n = TUNE.lead[bar][s]; if (n !== '.') { const m = 60 + parseInt(n, 36); this.play(m, t, g > 1 ? 0.55 : 0.28, this.gain, 0.5); if (g > 1) this.play(m, t + 0.09, 0.16, this.gain, 0.4); } }
-      this.next += st; this.i++;
-    }
+    if (!this.on) { if (this.band.want) this.band.stop(); return; }
+    const g = Game.phase === 'menu' || Game.demo || Game.phase === 'over' ? 1 : Game.phase === 'rally' ? (Game.rally > 8 ? 1 : 0.5) : Game.phase === 'serve' ? 0 : 0.5;
+    if (g !== this.hot || !this.band.want) { this.hot = g; this.band.level(g, 0.25); } this.band.play('sand');
   }
 };

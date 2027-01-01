@@ -525,6 +525,7 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
 
 <script src="assets/sprites/ironclad.bundle.js?v=20261225a"></script>
 <script src="shared/forge.js?v=20261226g"></script>
+<script src="shared/band.js?v=20261226g"></script>
 <script src="shared/util.js?v=20261226g"></script>
 <script src="shared/sheet.js?v=20261226g"></script>
 <script>
@@ -644,7 +645,8 @@ const Snd = {
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(comp).connect(ac.destination);
     this.sfx = ac.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.38 : 0; this.music.connect(this.master);
+    Band.space(ac, this.sfx, this.master, 0.16, { size: 1.8, bright: 0.35 }); Band.ask([['blast'], ['gun'], ['sub'], ['braam', 36]]);   // the desert answers
+    this.music = ac.createGain(); this.music.gain.value = MusicToggle.on ? 0.3 : 0; this.music.connect(this.master);
     // 2 s of white noise, shared by every noisy sound
     const len = ac.sampleRate * 2;
     this.noise = ac.createBuffer(1, len, ac.sampleRate);
@@ -728,6 +730,7 @@ const Snd = {
 const SFX = {
   cannon(v, pan) {
     if (!Snd.gate('cannon', 0.035)) return;
+    if (Band.noise(Snd.ac, Snd.sfx, 'gun', 0.22 * v, pan, 1.5)) return;
     Snd.tone(150, 0.16, { type: 'sine', vol: 0.32 * v, to: 48, pan });
     Snd.hiss(0.09, { vol: 0.16 * v, type: 'highpass', f: 1400, pan });
     Snd.hiss(0.18, { vol: 0.14 * v, type: 'lowpass', f: 900, to: 200, pan });
@@ -771,12 +774,14 @@ const SFX = {
     if (t - Snd.budgetT > 0.12) { Snd.budgetT = t; Snd.budget = 0; }
     if (++Snd.budget > 4) return;
     const s = clamp(size, 0.4, 4);
+    if (Band.noise(Snd.ac, Snd.sfx, 'blast', 0.43 * v * Math.min(1.5, 0.45 + s * 0.5), pan, 1.45 / (0.75 + s * 0.3))) return;
     Snd.tone(95 / Math.sqrt(s) + 20, 0.35 + s * 0.25, { type: 'sine', vol: 0.5 * v * Math.min(1.4, s), to: 28, pan });
     Snd.hiss(0.45 + s * 0.45, { vol: 0.42 * v * Math.min(1.3, s), type: 'lowpass', f: 2400, to: 160, pan, rate: 0.8 });
     Snd.hiss(0.18, { vol: 0.12 * v, type: 'highpass', f: 2800, pan });
     if (s > 1.4) Snd.hiss(1.4, { vol: 0.12 * v, type: 'bandpass', f: 500, to: 120, q: 0.8, when: 0.08, pan, rate: 0.5 });
   },
   nuke() {
+    Band.noise(Snd.ac, Snd.sfx, 'blast', 0.55, 0, 0.5); Band.noise(Snd.ac, Snd.sfx, 'sub', 0.35, 0, 0.7);
     Snd.tone(55, 2.8, { type: 'sine', vol: 0.8, to: 22 });
     Snd.tone(110, 1.6, { type: 'sawtooth', vol: 0.12, to: 30 });
     Snd.hiss(3.2, { vol: 0.6, type: 'lowpass', f: 1800, to: 90, rate: 0.6 });
@@ -817,6 +822,7 @@ const SFX = {
     Snd.tone(440, 0.7, { type: 'sawtooth', vol: 0.07, when: 0.36, to: 445 });
   },
   boss() {
+    Band.hit(Snd.ac, Snd.sfx, 'braam', 36, Snd.ac.currentTime, { v: 0.8, len: 3 });
     Snd.tone(70, 1.4, { type: 'sawtooth', vol: 0.2, to: 40 });
     Snd.tone(73, 1.4, { type: 'sawtooth', vol: 0.16, to: 42 });
     Snd.hiss(1.2, { vol: 0.2, type: 'lowpass', f: 600, to: 100 });
@@ -840,72 +846,56 @@ const SFX = {
   }
 };
 
-// Driving soundtrack: bass + drums, intensity follows the fight
+// ============================================================
+// MUSIC - one song for the shared band (shared/band.js), C minor, 138 BPM: a machine that
+// gets heavier with every enemy on the field. `at` says from which intensity on a player joins;
+// horns, choir and war drums belong to the bosses.
+// ============================================================
+Band.songs = {
+  tracks: {
+    bpm: 138, pump: 0.42, v: 0.95, form: 'AABACB', echo: 3,
+    sec: { A: 'Cm Cm Ab Bb Cm Cm Fm G', B: 'Ab Bb Cm Eb Ab Bb G G', C: 'Cm Db Cm Db Fm Db G G' },
+    t: [
+      { i: 'grind', o: 36, p: '00c000c0a00c0307 00c000c0a00c5307', v: 0.46, duck: 1, d: 0.12 },
+      { i: 'strings', as: 'chord', o: 60, p: 'x_______________', v: 0.32, r: 0.5, duck: 1 },
+      { i: 'hat', p: '..x...x...x...x.', v: 0.85, pan: 0.2 },
+      { i: 'kick', p: 'x...x...x...x... x...x...x...x.x.', v: 0.39, at: 0.12 },
+      { i: 'bass', o: 24, p: { A: '0.0.0.0.0.0.0.0.', B: '0.0.0.0.0.0.0.0.', C: '000.000.000.0.0.' }, v: 0.48, at: 0.12 },
+      { i: 'snare', p: '....x.......x... ....x.......x..o', f: '....x..o....x.oo ....x..xx.x.xxxx', v: 0.38, r: 0.14, at: 0.28 },
+      { i: 'clap', p: '....x.......x...', v: 0.82, r: 0.3, at: 0.28 },
+      { i: 'anvil', p: '......x......... ..........x...x.', v: 0.56, pan: -0.5, r: 0.4, d: 0.25, at: 0.28 },
+      { i: 'chug', o: 36, p: { A: '0.00.000.0.00.3_ 0.00.000.0.5_3_.', B: '..00..00..00..00', C: '000.000.000.0.0.' }, v: 0.36, at: 0.42, r: 0.05 },
+      { i: 'power', o: 36, p: { A: '................ ............0___', B: '0_____0_____0___' }, v: 0.33, at: 0.42, r: 0.1 },
+      { i: 'crash', p: 'x...............', ev: 4, v: 0.5, r: 0.2, at: 0.42 },
+      { i: 'hat', p: 'o-x-o-x-o-x-o-x-', v: 0.85, pan: -0.25, at: 0.55 },
+      { i: 'saws', v: 0.61, r: 0.25, d: 0.3, pan: 0.1, at: 0.55, len: 0.85, l: {
+        A: 'c5:3 g5:3 c5:2 eb5:4 d5:4 | c5:3 g5:3 c5:2 g5:4 f5:4 | eb5:3 c5:3 ab4:2 c5:4 eb5:4 | d5:3 f5:3 d5:2 bb4:8 | c5:3 g5:3 c5:2 eb5:4 d5:4 | c5:3 g5:3 bb5:2 ab5:4 g5:4 | f5:3 ab5:3 c6:2 bb5:4 ab5:4 | g5:6 b4:2 d5:8',
+        C: 'c5:2 c5 . c5 eb5 . c5 g5 | f5:4 db5:4 ab4:8 | c5:2 c5 . c5 eb5 . g5 bb5 | ab5:4 f5:4 db5:8 | f5:3 ab5:3 f5:2 c6:8 | db6:6 ab5:2 f5:8 | g5:8 b5:8 | d6:16' } },
+      { i: 'arp', as: 'arp', o: 72, p: '0.2.1.3.2.4.3.1.', v: 0.53, pan: -0.35, d: 0.4, r: 0.2, at: 0.55, in: 'BC' },
+      { i: 'rise', p: 'x...............', ev: 8, ph: 7, v: 0.35, at: 0.42 },
+      { i: 'lead', v: 0.89, r: 0.28, d: 0.35, at: 0.55, in: 'B', l: 'c5:6 eb5:6 ab5:4 | f5:12 d5:4 | g5:6 eb5:6 c5:4 | bb5:12 g5:4 | ab5:6 c6:6 ab5:4 | bb5:6 f5:6 d5:4 | b5:12 g5:4 | d6:8 b5:8' },
+      { i: 'brass', as: 'chord', o: 55, p: { A: 'x_x___..x_x___.. x_x___..x___x___', B: 'x_______x_______', C: 'x__..x__..x_x_..' }, v: 0.49, r: 0.4, at: 0.8 },
+      { i: 'choir', as: 'chord', o: 65, p: 'x_______________', v: 0.29, r: 0.6, at: 0.8, duck: 1 },
+      { i: 'taiko', p: '0..0..0...0..0.. 0..0..0.7.7.e.e.', v: 0.16, r: 0.3, at: 0.8 }
+    ]
+  }
+};
 const Music = {
-  timer: null, step: 0, nextT: 0, on: false, intensity: 0,
-  bass: [0, 0, 12, 0, 0, 10, 0, 7, 0, 0, 12, 0, 3, 0, 5, 7],
-  root: 55,
-  tempo: 132,
+  band: null, on: false, intensity: 0, timer: null,
   start() {
     const ac = Snd.init();
     if (!ac || this.on) return;
+    if (!this.band) this.band = new Band(ac, Snd.music, { songs: Band.songs, size: 1.9, bright: 0.5, quiet: () => !MusicToggle.on || Snd.muted });
     this.on = true;
-    this.nextT = ac.currentTime + 0.1;
-    this.timer = setInterval(() => this.tick(), 40);
+    this.band.level(this.intensity);
+    this.band.play('tracks');
+    this.timer = setInterval(() => this.follow(), 400);
   },
-  stop() { this.on = false; if (this.timer) clearInterval(this.timer); this.timer = null; },
-  note(freq, t, dur, type, vol) {
-    const ac = Snd.ac;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(Snd.music);
-    o.start(t); o.stop(t + dur + 0.02);
-  },
-  drum(t, kind) {
-    const ac = Snd.ac;
-    if (kind === 'kick') {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.setValueAtTime(120, t);
-      o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
-      g.gain.setValueAtTime(0.5, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      o.connect(g).connect(Snd.music);
-      o.start(t); o.stop(t + 0.18);
-      return;
-    }
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = Snd.noise;
-    f.type = kind === 'hat' ? 'highpass' : 'bandpass';
-    f.frequency.value = kind === 'hat' ? 7000 : 1800;
-    const dur = kind === 'hat' ? 0.04 : 0.14;
-    g.gain.setValueAtTime(kind === 'hat' ? 0.08 : 0.28, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(Snd.music);
-    s.start(t, Math.random(), dur + 0.02);
-  },
-  tick() {
-    const ac = Snd.ac;
-    if (!ac || !this.on) return;
-    const st = 60 / this.tempo / 4;
-    while (this.nextT < ac.currentTime + 0.15) {
-      const s = this.step % 16, bar = (this.step >> 4) % 4;
-      const t = this.nextT;
-      const shift = [0, 0, -2, 3][bar];
-      if (s % 2 === 0 || this.intensity > 0.5) {
-        this.note(this.root * Math.pow(2, (this.bass[s] + shift) / 12), t, st * 1.6, 'sawtooth', 0.07);
-      }
-      if (this.intensity > 0.15 && s % 4 === 0) this.drum(t, 'kick');
-      if (this.intensity > 0.35 && s % 8 === 4) this.drum(t, 'snare');
-      if (this.intensity > 0.55 && s % 2 === 1) this.drum(t, 'hat');
-      if (this.intensity > 0.8 && (s === 0 || s === 6 || s === 12)) {
-        this.note(this.root * 4 * Math.pow(2, (shift + [0, 3, 7][s / 6 | 0]) / 12), t, st * 2, 'square', 0.025);
-      }
-      this.nextT += st;
-      this.step++;
-    }
+  stop() { this.on = false; clearInterval(this.timer); if (this.band) this.band.stop(); },
+  // players join at once and leave slowly, so a wave ends like a wave
+  follow() {
+    const b = this.band, v = this.intensity;
+    if (v > b.heat) b.level(v); else if (v < b.heat) b.level(Math.max(v, b.heat - 0.02), 0.9);
   }
 };
 
@@ -4505,7 +4495,7 @@ $('retryBtn').addEventListener('click', startGame);
 // Music on/off from the pause menu (remembered between sessions)
 const MusicToggle = {
   on: (() => { try { return localStorage.getItem('ironclad_music') !== '0'; } catch { return true; } })(),
-  apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.38 : 0, Snd.ac.currentTime, 0.05); this.label(); },
+  apply() { if (Snd.music) Snd.music.gain.setTargetAtTime(this.on ? 0.3 : 0, Snd.ac.currentTime, 0.05); this.label(); },
   label() { const b = document.getElementById('musicToggleBtn'); if (b) b.textContent = this.on ? 'Music: on' : 'Music: off'; },
   toggle() { this.on = !this.on; try { localStorage.setItem('ironclad_music', this.on ? '1' : '0'); } catch { /* private mode */ } this.apply(); }
 };

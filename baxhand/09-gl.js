@@ -214,7 +214,8 @@ const View = {
   // ink and the way to the screen. r: where it is in the target; panel: { poly: [x bottom left, x top left, x bottom right, x top right] in shares of the rectangle, edge }
   print(r, panel) {
     const gl = this.gl, K = this.K, T = this.T, o = [r.x / T.w, r.y / T.h], s = [r.w / T.w, r.h / T.h], kx = this.cv.width / T.w, ky = this.cv.height / T.h;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.8, 1.75 * T.h / 1080)); K.f1('uFlash', panel ? 0 : this.flash); K.f1('uCorner', panel || this.bare ? 0 : 1); K.tri();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.fi); gl.viewport(r.x, r.y, r.w, r.h); gl.scissor(r.x, r.y, r.w, r.h); K.use(this.prog('ink')); K.tex(0, 'uC', T.c); K.tex(1, 'uG', T.g); K.tex(2, 'uN', this.noise); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f1('uW', Math.max(0.6, 1.75 / 1080 * Math.min(T.h, T.w * 0.9, panel ? Math.max(r.h * 2.5, T.h * 0.42) : 1e9)));   // a small picture gets a finer pen
+    K.f1('uFlash', panel ? 0 : this.flash); K.f1('uCorner', panel || this.bare ? 0 : 1); K.tri();
     const d = [r.x * kx, r.y * ky, r.w * kx, r.h * ky].map(Math.round); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(...d); gl.scissor(...d); K.use(this.prog('final')); K.tex(0, 'uC', T.i); K.f2('uPx', 1 / T.w, 1 / T.h); K.f2('uOff', ...o); K.f2('uScale', ...s); K.f2('uRect', d[2], d[3]); K.f1('uEdge', panel ? panel.edge * this.cv.height / 1080 : 0); if (panel) K.f4('uPoly', ...panel.poly); K.tri(); gl.disable(gl.SCISSOR_TEST);
   },
   floor() {
