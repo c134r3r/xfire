@@ -464,8 +464,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
         <div><span class="key">Shift</span> boost, rams light vehicles &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
       </div>
       <div id="touchControls" class="hidden">
-        <div><span class="key">Left thumb</span> drive, push to the edge to boost and ram</div>
-        <div><span class="key">Right thumb</span> aim, fires while held and snaps onto nearby targets</div>
+        <div><span class="key">Left thumb</span> drive. Your gunner aims and fires by himself</div>
+        <div><span class="key">Boost</span> hold to speed up and ram &nbsp; <span class="key">Drag right</span> aim by hand</div>
       </div>
       <div class="hint">Red barrels chain-react. Break line of sight behind rocks to go hidden. Red rings mark incoming shells: move.</div>
     </div>
@@ -491,8 +491,8 @@ body.touch #bossBar { top: 52px; }   /* below the pause and fullscreen buttons *
           <div><span class="key">Shift</span> boost, rams light vehicles &nbsp; <span class="key">P</span> pause &nbsp; <span class="key">M</span> mute</div>
         </div>
         <div id="pauseTouch" class="hidden">
-          <div><span class="key">Left thumb</span> drive, push to the edge to boost and ram</div>
-          <div><span class="key">Right thumb</span> aim, fires while held and snaps onto nearby targets</div>
+          <div><span class="key">Left thumb</span> drive. Your gunner aims and fires by himself</div>
+          <div><span class="key">Boost</span> hold to speed up and ram &nbsp; <span class="key">Drag right</span> aim by hand</div>
         </div>
         <div class="hint">Red barrels chain-react. Break line of sight behind rocks to go hidden. Red rings mark incoming shells: move.</div>
       </div>
@@ -550,13 +550,14 @@ const canvas = document.getElementById('gameCanvas');
 let ctx = canvas.getContext('2d');
 const mainCtx = ctx;
 
-const VIEW_W = 1280;
+const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+// phones are wider than 16:9: the view takes the whole screen there, no black bars
 const VIEW_H = 720;
+const VIEW_W = !isTouch ? 1280 : Math.round(VIEW_H * Math.max(1.5, Math.min(2.3, innerWidth > innerHeight ? innerWidth / innerHeight : Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height))));
 const WORLD_W = 3000;
 const WORLD_H = 2000;
 const TICK = 1 / 60;
 
-const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) {
   document.body.classList.add('touch');
   document.getElementById('kbControls').classList.add('hidden');
@@ -924,7 +925,9 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 
+let fingers = window.matchMedia('(pointer: coarse)').matches;   // what played last: fingers or a mouse
 canvas.addEventListener('mousemove', e => {
+  fingers = false;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * (VIEW_W / r.width);
   mouse.y = (e.clientY - r.top) * (VIEW_H / r.height);
@@ -933,7 +936,10 @@ canvas.addEventListener('mousedown', e => { if (e.button === 0) mouse.down = tru
 window.addEventListener('mouseup', () => { mouse.down = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+// On a phone the left thumb drives and the gunner finds his targets alone. The right
+// thumb has one big button (boost and ram); dragging beside it aims by hand.
 const STICK_R = 72;
+const BOOST = { id: null, x: VIEW_W - 128, y: VIEW_H - 122, r: 74 };
 const stick = {
   move: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aim: { id: null, ox: 0, oy: 0, x: 0, y: 0 }
@@ -948,16 +954,21 @@ function stickVec(s) {
   if (m > 1) { dx /= m; dy /= m; }
   return { x: dx, y: dy, mag: Math.min(1, m) };
 }
-canvas.addEventListener('touchstart', e => {
-  e.preventDefault();
+// the whole page takes part, also what lies beside the picture; buttons keep their taps
+const pageTouch = (e) => game && game.state === 'playing' && !(e.target.closest && e.target.closest('button, a, .overlay'));
+document.addEventListener('touchstart', e => {
+  if (!pageTouch(e)) return;
+  e.preventDefault(); fingers = true;
   Snd.init();
   for (const t of e.changedTouches) {
     const p = touchToCanvas(t);
+    if (BOOST.id === null && (Math.hypot(p.x - BOOST.x, p.y - BOOST.y) < BOOST.r * 1.25 || p.x > BOOST.x && p.y > BOOST.y - BOOST.r)) { BOOST.id = t.identifier; buzz(12); continue; }
     const s = p.x < VIEW_W / 2 ? stick.move : stick.aim;
     if (s.id === null) { s.id = t.identifier; s.ox = s.x = p.x; s.oy = s.y = p.y; }
   }
 }, { passive: false });
-canvas.addEventListener('touchmove', e => {
+document.addEventListener('touchmove', e => {
+  if (!pageTouch(e)) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
     const p = touchToCanvas(t);
@@ -972,11 +983,25 @@ canvas.addEventListener('touchmove', e => {
   }
 }, { passive: false });
 function releaseTouches(e) {
-  e.preventDefault();
-  for (const t of e.changedTouches) for (const s of [stick.move, stick.aim]) if (s.id === t.identifier) s.id = null;
+  if (pageTouch(e)) e.preventDefault();
+  for (const t of e.changedTouches) for (const s of [stick.move, stick.aim, BOOST]) if (s.id === t.identifier) s.id = null;
 }
-canvas.addEventListener('touchend', releaseTouches, { passive: false });
-canvas.addEventListener('touchcancel', releaseTouches, { passive: false });
+function buzz(ms) { if (isTouch && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed */ } }
+// the gunner: keeps a target until it is gone, hidden or clearly worse than another one
+let gunTarget = null;
+function gunnerTarget(p) {
+  let best = null, bc = 1e9;
+  for (const e of game.enemies) {
+    const d = dist(e, p);
+    if (e.dead || e.spawnT > 0 && d > 200 || d > 600 || !onScreen(e.x, e.y, -12) || !(e.def.air || hasLOS(p, e))) continue;
+    const c = d * (1 + Math.abs(angDiff(p.turret, angleTo(p, e))) * 0.3) * (e.def.ai === 'bomb' ? 0.55 : 1) * (e === gunTarget ? 0.72 : 1);
+    if (c < bc) { bc = c; best = e; }
+  }
+  if (!best) for (const c of game.crates) { const d = dist(c, p); if (d < 330 && d < bc && hasLOS(p, c)) { bc = d; best = c; } }   // nobody here: open crates
+  return (gunTarget = best);
+}
+document.addEventListener('touchend', releaseTouches, { passive: false });
+document.addEventListener('touchcancel', releaseTouches, { passive: false });
 
 document.getElementById('touchPause').addEventListener('click', () => togglePause());
 document.getElementById('touchFullscreen').addEventListener('click', () => {
@@ -1358,19 +1383,19 @@ function rotorSprite(s) {
   });
 }
 function barrelSprite() {
-  return sprite('barrel', 34, 34, g => {
-    const gr = g.createRadialGradient(-4, -4, 2, 0, 0, 14);
-    gr.addColorStop(0, '#ff6a50'); gr.addColorStop(0.6, '#c42a1c'); gr.addColorStop(1, '#6e120c');
-    g.fillStyle = gr;
-    g.beginPath(); g.arc(0, 0, 13, 0, TAU); g.fill();
-    g.strokeStyle = '#3a0905'; g.lineWidth = 1.5; g.stroke();
-    g.strokeStyle = 'rgba(255,200,170,0.35)'; g.lineWidth = 1.2;
-    g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.stroke();
-    // hazard flame glyph
-    g.fillStyle = '#ffd23a';
-    g.beginPath(); g.moveTo(0, -6); g.quadraticCurveTo(5, 0, 2.5, 5); g.quadraticCurveTo(0, 2, -2.5, 5); g.quadraticCurveTo(-5, 0, 0, -6); g.fill();
-    g.fillStyle = 'rgba(30,20,10,0.8)';
-    g.beginPath(); g.arc(6, -6, 2, 0, TAU); g.fill();
+  return sprite('barrel', 40, 40, g => {
+    // a steel drum seen from above: rolled rim, sunken lid, two bungs, chipped paint
+    const ring = (r, hi, lo) => { const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, hi); gr.addColorStop(0.5, lo); gr.addColorStop(1, '#1c0705'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
+    ring(14.5, '#e9a08a', '#8e2014'); ring(12.9, '#5c130c', '#3a0905'); ring(11.9, '#d8412c', '#a5271a');
+    const lid = g.createLinearGradient(-11, -11, 11, 11); lid.addColorStop(0, '#8f1f14'); lid.addColorStop(0.55, '#bf3120'); lid.addColorStop(1, '#e0573c');
+    g.fillStyle = lid; g.beginPath(); g.arc(0, 0, 10.6, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.arc(0, 0, 10.6, 0, TAU); g.clip();
+    g.fillStyle = '#f0c030'; g.fillRect(-12, -2.6, 24, 5.2);
+    g.fillStyle = '#1d1712'; for (let i = -14; i < 14; i += 5) { g.beginPath(); g.moveTo(i, 2.6); g.lineTo(i + 2.5, 2.6); g.lineTo(i + 5.5, -2.6); g.lineTo(i + 3, -2.6); g.fill(); }
+    g.restore();
+    for (const [x, y, r] of [[-4.6, -6.2, 1.9], [5.4, 6, 1.5]]) { g.fillStyle = '#240705'; g.beginPath(); g.arc(x + 0.5, y + 0.6, r + 0.4, 0, TAU); g.fill(); g.fillStyle = '#c9b8a8'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.fillStyle = '#6e6058'; g.beginPath(); g.arc(x + 0.3, y + 0.3, r * 0.5, 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(255,225,205,0.55)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 13.7, Math.PI * 1.02, Math.PI * 1.55); g.stroke();
+    g.fillStyle = 'rgba(70,35,20,0.6)'; for (const [x, y, r] of [[9, -7, 1.3], [-9.5, 6, 1.6], [3, 9.8, 1], [-11.6, -3, 0.9]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
   });
 }
 function crateSprite() {
@@ -1688,7 +1713,7 @@ function forgeDesert() {
   const c = (h) => { const n = parseInt(h, 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   FX.bakeGround({
     w: WORLD_W, h: WORLD_H, res: isTouch ? 0.7 : 1.15, seed: rand(0, 50), mask: { w: mw, h: mh, data }, sun: [-0.56, -0.5, 0.52], dune: 13, slope: 17, warp: 15, crack: 5, plateau: 5, strata: 0.34, sandTop: 0.75, absorb: 16, sliced: true,
-    colors: [c('927050'), c('b08a62'), c('7c6048'), c('573a2c'), c('94664a'), c('7e6248'), c('2a1c12'), c('0a0806')]
+    colors: [c('8a6b4e'), c('b99871'), c('745b47'), c('55382b'), c('9c6a4c'), c('786350'), c('2a1c12'), c('0a0806')], macro: 0.7
   });
   // ruts, old craters and scrub
   for (const rd of game.roads) for (let k = 0; k + 1 < rd.pts.length; k++) {
@@ -2230,9 +2255,9 @@ function updatePlayer() {
       const vm = Math.hypot(v.x, v.y) || 1;
       mx = v.x / vm; my = v.y / vm; mag = 1;
       throttle = Math.min(1, v.mag * 1.15);
-      boostIn = v.mag > 0.92;
     }
   }
+  if (BOOST.id !== null) { boostIn = true; if (mag === 0) { mx = Math.cos(p.hull); my = Math.sin(p.hull); mag = 1; } }
   let top = P_SPEED * throttle;
   if (pu.overdrive > 0) top *= 1.3;
   p.boosting = boostIn && mag > 0 && (p.boost > 1 || pu.overdrive > 0);
@@ -2280,8 +2305,13 @@ function updatePlayer() {
       p.turret = angleLerp(p.turret, a, 0.45);
       firing = v.mag > 0.35;
     }
-  } else if (isTouch) {
-    if (mag > 0) p.turret = angleLerp(p.turret, p.hull, 0.08);
+  } else if (fingers) {
+    const e = gunnerTarget(p);
+    if (e) {
+      const lead = Math.min(26, dist(e, p) / (pu.rail > 0 ? 27 : 17)) * (pu.laser > 0 ? 0 : 0.8), a = Math.atan2(e.y + (e.vy || 0) * lead - p.y, e.x + (e.vx || 0) * lead - p.x);
+      p.turret = angleLerp(p.turret, a, 0.3);
+      firing = Math.abs(angDiff(p.turret, a)) < 0.16;
+    } else if (mag > 0) p.turret = angleLerp(p.turret, p.hull, 0.08);
   } else {
     const ap = aimPoint();
     p.turret = angleLerp(p.turret, Math.atan2(ap.y - p.y, ap.x - p.x), 0.45);
@@ -2428,7 +2458,7 @@ function nearestEnemy(x, y, maxD, exclude) {
 
 function fireRockets() {
   const p = game.player;
-  const ap = isTouch ? muzzlePos(300) : aimPoint();
+  const ap = fingers ? muzzlePos(300) : aimPoint();
   const tgt = nearestEnemy(ap.x, ap.y, 420) || nearestEnemy(p.x, p.y, 650);
   if (!tgt) return false;
   for (const side of [-1, 1]) {
@@ -3391,12 +3421,12 @@ function updateParticles() {
 function updateCamera(snap) {
   const p = game.player;
   let lx = p.vx * 14, ly = p.vy * 14;
-  if (!isTouch && game.state === 'playing') {
+  if (!fingers && game.state === 'playing') {
     const ap = aimPoint();
     lx += clamp((ap.x - p.x) * 0.2, -170, 170);
     ly += clamp((ap.y - p.y) * 0.2, -120, 120);
-  } else if (stick.aim.id !== null) {
-    lx += Math.cos(p.turret) * 90; ly += Math.sin(p.turret) * 90;
+  } else if (stick.aim.id !== null || gunTarget) {
+    lx += Math.cos(p.turret) * 70; ly += Math.sin(p.turret) * 70;
   }
   const ix = (VIEW_W - VIEW_W / BASE_ZOOM) / 2, iy = (VIEW_H - VIEW_H / BASE_ZOOM) / 2;
   const tx = clamp(p.x + lx - VIEW_W / 2, -ix, WORLD_W - VIEW_W + ix);
@@ -3501,7 +3531,7 @@ function render() {
     const k = b.fuse > 0 ? 1 + 0.08 * Math.sin(game.time) : 1;
     if (pBarrel) {
       drawPack(ctx, pBarrel, 'shadow', b.x, b.y, 0, 20);
-      drawPack(ctx, pBarrel, 'sheet', b.x, b.y, 0, 20 * k);
+      drawImg(bs, b.x, b.y, 0, 1, 1.12 * k);
       continue;
     }
     drawImg(shadowSprite(13, 10), b.x + 4, b.y + 6);
@@ -3633,7 +3663,7 @@ function render() {
   if (game.state === 'playing') {
     drawIndicators();
     drawRadar();
-    if (isTouch) drawTouchSticks();
+    if (fingers) drawTouchSticks();
   }
   ctx = mainCtx;
 }
@@ -3652,7 +3682,8 @@ function forgeFrame(p) {
   const H = game.light;
   L.sun = H.sun; L.gamb = H.gamb; L.amb = H.amb; L.sky = H.sky; L.fog = [H.fog, H.fog * 0.8, H.fog * 0.6];
   L.cloud = 0.42 * (1 - H.night); L.unitH = 13; L.relief = 2.4; L.rim = 1; L.bloom = 0.72; L.vignette = 0.5; L.aberration = game.trauma * 0.9;
-  L.saturation = 1.1; L.contrast = 0.22; L.tint = game.slowmo > 0 && game.state === 'playing' ? [0.82, 0.95, 1.2] : [1, 1, 1];
+  L.saturation = 1.0; L.contrast = 0.3; L.sharp = 0.2; L.streak = 0.34;
+  L.sunScreen = [-0.73, -0.66]; L.shaft = 0.07 * (1 - H.night); L.shaftTint = H.sun; L.tint = game.slowmo > 0 && game.state === 'playing' ? [0.82, 0.95, 1.2] : [1, 1, 1];
   L.flash = [1, 0.97, 0.86, 0];
   FX.lastT ??= game.time;
   // burnt-in marks that wait for free slots in the decal queue
@@ -4186,7 +4217,21 @@ function drawTouchSticks() {
     }
   };
   draw(stick.move, 'rgba(95,212,230,0.9)', 150, VIEW_H - 130);
-  draw(stick.aim, 'rgba(255,122,46,0.9)', VIEW_W - 150, VIEW_H - 130);
+  if (stick.aim.id !== null) draw(stick.aim, 'rgba(255,122,46,0.9)', 0, 0);
+  // boost: the ring is the charge that is left
+  const p = game.player, on = BOOST.id !== null, k = game.pu.overdrive > 0 ? 1 : p.boost / 100, { x, y, r } = BOOST;
+  ctx.fillStyle = on ? 'rgba(70,150,255,0.42)' : 'rgba(16,12,10,0.42)';
+  ctx.beginPath(); ctx.arc(x, y, r - 7, 0, TAU); ctx.fill();
+  ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = k > 0.25 ? '#58b8ff' : '#ff7a3a'; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+  ctx.fillStyle = '#eef6ff'; ctx.font = '700 25px Barlow Condensed, Arial Narrow'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('BOOST', x, y + 14);
+  for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.moveTo(x - 17, y - 9 - i * 12); ctx.lineTo(x, y - 24 - i * 12); ctx.lineTo(x + 17, y - 9 - i * 12); ctx.lineWidth = 5; ctx.strokeStyle = i ? 'rgba(238,246,255,0.5)' : '#eef6ff'; ctx.stroke(); }
+  // what the gunner has in his sights
+  const e = stick.aim.id === null && gunTarget; if (!e || e.dead || p.dead) return;
+  const Z = game.zoom, sx = (e.x - game.cam.x - VIEW_W / 2) * Z + VIEW_W / 2, sy = (e.y - game.cam.y - VIEW_H / 2) * Z + VIEW_H / 2, q = ((e.radius || e.r || 16) + 9) * Z;
+  ctx.strokeStyle = 'rgba(255,150,70,0.9)'; ctx.lineWidth = 2.5; ctx.save(); ctx.translate(sx, sy); ctx.rotate(game.time * 0.02);
+  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, q, i * TAU / 4 + 0.35, i * TAU / 4 + 1.05); ctx.stroke(); }
+  ctx.restore();
 }
 
 // ============================================================

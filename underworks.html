@@ -113,26 +113,32 @@ body.coop #lbl1 { color: var(--cyan); }
 #skipHint { position: absolute; bottom: 10px; right: 12px; font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.55); display: none; }
 body.intro #skipHint { display: block; }
 /* the intro is a cutscene: no controls or HUD over it (a tap still skips) */
-body.intro #touch .tb, body.intro #touch .tbtn, body.intro #stickBase, body.intro #stickKnob, body.intro .hud-tl, body.intro .hud-tr { visibility: hidden; }
+body.intro #touch .tb, body.intro #touch .tbtn, body.intro #jumpZone, body.intro #stickBase, body.intro #stickKnob, body.intro .hud-tl, body.intro .hud-tr { visibility: hidden; }
 
 /* ---------- Touch controls ---------- */
-#touch { position: absolute; inset: 0; z-index: 6; display: none; pointer-events: none; }
+/* Two thumbs, no keypad: the left half of the screen is the stick, the right half jumps,
+   and one more button does whatever fits (smash, dash, duck). The pilot aims and fires alone. */
+#touch { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: none; }
 body.touch.ingame #touch { display: block; }
-#stickZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 70%; pointer-events: auto; }
+#stickZone, #jumpZone { position: absolute; top: 0; bottom: 0; pointer-events: auto; }
+#stickZone { left: 0; width: 46%; }
+#jumpZone { right: 0; width: 54%; }
 #stickBase, #stickKnob { position: absolute; border-radius: 50%; pointer-events: none; }
-#stickBase { width: 120px; height: 120px; left: 26px; bottom: 26px; border: 2px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); }
-#stickKnob { width: 52px; height: 52px; left: 60px; bottom: 60px; background: rgba(87,224,200,0.55); border: 2px solid rgba(87,224,200,0.9); }
+#stickBase { width: 120px; height: 120px; left: max(18px, env(safe-area-inset-left)); bottom: 22px; border: 2px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); }
+#stickKnob { width: 52px; height: 52px; left: calc(max(18px, env(safe-area-inset-left)) + 34px); bottom: 56px; background: rgba(87,224,200,0.55); border: 2px solid rgba(87,224,200,0.9); }
 .tb {
   position: absolute; border-radius: 50%; pointer-events: auto;
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-display); font-size: 11px; letter-spacing: 1px; color: rgba(255,255,255,0.85);
+  font-family: var(--font-display); font-size: 14px; letter-spacing: 1px; color: rgba(255,255,255,0.9);
   background: rgba(20,14,12,0.45); border: 2px solid rgba(255,255,255,0.25);
 }
 .tb.on { background: rgba(255,122,46,0.45); border-color: rgba(255,180,120,0.9); }
-#bJump { width: 78px; height: 78px; right: 22px; bottom: 30px; border-color: rgba(87,224,200,0.6); }
-#bFire { width: 70px; height: 70px; right: 110px; bottom: 18px; border-color: rgba(255,122,46,0.7); }
-#bMelee { width: 58px; height: 58px; right: 104px; bottom: 102px; border-color: rgba(255,216,74,0.7); }
-#bDash { width: 50px; height: 50px; right: 30px; bottom: 120px; }
+#bJump { width: 104px; height: 104px; right: max(12px, env(safe-area-inset-right)); bottom: 20px; border-color: rgba(87,224,200,0.7); }
+#bAct { width: 88px; height: 88px; right: calc(max(12px, env(safe-area-inset-right)) + 8px); bottom: 136px; border-color: rgba(255,216,74,0.5); }
+#bAct.hot { background: rgba(255,200,40,0.9); border-color: #fff3c0; color: #2a1606; font-size: 18px; animation: hot 0.42s ease-in-out infinite alternate; }
+@keyframes hot { to { transform: scale(1.14); box-shadow: 0 0 26px rgba(255,200,60,0.75); } }
+#bFire { display: none; width: 72px; height: 72px; right: calc(max(12px, env(safe-area-inset-right)) + 116px); bottom: 20px; border-color: rgba(255,122,46,0.7); }
+body.ownaim #bFire { display: flex; }
 .tbtn { position: absolute; top: 8px; width: 40px; height: 40px; border-radius: 8px; pointer-events: auto; background: rgba(14,9,7,0.7); border: 1px solid var(--line); color: var(--accent-hi); font: 13px var(--font-display); }
 
 body.touch #bossBar { top: 54px; }   /* below the pause button */
@@ -261,10 +267,10 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
     <div id="touch">
       <div id="stickZone"></div>
       <div id="stickBase"></div><div id="stickKnob"></div>
+      <div id="jumpZone"></div>
       <div class="tb" id="bJump">JUMP</div>
       <div class="tb" id="bFire">FIRE</div>
-      <div class="tb" id="bMelee">SMASH</div>
-      <div class="tb" id="bDash">DASH</div>
+      <div class="tb" id="bAct">DASH</div>
       <button class="tbtn" id="tPause" style="left:calc(50% - 20px)">II</button>
     </div>
   </div>
@@ -292,7 +298,7 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
         <div><b style="color:#ff8ec0">P2</b> <span class="key">&larr;</span><span class="key">&uarr;</span><span class="key">&darr;</span><span class="key">&rarr;</span> move, aim &nbsp; <span class="key">.</span> jump &nbsp; <span class="key">/</span> fire</div>
         <div class="hint">A fallen pilot rejoins at the partner after a few seconds. Both down: back to the checkpoint.</div>
       </div>
-      <div id="touchControls" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
+      <div id="touchControls" class="hidden"><div>Left thumb: run, pull down to crouch. Right side of the screen: jump, hold for higher, tap again in the air to dash.</div><div>The pilot aims and fires alone. When an enemy reels, the yellow button smashes it from a few steps away.</div></div>
     </div>
     <details class="more"><summary>Tips and controllers</summary>
       <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or hold down and jump in the air to stomp it.</div>
@@ -348,6 +354,7 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
       <button class="btn" id="resumeBtn">Resume</button>
       <button class="btn secondary" id="helpBtn">Controls</button>
       <button class="btn secondary" id="musicToggleBtn">Music: on</button>
+      <button class="btn secondary hidden" id="aimBtn">Auto fire: on</button>
       <button class="btn secondary" id="restartBtn">Restart section</button>
       <button class="btn secondary" id="fsBtn2">Fullscreen</button>
       <button class="btn secondary" id="fxBtn">Effects: auto</button>
@@ -364,7 +371,7 @@ body.touch #bossBar { top: 54px; }   /* below the pause button */
           <div><b style="color:var(--cyan)">P1</b> <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> move, aim &nbsp; <span class="key">Space</span> jump &nbsp; <span class="key">F</span> fire</div>
           <div><b style="color:#ff8ec0">P2</b> <span class="key">&larr;</span><span class="key">&uarr;</span><span class="key">&darr;</span><span class="key">&rarr;</span> move, aim &nbsp; <span class="key">.</span> jump &nbsp; <span class="key">/</span> fire</div>
         </div>
-        <div id="pauseTouch" class="hidden"><div>Left thumb: stick to run, aim and crouch. Right thumb: jump, fire, smash, dash.</div></div>
+        <div id="pauseTouch" class="hidden"><div>Left thumb: run, pull down to crouch. Right side of the screen: jump, hold for higher, tap again in the air to dash.</div><div>The pilot aims and fires alone. When an enemy reels, the yellow button smashes it from a few steps away.</div></div>
         <div class="hint">Finishers drop armor and score. Shield troopers only break to a smash. Cracked floor: crouch on it, or hold down and jump in the air to stomp it.</div>
       </div>
       <div class="actions"><button class="btn secondary" id="helpBackBtn">Back</button></div>
@@ -1352,6 +1359,86 @@ const SOLO_ALSO = {
 const soloAction = code => SOLO_ACTIONS.find(a => SOLO_KEYS[a] === code) || SOLO_ALSO[code];
 const touchState = { stick: { x: 0, y: 0 }, buttons: {} };
 let anyKeyCb = null;
+function buzz(ms) { if (isTouch && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed */ } }
+
+// On a phone the pilot does the fiddly part himself: he aims at what is in front of him and
+// keeps firing, and the one action button picks what fits. Keyboard and pads stay as they are.
+const Pilot = {
+  on: matchMedia('(pointer: coarse)').matches, auto: true,   // on: a finger played last tgt: null, want: null, queue: 0, label: '', el: null,
+  init() {
+    if (!isTouch) return;
+    try { this.auto = localStorage.getItem('underworks_autofire') !== 'off'; } catch { /* private mode */ }
+    this.el = document.getElementById('bAct');
+    const b = document.getElementById('aimBtn'), show = () => { b.textContent = 'Auto fire: ' + (this.auto ? 'on' : 'off'); document.body.classList.toggle('ownaim', !this.auto); };
+    b.classList.remove('hidden'); show();
+    b.addEventListener('click', () => { this.auto = !this.auto; try { localStorage.setItem('underworks_autofire', this.auto ? 'on' : 'off'); } catch { /* private mode */ } show(); });
+  },
+  clear(x0, y0, x1, y1) {
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 7);
+    for (let i = 1; i < n; i++) if (solidAtPx(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+    return true;
+  },
+  seen: (e) => e.x > S.cam.x - 6 && e.x < S.cam.x + W + 6 && e.y > S.cam.y - 4 && e.y - e.h < S.cam.y + H + 4,
+  // whom to shoot: what is ahead first; behind only while the thumb rests. Reeling ones are left for the fist.
+  target(P, moving) {
+    let best = null, bc = 1e9; const sy = P.y - 15;
+    for (const e of S.ents) {
+      const box = e.type === 'crate' || e.type === 'barrel';
+      if (e.dead || !(e.enemy || box) || e.dazed > 0 && !e.boss || e.launched || !this.seen(e)) continue;
+      const dx = e.x - P.x, dy = e.y - e.h / 2 - sy, d = Math.hypot(dx, dy);
+      if (d > (box ? 120 : 270) || e.type === 'barrel' && d < 56 || box && Math.abs(dy) > 26) continue;
+      const back = dx * P.face < -4; if (back && (moving || box)) continue;
+      const c = d * (back ? 1.5 : 1) * (e === this.tgt ? 0.75 : 1) + (box ? 300 : 0) + (e.shield ? 120 : 0);
+      if (c < bc && this.clear(P.x, sy, e.x, e.y - e.h / 2)) { bc = c; best = e; }
+    }
+    return (this.tgt = best);
+  },
+  // the same gun as on the keyboard, but turned freely: sets P.aim, says whether to fire
+  shoot(P) {
+    if (!this.on || !this.auto || S.coop) return false;
+    const moving = P.inp.left || P.inp.right, e = P.dashT > 0 || P.stomp ? null : this.target(P, moving);
+    if (!e) { if (P.inp.up || S.mode === 'rope') return false; return false; }
+    const dx = e.x - P.x; if (!moving && Math.abs(dx) > 6) P.face = sign(dx);
+    P.aim = Math.atan2(e.y - e.h / 2 - (P.y - (P.crouch ? 8 : 15)), dx);
+    return true;
+  },
+  // what the fist could reach with a short lunge: reeling enemies and shields first
+  prey(P) {
+    let best = null, bc = 1e9;
+    for (const e of S.ents) {
+      const box = e.type === 'crate' || e.type === 'barrel';
+      if (e.dead || !(e.enemy && !e.noMelee || box) || e.launched) continue;
+      const dx = e.x - P.x, d = Math.abs(dx), dy = Math.abs(e.y - P.y), ripe = e.dazed > 0 || e.shield, reach = (ripe ? 96 : 34) + (e.w || 0) / 2;
+      if (d > reach || dy > (ripe ? 30 : 20) || !this.clear(P.x, P.y - 10, e.x, e.y - Math.min(10, e.h / 2))) continue;
+      const c = d + (ripe ? 0 : 100) + (box ? 60 : 0) + (dx * P.face < 0 ? 12 : 0);
+      if (c < bc) { bc = c; best = e; }
+    }
+    return best;
+  },
+  press() {
+    if (!S || state !== 'play' || S.mode === 'bike') return;
+    const P = S.P, e = S.mode === 'run' ? this.prey(P) : null;
+    if (!e) { if (S.mode === 'run') P.prs.dash = 8; return; }
+    if (Math.abs(e.x - P.x) > 3) P.face = sign(e.x - P.x);
+    this.want = e; this.queue = 24;
+  },
+  // once per tick, before the pilot moves: the lunge towards what will be smashed
+  tick(P) {
+    if (!this.on || S.coop) return;
+    if (this.queue > 0) {
+      const e = this.want, d = Math.abs(e.x - P.x) - (e.w || 0) / 2; this.queue--;
+      if (e.dead) this.queue = 0;
+      else if (d < 20 || this.queue === 0) { P.face = sign(e.x - P.x) || P.face; P.prs.melee = 8; P.meleeCd = 0; P.dashT = 0; P.vx *= 0.3; this.queue = 0; }
+      else { P.face = sign(e.x - P.x) || P.face; P.dashT = 2; P.inv = Math.max(P.inv, 6); }
+    }
+    // a second tap in the air: dash on in the direction of travel
+    if (P.prs.jump === 8 && !P.onGround && P.coyote <= 0 && P.wallT <= 0 && !P.inp.down && P.airDash && P.dashCd <= 0) { P.prs.jump = 0; P.jumpBuf = 0; P.prs.dash = 8; }
+    if (S.time % 4) return;
+    const q = S.mode === 'run' ? this.prey(P) : null, hot = !!q && (q.dazed > 0 || q.shield), l = S.mode === 'bike' ? 'DUCK' : q ? 'SMASH' : S.mode === 'run' ? 'DASH' : '';
+    if (l + hot !== this.label) { this.label = l + hot; this.el.textContent = l; this.el.style.display = l ? '' : 'none'; this.el.classList.toggle('hot', hot); }
+  }
+};
+Pilot.init();
 
 let keyCapture = null;       // set while a key is being rebound (co-op key screen, pause menu)
 let coopKeyTest = null;      // called on every key event while the key screen is open
@@ -1372,7 +1459,7 @@ window.addEventListener('keydown', e => {
     // co-op edge buffers (jump)
     for (let s = 0; s < 2; s++) for (const a in COOP_KEYS[s]) if (COOP_KEYS[s][a] === e.code && PIN[s].prs[a] !== undefined) PIN[s].prs[a] = 8;
   }
-  codeDown[e.code] = true;
+  codeDown[e.code] = true; Pilot.on = false;
   if ((state === 'play' || state === 'intro') && (k === ' ' || k.startsWith('arrow') || (G && G.coop))) e.preventDefault();   // menus keep their keys
   if (coopKeyTest) coopKeyTest();
 });
@@ -1385,12 +1472,14 @@ function readInput() {
     for (let s = 0; s < 2; s++) for (const a of COOP_ACTIONS) if (codeDown[COOP_KEYS[s][a]]) PIN[s].inp[a] = true;
   } else {
     for (const c in codeDown) { const a = codeDown[c] && soloAction(c); if (a) input[a] = true; }
-    const s = touchState.stick;
-    if (s.x < -0.38) input.left = true;
-    if (s.x > 0.38) input.right = true;
-    if (s.y < -0.45) input.up = true;
-    if (s.y > 0.45) input.down = true;
-    for (const b in touchState.buttons) if (touchState.buttons[b]) input[b] = true;
+    // a thumb is no joystick: running starts early, crouching and looking up need a clear pull
+    const s = touchState.stick, steep = Math.abs(s.y) > Math.abs(s.x) * 1.15;
+    if (s.x < -0.24 && !(steep && s.y > 0.5)) input.left = true;
+    if (s.x > 0.24 && !(steep && s.y > 0.5)) input.right = true;
+    if (s.y < -0.55 && steep) input.up = true;
+    if (s.y > 0.5 && steep) input.down = true;
+    for (const b in touchState.buttons) if (touchState.buttons[b] && input[b] !== undefined) input[b] = true;
+    if (touchState.buttons.act && S && S.mode === 'bike') input.down = true;
   }
   // controllers add to whatever the keyboard says
   for (let s = 0; s < 2; s++) for (const a in padIn[s]) if (padIn[s][a]) PIN[s].inp[a] = true;
@@ -1453,6 +1542,7 @@ function pollPads() {
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const dir = { left: ax < -0.45 || down[14], right: ax > 0.45 || down[15], up: ay < -0.45 || down[12], down: ay > 0.45 || down[13] };
     if (first >= 0 && padCapture) { const cb = padCapture; padCapture = null; cb(first); continue; }
+    if (first >= 0) Pilot.on = false;
     if (first >= 0 && anyKeyCb) anyKeyCb();
     // co-op: claim a pilot slot on the first button press
     if (coopPadMode() && padSlot[gp.index] === undefined && first >= 0) {
@@ -1516,13 +1606,13 @@ window.addEventListener('gamepaddisconnected', e => {
     base.style.left = (x - 60) + 'px'; base.style.top = (y - 60) + 'px'; base.style.bottom = 'auto';
     knob.style.left = (kx - 26) + 'px'; knob.style.top = (ky - 26) + 'px'; knob.style.bottom = 'auto';
   };
-  const rel = (t) => { const r = hudEl.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; };
+  const rel = (t) => ({ x: t.clientX, y: t.clientY });
   zone.addEventListener('touchstart', e => {
     e.preventDefault();
     Snd.init();
     if (anyKeyCb) anyKeyCb();
     const t = e.changedTouches[0];
-    stickId = t.identifier;
+    stickId = t.identifier; Pilot.on = true;
     const p = rel(t);
     ox = p.x; oy = p.y;
     place(ox, oy, ox, oy);
@@ -1553,15 +1643,16 @@ window.addEventListener('gamepaddisconnected', e => {
   zone.addEventListener('touchcancel', end);
 
   // buttons: a finger can slide between them (thumb rolls from FIRE to JUMP)
-  const btns = { bJump: 'jump', bFire: 'fire', bMelee: 'melee', bDash: 'dash' };
+  const btns = { jumpZone: 'jump', bJump: 'jump', bFire: 'fire', bAct: 'act' };
   const fingers = new Map();   // touch id -> action
   const sync = () => {
+    Pilot.on = true;
     const held = {};
     for (const a of fingers.values()) if (a) held[a] = true;
+    const was = touchState.buttons; touchState.buttons = held;
     for (const id in btns) {
       const a = btns[id];
-      if (held[a] && !touchState.buttons[a] && pressed[a] !== undefined) pressed[a] = 8;
-      touchState.buttons[a] = !!held[a];
+      if (held[a] && !was[a]) { if (pressed[a] !== undefined) pressed[a] = 8; else if (a === 'act') Pilot.press(); buzz(a === 'act' ? 14 : 7); }
       document.getElementById(id).classList.toggle('on', !!held[a]);
     }
   };
@@ -2925,6 +3016,7 @@ const RUN = 1.75, GRAV = 0.26, MAXFALL = 5.6, JUMPV = -5.4;
 function updatePlayer() {
   const P = S.P;
   if (P.dead) { tickDead(P); return; }
+  Pilot.tick(P);
   if (S.mode === 'rope') return updateRope(P);
   if (S.mode === 'bike') return updateBikePlayer(P);
   const od = P.pu.overdrive > 0;
@@ -2981,7 +3073,7 @@ function updatePlayer() {
   }
 
   // jump: buffered, with coyote time, wall jump and drop-through
-  if (P.onGround) { P.coyote = 6; P.airDash = true; } else if (P.coyote > 0) P.coyote--;
+  if (P.onGround) { P.coyote = isTouch ? 9 : 6; P.airDash = true; } else if (P.coyote > 0) P.coyote--;
   if (P.jumpBuf > 0) {
     if (P.onGround && P.inp.down && P.groundTile === ONEWAY) {
       P.dropT = 12; P.jumpBuf = 0; P.prs.jump = 0; P.y += 1;
@@ -3205,9 +3297,10 @@ function playerCombat(P) {
   if (P.fireCd > 0) P.fireCd--;
   P.recoil *= 0.7;
   P.beam = null;
+  const auto = Pilot.shoot(P);
   const mx = P.x + Math.cos(P.aim) * 11, my = P.y - (P.crouch ? 8 : 15) + Math.sin(P.aim) * 9;
   P.muzzle = { x: mx, y: my };
-  if (P.inp.fire && P.meleeT <= 0) {
+  if ((P.inp.fire || auto) && P.meleeT <= 0) {
     if (pu.laser > 0) fireLaser(P, mx, my);
     else if (P.fireCd <= 0) fireBlaster(P, mx, my);
   }
@@ -3351,7 +3444,7 @@ function updatePlayers() {
 // Standing still for 2 s: the pilot gets bored (backflip or squats). Purely visual.
 function updateIdle(Q) {
   const I = Q.inp;
-  const active = I.left || I.right || I.up || I.down || I.jump || I.fire || I.melee || I.dash;
+  const active = I.left || I.right || I.up || I.down || I.jump || I.fire || I.melee || I.dash || Pilot.on && Pilot.tgt;
   if (S.mode !== 'run' || Q.dead || !Q.onGround || active || Math.abs(Q.vx) > 0.3 || Q.hurtT > 0) { Q.idleT = 0; Q.idleAnim = null; return; }
   Q.idleT = (Q.idleT || 0) + 1;
   if (Q.idleAnim) {
@@ -3559,6 +3652,11 @@ function updateBikePlayer(P) {
     P.y = BIKE_GROUND - 40; P.vy = -6;
   }
   P.aim = P.inp.up ? -0.5 : 0; P.face = 1;
+  let auto = false;
+  if (Pilot.on && Pilot.auto && !S.coop) {   // what can be shot and comes up next
+    let bx = 1e9;
+    for (const o of B.objs) { const sx = o.x - B.dist; if (!o.dead && sx > P.x + 24 && sx < W && sx < bx && (o.type === 'drone' || o.type === 'block' || o.type === 'mine')) { bx = sx; P.aim = Math.atan2((o.type === 'drone' ? o.yy || o.y : o.y - o.h / 2) - (P.y - 12), sx - P.x - 14); auto = true; } }
+  }
   if (S.time % 2 === 0) { glow(P.x - 16, P.y - 4, 6, P.slot ? '#ff8ec0' : '#57e0c8', 8, -1.5, 0); }
   if (S.time % 4 === 0) smoke(P.x - 18, P.y, 4, 16, -B.speed * 0.5, -0.2, false);
   // obstacles vs this rider
@@ -3577,7 +3675,7 @@ function updateBikePlayer(P) {
   }
   // shooting (bullets live in screen space here)
   if (P.fireCd > 0) P.fireCd--;
-  if (P.inp.fire && P.fireCd <= 0) {
+  if ((P.inp.fire || auto) && P.fireCd <= 0) {
     const mx = P.x + 14, my = P.y - 12;
     const angs = P.pu.spread > 0 ? [-0.2, 0, 0.2] : [0];
     for (const o of angs) S.bullets.push({ x: mx, y: my, vx: Math.cos(P.aim + o) * 7.5, vy: Math.sin(P.aim + o) * 7.5, life: 60, dmg: 1, kind: 'shot', r: 2, screen: true, owner: P });

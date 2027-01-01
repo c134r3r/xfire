@@ -136,7 +136,7 @@ void main(){
   // from far away no desert is one colour: iron-red and pale salt regions, gravel fans drawn out by the wind
   if(uMac>0.){ float r1=fbm(s*.0019+140.), r2=fbm(vec2(s.x*.0016+s.y*.0009,s.y*.0062-s.x*.003)+(m1-.5)*1.6+17.), fan=smoothstep(.5,.72,r2);
     sand*=mix(vec3(1.),mix(vec3(1.13,.93,.78),vec3(.9,.98,1.08),smoothstep(.36,.64,r1)),uMac);
-    sand*=1.-uMac*.42*fan*(.55+.6*m3); float pb=vn(s*.55)*.6+vn(s*1.3)*.4; sand*=1.+uMac*fan*smoothstep(.56,.75,pb)*.55-uMac*fan*smoothstep(.42,.25,pb)*.3;
+    sand*=1.-uMac*.42*fan*(.55+.6*m3); float pb=vn(s*.55)*.6+vn(s*1.3)*.4; sand*=1.+uMac*fan*smoothstep(.56,.78,pb)*.3-uMac*fan*smoothstep(.42,.25,pb)*.2;
     sand*=1.-uMac*.3*smoothstep(1.5,-4.,h); }
   float band=vn(vec2(h*uStrata.x+m2*3.,2.)), band2=vn(vec2(h*uStrata.x*2.7+m2*2.,9.));
   vec3 rk=mix(uC[3],uC[4],clamp(band*.75+band2*.35-.05,0.,1.));
